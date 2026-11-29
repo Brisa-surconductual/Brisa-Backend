@@ -73,6 +73,14 @@ jobs:
       - name: Apply migrations to ephemeral DB
         run: npx prisma migrate deploy --schema prisma/schema.prisma
 
+      # Esquemas de PostgreSQL que se introspectan hacia schema.prisma.
+      # Para exponer un esquema nuevo a Prisma se agrega AQUÍ (y en prisma-pr-check.yml),
+      # nunca editando schema.prisma a mano.
+      - name: Set introspected schemas
+        run: |
+          sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "usuario"]/' prisma/schema.prisma
+          grep -n -E '^\s*schemas\s*=' prisma/schema.prisma
+
       - name: Introspect DB into schema.prisma
         run: |
           npx prisma db pull --schema prisma/schema.prisma
