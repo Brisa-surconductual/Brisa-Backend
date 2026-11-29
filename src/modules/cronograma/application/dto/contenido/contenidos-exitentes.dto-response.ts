@@ -1,25 +1,27 @@
 import {
+  IsArray,
   IsBoolean,
   IsDate,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
+  Min,
 } from 'class-validator';
-import { Contenido } from '../../../domain/entities/contenido.entity';
-import { ContenidoCronograma } from '../../../domain/entities/contenido-cronograma.entity';
-import { UnidadTemporal } from '../../../domain/entities/unidad-temporal.entity';
-import { Cronograma } from '../../../domain/entities/cronograma.entity';
 import { TipoContenido } from '../../../domain/enums/tipo-contenido.enum';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
+import { EstadoCatalogoContenido } from '../../../domain/repositories/catalogo-contenido.repository';
 
 export class ContenidosExitentesDtoResponse {
   @IsString()
   idContenido!: string;
 
+  /** Programación más antigua del contenido; null si no está programado. */
   @IsString()
   @IsOptional()
   idAsociasionUnidadTemporalContenido!: string | null;
 
+  /** true si está programado en cualquier cronograma (no solo en uno concreto). */
   @IsBoolean()
   asociado!: boolean;
 
@@ -44,25 +46,37 @@ export class ContenidosExitentesDtoResponse {
   @IsOptional()
   estadoCronograma?: EstadoCronograma | null;
 
-  static fromEntity(
-    entity: Contenido,
-    asociacion: ContenidoCronograma | null,
-    unidadTemporal: UnidadTemporal | null,
-    cronograma: Cronograma | null,
+  /** Al menos un recurso y cada recurso con un módulo destino activo. */
+  @IsBoolean()
+  listoParaProgramar!: boolean;
+
+  @IsInt()
+  @Min(0)
+  cantidadRecursos!: number;
+
+  /** Cronogramas donde ya está programado: un contenido va una vez por cronograma. */
+  @IsArray()
+  @IsString({ each: true })
+  idsCronogramasAsociados!: string[];
+
+  static fromCatalogo(
+    entrada: EstadoCatalogoContenido,
   ): ContenidosExitentesDtoResponse {
     const dto = new ContenidosExitentesDtoResponse();
 
-    dto.idContenido = entity.id_contenido;
-    dto.idAsociasionUnidadTemporalContenido =
-      asociacion?.id_contenido_cronograma ?? null;
-    dto.asociado = asociacion !== null;
-    dto.nombre = entity.nombre_contenido;
-    dto.tipoContenido = entity.tipo_contenido;
-    dto.fechaCreacionContenido = entity.fecha_creacion;
-    dto.nombreUnidadTemporal =
-      unidadTemporal?.nombre != null ? String(unidadTemporal.nombre) : null;
-    dto.nombreUnidadPadreCronograma = cronograma?.nombre_cronograma ?? null;
-    dto.estadoCronograma = cronograma?.estado ?? null;
+    dto.idContenido = entrada.contenido.id_contenido;
+    dto.idAsociasionUnidadTemporalContenido = entrada.idAsociacion;
+    dto.asociado = entrada.idAsociacion !== null;
+    dto.nombre = entrada.contenido.nombre_contenido;
+    dto.tipoContenido = entrada.contenido.tipo_contenido;
+    dto.fechaCreacionContenido = entrada.contenido.fecha_creacion;
+    dto.nombreUnidadTemporal = entrada.nombreUnidadTemporal;
+    dto.nombreUnidadPadreCronograma = entrada.nombreCronograma;
+    dto.estadoCronograma =
+      (entrada.estadoCronograma as EstadoCronograma | null) ?? null;
+    dto.listoParaProgramar = entrada.recursosListos;
+    dto.cantidadRecursos = entrada.cantidadRecursos;
+    dto.idsCronogramasAsociados = entrada.idsCronogramasAsociados;
 
     return dto;
   }
