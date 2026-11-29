@@ -38,6 +38,10 @@ export abstract class ContenidoCronogramaRepository {
   abstract existeContenidoParaUnidadTemporal(
     id_unidad_temporal: string,
   ): Promise<boolean>;
+  /** Asociaciones por unidad; las unidades sin asociaciones no aparecen en el mapa. */
+  abstract contarPorUnidadesTemporales(
+    idsUnidades: string[],
+  ): Promise<Map<string, number>>;
   abstract obtenerContenidosConRecursosPorUnidadTemporal(
     id_unidad_temporal: string,
   ): Promise<any[]>;
