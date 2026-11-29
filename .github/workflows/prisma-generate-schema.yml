@@ -59,6 +59,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Roles que existen en Neon y a los que las migraciones otorgan permisos (GRANT).
+      - name: Create database roles expected by migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d prisma_schema_db -v ON_ERROR_STOP=1 -c "
+            DO \$\$ BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dev_backend') THEN CREATE ROLE dev_backend NOLOGIN; END IF;
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dba') THEN CREATE ROLE dba NOLOGIN; END IF;
+            END \$\$;"
+
       - name: Apply migrations to ephemeral DB
         run: npx prisma migrate deploy --schema prisma/schema.prisma
 
