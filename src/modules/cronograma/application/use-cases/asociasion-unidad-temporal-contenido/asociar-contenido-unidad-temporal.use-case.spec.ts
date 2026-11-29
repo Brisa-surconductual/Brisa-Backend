@@ -72,6 +72,30 @@ describe('Asociación y límites reales de disponibilidad', () => {
     await expect(caso.execute(dto)).rejects.toMatchObject({ status: 409 });
     expect(crear).not.toHaveBeenCalled();
   });
+  it('reutiliza un contenido de otro cronograma y rechaza el mismo cronograma con 409', async () => {
+    // Programado en cronograma-b (otro) y, en el segundo caso, en otra unidad de cronograma-a.
+    const programadoEn = new Set(['cronograma-b']);
+    obtenerPorIdContenido.mockImplementation(
+      (_id: string, cronograma: string) =>
+        Promise.resolve(
+          programadoEn.has(cronograma)
+            ? { id_contenido_cronograma: 'x' }
+            : null,
+        ),
+    );
+
+    await expect(caso.execute(dto)).resolves.toBeDefined();
+    expect(crear).toHaveBeenCalledTimes(1);
+
+    crear.mockClear();
+    programadoEn.add('cronograma-a');
+    await expect(caso.execute(dto)).rejects.toMatchObject({
+      status: 409,
+      message:
+        'Un contenido no puede estar asociado a más de una unidad temporal dentro del mismo cronograma.',
+    });
+    expect(crear).not.toHaveBeenCalled();
+  });
   it('consulta la unicidad dentro del cronograma de la unidad (un contenido puede estar en varios cronogramas)', async () => {
     await caso.execute(dto);
     expect(obtenerPorIdContenido).toHaveBeenCalledWith(

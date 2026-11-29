@@ -12,28 +12,48 @@ export class PrismaCatalogoContenidoRepository extends CatalogoContenidoReposito
     super();
   }
   async listar(): Promise<EstadoCatalogoContenido[]> {
+    // Una sola consulta con relaciones: sin consultas por contenido (N+1).
     const contenidos = await this.prisma.contenidos.findMany({
       orderBy: [{ fecha_creacion: 'desc' }, { id_contenido: 'asc' }],
       include: {
         contenidos_cronograma: {
-          include: { unidades_temporales: { include: { cronogramas: true } } },
+          // La primera es la programación más antigua, como obtenerPorIdContenido.
+          orderBy: [
+            { fecha_creacion: 'asc' },
+            { id_contenido_cronograma: 'asc' },
+          ],
+          select: {
+            id_contenido_cronograma: true,
+            id_cronograma: true,
+            unidades_temporales: { select: { nombre_unidad: true } },
+            cronogramas: { select: { nombre_cronograma: true, estado: true } },
+          },
         },
         recursos_contenido: {
-          include: {
-            recursos_modulos_destino: { include: { modulos_sistema: true } },
+          select: {
+            recursos_modulos_destino: {
+              select: { modulos_sistema: { select: { activo: true } } },
+            },
           },
         },
       },
     });
     return contenidos.map((item) => {
-      // Un contenido puede estar en varios cronogramas: la relación es 1:1 en
-      // el cliente actual y será lista tras regenerar schema.prisma.
-      const [asociacion] = comoLista(item.contenidos_cronograma);
+      const [asociacion] = item.contenidos_cronograma;
       return {
         contenido: ContenidoMapper.toDomain(item),
         idAsociacion: asociacion?.id_contenido_cronograma ?? null,
-        estadoCronograma:
-          asociacion?.unidades_temporales.cronogramas.estado ?? null,
+        estadoCronograma: asociacion?.cronogramas.estado ?? null,
+        nombreUnidadTemporal:
+          asociacion?.unidades_temporales.nombre_unidad ?? null,
+        nombreCronograma: asociacion?.cronogramas.nombre_cronograma ?? null,
+        idsCronogramasAsociados: [
+          ...new Set(
+            item.contenidos_cronograma.map(
+              (programacion) => programacion.id_cronograma,
+            ),
+          ),
+        ],
         cantidadRecursos: item.recursos_contenido.length,
         recursosListos:
           item.recursos_contenido.length > 0 &&
@@ -45,9 +65,4 @@ export class PrismaCatalogoContenidoRepository extends CatalogoContenidoReposito
       };
     });
   }
-}
-
-function comoLista<T>(valor: T | T[] | null | undefined): T[] {
-  if (valor === null || valor === undefined) return [];
-  return Array.isArray(valor) ? valor : [valor];
 }
