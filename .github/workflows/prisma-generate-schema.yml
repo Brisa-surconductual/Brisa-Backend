@@ -12,6 +12,8 @@ on:
       - develop
     paths:
       - 'prisma/migrations/**'
+      # Cambiar este workflow (p. ej. la lista de esquemas) también regenera el schema.
+      - '.github/workflows/prisma-generate-schema.yml'
   workflow_dispatch:
 
 permissions:
