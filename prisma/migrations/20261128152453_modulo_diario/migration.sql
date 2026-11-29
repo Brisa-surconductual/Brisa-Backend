@@ -13,7 +13,6 @@
 --   DR005 catálogo versionado: operación no permitida          DR010 parámetros de consulta inválidos
 --   DR011 parámetro de configuración no definido
 -- =============================================================================
-BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS diario;
 
@@ -816,4 +815,3 @@ COMMENT ON TABLE diario.banco_palabras IS 'RF-156. Contenido definido por psicol
 COMMENT ON TABLE diario.auditoria_entradas IS 'Bitácora interna del módulo. Solo inserción.';
 COMMENT ON TABLE diario.solicitudes_supresion IS 'RF-157. Solo dba. Ejecutar con diario.ejecutar_supresion().';
 
-COMMIT;

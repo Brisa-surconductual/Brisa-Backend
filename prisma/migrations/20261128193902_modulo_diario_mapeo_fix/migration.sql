@@ -9,7 +9,6 @@
 --   7. registrar_entrada vincula la sugerencia aceptada en la misma transacción
 -- Nuevos SQLSTATE:  DR012 sugerencia no encontrada para el usuario
 -- =============================================================================
-BEGIN;
 
 -- ----------------------------------------------------------------------------- 1. MAPEO EVENTO -> CATEGORÍA
 CREATE TABLE diario.mapeo_evento_categoria (
@@ -436,4 +435,3 @@ COMMENT ON TABLE diario.mapeo_evento_categoria IS 'RF-49/156. Mapeo evento->cate
 COMMENT ON COLUMN diario.sugerencias_registro.palabras_mostradas IS 'RF-49. [{"palabra","peso"}] fijadas al crear: la nube es estable ante recargas y valida la seleccion.';
 COMMENT ON COLUMN diario.banco_palabras.peso IS 'RF-49 (RNF). 1..5 opcional; NULL = tamano visual aleatorio en el front.';
 
-COMMIT;
