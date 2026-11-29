@@ -9,7 +9,6 @@
 -- del usuario (ya desplazadas por pausas) y las pasa como jsonb. Así el cálculo es reproducible (RF-80)
 -- y diario no depende de la lógica interna de cronograma.
 -- =============================================================================
-BEGIN;
 
 -- ----------------------------------------------------------------------------- PARÁMETROS (RF-50: configurables)
 INSERT INTO diario.parametros (clave, valor_entero, descripcion) VALUES
@@ -164,4 +163,3 @@ GRANT DELETE ON diario.metricas_actividad_semanal TO dev_backend;
 
 COMMENT ON TABLE diario.metricas_actividad_semanal IS 'RF-50. Una fila por unidad iniciada; fechas efectivas según RF-22 (M-4). Pausas y post-programa no cuentan en ninguna semana.';
 
-COMMIT;
