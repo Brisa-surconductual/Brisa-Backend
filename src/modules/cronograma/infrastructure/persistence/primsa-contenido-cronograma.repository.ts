@@ -43,6 +43,23 @@ export class PrismaContenidoCronogramaRepository implements ContenidoCronogramaR
       .then((count) => count > 0);
   }
 
+  async contarPorUnidadesTemporales(
+    idsUnidades: string[],
+  ): Promise<Map<string, number>> {
+    if (idsUnidades.length === 0) return new Map();
+
+    // Una sola consulta agregada para todas las unidades (evita N+1).
+    const grupos = await this.prisma.contenidos_cronograma.groupBy({
+      by: ['id_unidad_temporal'],
+      where: { id_unidad_temporal: { in: idsUnidades } },
+      _count: { _all: true },
+    });
+
+    return new Map(
+      grupos.map((grupo) => [grupo.id_unidad_temporal, grupo._count._all]),
+    );
+  }
+
   async eliminar(id_contenido_cronograma: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await this.asegurarAsociacionEditable(tx, id_contenido_cronograma);
