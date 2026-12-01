@@ -26,7 +26,9 @@ export class ConsultarPausasAdministraivasUseCase {
         return {
           ...pausa,
           emailUsuario: usuario ? usuario.correo : 'Usuario sin correo',
-          correoUsuarioAdministrativo: usuarioAdministrativo ? usuarioAdministrativo.correo : 'Usuario administrativo sin correo',
+          correoUsuarioAdministrativo: usuarioAdministrativo
+            ? usuarioAdministrativo.correo
+            : 'Usuario administrativo sin correo',
         };
       }),
     );

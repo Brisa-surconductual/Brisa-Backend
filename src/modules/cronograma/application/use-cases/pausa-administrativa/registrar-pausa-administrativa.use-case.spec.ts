@@ -1,40 +1,80 @@
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
+import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { CronogramaUsuarioActivoNoEncontradoException } from '../../../domain/exeption/cronograma/cronograma-usuario-activo-no-encontrado.exception';
 import { FechaInicioPausaFueraRangoException } from '../../../domain/exeption/pausa-administrativa/fecha-inicio-pausa-fuera-rango.exception';
 import { FechasPausaInvalidasException } from '../../../domain/exeption/pausa-administrativa/fechas-pausa-invalidas.exception';
 import { PausaAdministrativaSolapadaException } from '../../../domain/exeption/pausa-administrativa/pausa-administrativa-solapada.exception';
-import { RegistroPausaAdministrativaException } from '../../../domain/exeption/pausa-administrativa/registro-pausa-administrativa.exception';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
+import { CronogramaAsignadoUsuario } from '../../../domain/results/cronograma-asignado-usuario';
+import { PausaAdministrativaException } from '../../exceptions/pausa-administrativa.exception';
 import { RegistrarPausaAdministrativaUseCase } from './registrar-pausa-administrativa.use-case';
 
 describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
   const idUsuario = '00000000-0000-4000-8000-000000000001';
   const idAdministrador = '00000000-0000-4000-8000-000000000002';
   const idCronogramaUsuario = '00000000-0000-4000-8000-000000000003';
+  const idCronograma = '00000000-0000-4000-8000-000000000009';
   const repository: jest.Mocked<PausaAdministrativaRepository> = {
-    buscarContextoCronogramaActivo: jest.fn(),
-    existeSolapamiento: jest.fn(),
+    buscarCronogramaAsignado: jest.fn(),
+    buscarPausaSolapada: jest.fn(),
     crear: jest.fn(),
     listarPorUsuario: jest.fn(),
     anular: jest.fn(),
+    listarPausasAdministrativas: jest.fn(),
   };
   const useCase = new RegistrarPausaAdministrativaUseCase(repository);
+  const pausaValida = {
+    fecha_inicio_pausa: new Date('2026-09-10T17:00:00.000Z'),
+    fecha_fin_pausa: new Date('2026-09-12T17:00:00.000Z'),
+    motivo_pausa: 'Incapacidad médica',
+  };
+
+  /** Rango efectivo: 01/09/2026 12:00 (Bogotá) + 30 días = 01/10/2026 12:00. */
+  function crearCronograma(
+    estado = EstadoCronograma.ACTIVO,
+    unidades = [
+      {
+        fechaInicio: new Date('2026-01-01T00:00:00.000Z'),
+        fechaFin: new Date('2026-01-31T00:00:00.000Z'),
+      },
+    ],
+  ): CronogramaAsignadoUsuario {
+    return new CronogramaAsignadoUsuario(
+      idCronogramaUsuario,
+      idCronograma,
+      'Cohorte 2026-2',
+      estado,
+      new Date('2026-09-01T17:00:00.000Z'),
+      unidades,
+    );
+  }
+
+  async function capturarError(
+    dto = pausaValida,
+  ): Promise<PausaAdministrativaException> {
+    const error: unknown = await useCase
+      .execute(idUsuario, idAdministrador, dto)
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    expect(error).toBeInstanceOf(PausaAdministrativaException);
+    return error as PausaAdministrativaException;
+  }
 
   beforeEach(() => {
     jest.clearAllMocks();
-    repository.buscarContextoCronogramaActivo.mockResolvedValue({
-      idCronogramaUsuario,
-      fechaInicioUsuario: new Date('2026-09-01T12:00:00.000Z'),
-      fechaFinUsuario: new Date('2026-10-01T12:00:00.000Z'),
+    repository.buscarCronogramaAsignado.mockResolvedValue({
+      idUsuario,
+      cronograma: crearCronograma(),
     });
-    repository.existeSolapamiento.mockResolvedValue(false);
+    repository.buscarPausaSolapada.mockResolvedValue(null);
     repository.crear.mockImplementation((pausa) => Promise.resolve(pausa));
   });
 
   it('registra la pausa usando el administrador autenticado y el cronograma resuelto', async () => {
     const resultado = await useCase.execute(idUsuario, idAdministrador, {
-      fecha_inicio_pausa: new Date('2026-09-10T12:00:00.000Z'),
-      fecha_fin_pausa: new Date('2026-09-12T12:00:00.000Z'),
+      ...pausaValida,
       motivo_pausa: '  Incapacidad médica  ',
     });
 
@@ -52,97 +92,191 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
     });
   });
 
-  it('retorna 422 cuando el usuario no tiene cronograma activo con rango', async () => {
-    repository.buscarContextoCronogramaActivo.mockResolvedValue(null);
+  it('retorna 404 PARTICIPANTE_NO_ENCONTRADO si el usuario no existe o no es estudiante', async () => {
+    repository.buscarCronogramaAsignado.mockResolvedValue(null);
 
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: new Date('2026-09-10T12:00:00.000Z'),
-        fecha_fin_pausa: new Date('2026-09-12T12:00:00.000Z'),
-        motivo_pausa: 'Incapacidad médica',
-      }),
-    ).rejects.toBeInstanceOf(CronogramaUsuarioActivoNoEncontradoException);
+    const error = await capturarError();
+
+    expect(error.getStatus()).toBe(404);
+    expect(error.getResponse()).toEqual({
+      status: 404,
+      codigo: 'PARTICIPANTE_NO_ENCONTRADO',
+      mensaje: 'El participante seleccionado no existe o no es un estudiante.',
+    });
     expect(repository.crear.mock.calls).toHaveLength(0);
   });
 
-  it.each([
-    new Date('2026-08-31T11:59:59.999Z'),
-    new Date('2026-10-01T12:00:00.001Z'),
-  ])('retorna 422 cuando el inicio %s está fuera del rango', async (inicio) => {
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: inicio,
-        fecha_fin_pausa: new Date('2026-10-02T12:00:00.000Z'),
-        motivo_pausa: 'Decisión administrativa',
-      }),
-    ).rejects.toBeInstanceOf(FechaInicioPausaFueraRangoException);
-    expect(repository.existeSolapamiento.mock.calls).toHaveLength(0);
+  it('retorna 422 SIN_CRONOGRAMA_ASIGNADO si el participante no tiene cronograma', async () => {
+    repository.buscarCronogramaAsignado.mockResolvedValue({
+      idUsuario,
+      cronograma: null,
+    });
+
+    const error = await capturarError();
+
+    expect(error.getResponse()).toEqual({
+      status: 422,
+      codigo: 'SIN_CRONOGRAMA_ASIGNADO',
+      mensaje: 'El participante no tiene un cronograma asignado.',
+    });
   });
 
-  it('retorna 400 si la fecha final es anterior a la inicial', async () => {
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: new Date('2026-09-12T12:00:00.000Z'),
-        fecha_fin_pausa: new Date('2026-09-10T12:00:00.000Z'),
-        motivo_pausa: 'Decisión administrativa',
-      }),
-    ).rejects.toBeInstanceOf(FechasPausaInvalidasException);
-    expect(repository.buscarContextoCronogramaActivo.mock.calls).toHaveLength(
-      0,
+  it('retorna 422 CRONOGRAMA_NO_ACTIVO con el nombre y el estado del cronograma', async () => {
+    repository.buscarCronogramaAsignado.mockResolvedValue({
+      idUsuario,
+      cronograma: crearCronograma(EstadoCronograma.INACTIVO),
+    });
+
+    const error = await capturarError();
+
+    expect(error.getResponse()).toEqual({
+      status: 422,
+      codigo: 'CRONOGRAMA_NO_ACTIVO',
+      mensaje:
+        'El cronograma «Cohorte 2026-2» del participante está INACTIVO; solo se pueden registrar pausas sobre un cronograma ACTIVO.',
+    });
+  });
+
+  it('retorna 422 CRONOGRAMA_SIN_UNIDADES si el cronograma no tiene unidades temporales', async () => {
+    repository.buscarCronogramaAsignado.mockResolvedValue({
+      idUsuario,
+      cronograma: crearCronograma(EstadoCronograma.ACTIVO, []),
+    });
+
+    const error = await capturarError();
+
+    expect(error.getResponse()).toMatchObject({
+      status: 422,
+      codigo: 'CRONOGRAMA_SIN_UNIDADES',
+    });
+    expect((error.getResponse() as { mensaje: string }).mensaje).toContain(
+      '«Cohorte 2026-2»',
     );
   });
 
-  it('retorna 409 cuando el intervalo se solapa', async () => {
-    repository.existeSolapamiento.mockResolvedValue(true);
+  it.each([
+    new Date('2026-09-01T16:59:59.999Z'),
+    new Date('2026-10-01T17:00:00.001Z'),
+  ])(
+    'retorna 422 FECHA_INICIO_FUERA_RANGO con el rango cuando el inicio es %s',
+    async (inicio) => {
+      const error = await capturarError({
+        ...pausaValida,
+        fecha_inicio_pausa: inicio,
+        fecha_fin_pausa: new Date('2026-10-02T17:00:00.000Z'),
+      });
 
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: new Date('2026-09-10T12:00:00.000Z'),
-        fecha_fin_pausa: new Date('2026-09-12T12:00:00.000Z'),
-        motivo_pausa: 'Decisión administrativa',
-      }),
-    ).rejects.toBeInstanceOf(PausaAdministrativaSolapadaException);
+      expect(error.getResponse()).toEqual({
+        status: 422,
+        codigo: 'FECHA_INICIO_FUERA_RANGO',
+        mensaje:
+          'La fecha de inicio de la pausa debe estar entre el 01/09/2026 y el 01/10/2026, rango del cronograma «Cohorte 2026-2» del participante.',
+      });
+      expect(repository.buscarPausaSolapada.mock.calls).toHaveLength(0);
+    },
+  );
+
+  it('retorna 400 FECHAS_PAUSA_INVALIDAS si la fecha final es anterior a la inicial', async () => {
+    const error = await capturarError({
+      ...pausaValida,
+      fecha_inicio_pausa: new Date('2026-09-12T17:00:00.000Z'),
+      fecha_fin_pausa: new Date('2026-09-10T17:00:00.000Z'),
+    });
+
+    expect(error.getResponse()).toEqual({
+      status: 400,
+      codigo: 'FECHAS_PAUSA_INVALIDAS',
+      mensaje:
+        'La fecha de finalización de la pausa no puede ser anterior a la fecha de inicio.',
+    });
+    expect(repository.buscarCronogramaAsignado.mock.calls).toHaveLength(0);
+  });
+
+  it('retorna 409 PAUSA_SOLAPADA con las fechas de la pausa con la que choca', async () => {
+    repository.buscarPausaSolapada.mockResolvedValue({
+      fechaInicio: new Date('2026-09-11T17:00:00.000Z'),
+      fechaFin: new Date('2026-09-15T17:00:00.000Z'),
+    });
+
+    const error = await capturarError();
+
+    expect(error.getResponse()).toEqual({
+      status: 409,
+      codigo: 'PAUSA_SOLAPADA',
+      mensaje:
+        'La pausa se solapa con la pausa registrada del 11/09/2026 al 15/09/2026.',
+    });
+    expect(repository.buscarPausaSolapada.mock.calls[0]).toEqual([
+      idCronogramaUsuario,
+      pausaValida.fecha_inicio_pausa,
+      pausaValida.fecha_fin_pausa,
+    ]);
     expect(repository.crear.mock.calls).toHaveLength(0);
   });
 
   it('permite una pausa instantánea sin consultar solapamientos', async () => {
-    const fecha = new Date('2026-09-10T12:00:00.000Z');
+    const fecha = new Date('2026-09-10T17:00:00.000Z');
 
     await useCase.execute(idUsuario, idAdministrador, {
+      ...pausaValida,
       fecha_inicio_pausa: fecha,
       fecha_fin_pausa: fecha,
-      motivo_pausa: 'Registro puntual',
     });
 
-    expect(repository.existeSolapamiento.mock.calls).toHaveLength(0);
+    expect(repository.buscarPausaSolapada.mock.calls).toHaveLength(0);
     expect(repository.crear.mock.calls[0][0]).toBeInstanceOf(
       PausaAdministrativa,
     );
   });
 
-  it('conserva el 409 producido por la restricción ante una carrera', async () => {
+  it.each([
+    [new PausaAdministrativaSolapadaException(), 409, 'PAUSA_SOLAPADA'],
+    [new FechasPausaInvalidasException(), 400, 'FECHAS_PAUSA_INVALIDAS'],
+    [
+      new FechaInicioPausaFueraRangoException(),
+      422,
+      'FECHA_INICIO_FUERA_RANGO',
+    ],
+    [
+      new CronogramaUsuarioActivoNoEncontradoException(),
+      422,
+      'SIN_CRONOGRAMA_ASIGNADO',
+    ],
+  ])(
+    'traduce %p de la persistencia (carrera) a %s %s',
+    async (errorPersistencia, status, codigo) => {
+      repository.crear.mockRejectedValue(errorPersistencia);
+
+      const error = await capturarError();
+
+      expect(error.getResponse()).toMatchObject({ status, codigo });
+    },
+  );
+
+  it('conserva el rango en el mensaje cuando el trigger rechaza el inicio', async () => {
     repository.crear.mockRejectedValue(
-      new PausaAdministrativaSolapadaException(),
+      new FechaInicioPausaFueraRangoException(),
     );
 
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: new Date('2026-09-10T12:00:00.000Z'),
-        fecha_fin_pausa: new Date('2026-09-12T12:00:00.000Z'),
-        motivo_pausa: 'Decisión administrativa',
-      }),
-    ).rejects.toBeInstanceOf(PausaAdministrativaSolapadaException);
+    const error = await capturarError();
+
+    expect((error.getResponse() as { mensaje: string }).mensaje).toContain(
+      'entre el 01/09/2026 y el 01/10/2026',
+    );
   });
 
-  it('oculta detalles internos cuando ocurre un error inesperado', async () => {
-    repository.crear.mockRejectedValue(new Error('database unavailable'));
+  it('oculta detalles internos con 500 ERROR_REGISTRO_PAUSA ante un error inesperado', async () => {
+    const causa = new Error('database unavailable');
+    repository.crear.mockRejectedValue(causa);
 
-    await expect(
-      useCase.execute(idUsuario, idAdministrador, {
-        fecha_inicio_pausa: new Date('2026-09-10T12:00:00.000Z'),
-        fecha_fin_pausa: new Date('2026-09-12T12:00:00.000Z'),
-        motivo_pausa: 'Decisión administrativa',
-      }),
-    ).rejects.toBeInstanceOf(RegistroPausaAdministrativaException);
+    const error = await capturarError();
+
+    expect(error.getResponse()).toEqual({
+      status: 500,
+      codigo: 'ERROR_REGISTRO_PAUSA',
+      mensaje:
+        'No fue posible registrar la pausa administrativa en este momento. Intente nuevamente más tarde.',
+    });
+    expect(error.cause).toBe(causa);
   });
 });

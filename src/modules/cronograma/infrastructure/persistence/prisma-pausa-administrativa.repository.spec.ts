@@ -18,7 +18,7 @@ describe('PrismaPausaAdministrativaRepository (RF-22B)', () => {
   });
   const prisma = {
     $queryRaw: queryRaw,
-    cronogramas_usuario: { findFirst: jest.fn() },
+    usuarios: { findUnique: jest.fn() },
     pausas_administrativas: {
       findFirst: jest.fn(),
       create: jest.fn(),
@@ -33,11 +33,17 @@ describe('PrismaPausaAdministrativaRepository (RF-22B)', () => {
     resultadoQuery = [];
   });
 
-  it('calcula el rango individual conservando la duración de la plantilla', async () => {
-    prisma.cronogramas_usuario.findFirst.mockResolvedValue({
+  const idCronograma = '00000000-0000-4000-8000-000000000009';
+
+  function crearUsuario(
+    rol: string,
+    asignacion: unknown = {
       id_cronograma_usuario: idCronogramaUsuario,
       fecha_inicio_usuario: new Date('2026-09-07T15:00:00.000Z'),
       cronogramas: {
+        id_cronograma: idCronograma,
+        nombre_cronograma: 'Cohorte 2026-2',
+        estado: 'ACTIVO',
         unidades_temporales: [
           {
             fecha_inicio: new Date('2026-01-01T00:00:00.000Z'),
@@ -49,48 +55,100 @@ describe('PrismaPausaAdministrativaRepository (RF-22B)', () => {
           },
         ],
       },
-    });
+    },
+  ) {
+    return { rol, cronogramas_usuario: asignacion };
+  }
 
-    await expect(
-      repository.buscarContextoCronogramaActivo(idUsuario),
-    ).resolves.toEqual({
+  it('resuelve el cronograma asignado con el rango individual de la plantilla', async () => {
+    prisma.usuarios.findUnique.mockResolvedValue(crearUsuario('ESTUDIANTE'));
+
+    const resultado = await repository.buscarCronogramaAsignado(idUsuario);
+
+    expect(resultado?.idUsuario).toBe(idUsuario);
+    expect(resultado?.cronograma).toMatchObject({
       idCronogramaUsuario,
+      idCronograma,
+      nombreCronograma: 'Cohorte 2026-2',
+      estadoCronograma: 'ACTIVO',
       fechaInicioUsuario: new Date('2026-09-07T15:00:00.000Z'),
       fechaFinUsuario: new Date('2026-09-28T15:00:00.000Z'),
     });
-    expect(prisma.cronogramas_usuario.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id_usuario: idUsuario,
-          usuarios: { is: { rol: 'ESTUDIANTE' } },
-          cronogramas: { is: { estado: 'ACTIVO' } },
-        },
-      }),
+    expect(resultado?.cronograma?.motivoNoDisponible()).toBeNull();
+    expect(prisma.usuarios.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id_usuario: idUsuario } }),
     );
   });
 
-  it('considera inexistente un contexto sin unidades temporales', async () => {
-    prisma.cronogramas_usuario.findFirst.mockResolvedValue({
-      id_cronograma_usuario: idCronogramaUsuario,
-      fecha_inicio_usuario: new Date(),
-      cronogramas: { unidades_temporales: [] },
-    });
+  it.each([
+    ['no existe', null],
+    ['no es estudiante', crearUsuario('ADMINISTRATIVO')],
+  ])('devuelve null si el usuario %s', async (_caso, usuario) => {
+    prisma.usuarios.findUnique.mockResolvedValue(usuario);
 
     await expect(
-      repository.buscarContextoCronogramaActivo(idUsuario),
+      repository.buscarCronogramaAsignado(idUsuario),
     ).resolves.toBeNull();
   });
 
-  it('consulta solapamiento solo contra pausas no anuladas y con extremos abiertos', async () => {
+  it('distingue al estudiante sin cronograma asignado', async () => {
+    prisma.usuarios.findUnique.mockResolvedValue(
+      crearUsuario('ESTUDIANTE', null),
+    );
+
+    await expect(
+      repository.buscarCronogramaAsignado(idUsuario),
+    ).resolves.toEqual({ idUsuario, cronograma: null });
+  });
+
+  it('marca el cronograma inactivo y el cronograma sin unidades', async () => {
+    const base = crearUsuario('ESTUDIANTE') as {
+      cronogramas_usuario: { cronogramas: Record<string, unknown> };
+    };
+    prisma.usuarios.findUnique.mockResolvedValueOnce(
+      crearUsuario('ESTUDIANTE', {
+        ...base.cronogramas_usuario,
+        cronogramas: {
+          ...base.cronogramas_usuario.cronogramas,
+          estado: 'INACTIVO',
+        },
+      }),
+    );
+    prisma.usuarios.findUnique.mockResolvedValueOnce(
+      crearUsuario('ESTUDIANTE', {
+        ...base.cronogramas_usuario,
+        cronogramas: {
+          ...base.cronogramas_usuario.cronogramas,
+          unidades_temporales: [],
+        },
+      }),
+    );
+
+    const inactivo = await repository.buscarCronogramaAsignado(idUsuario);
+    const sinUnidades = await repository.buscarCronogramaAsignado(idUsuario);
+
+    expect(inactivo?.cronograma?.motivoNoDisponible()).toBe(
+      'CRONOGRAMA_NO_ACTIVO',
+    );
+    expect(sinUnidades?.cronograma?.fechaFinUsuario).toBeNull();
+    expect(sinUnidades?.cronograma?.motivoNoDisponible()).toBe(
+      'CRONOGRAMA_SIN_UNIDADES',
+    );
+  });
+
+  it('devuelve las fechas de la pausa solapada, solo entre las no anuladas y con extremos abiertos', async () => {
+    const solapadaInicio = new Date('2026-09-11T12:00:00.000Z');
+    const solapadaFin = new Date('2026-09-14T12:00:00.000Z');
     prisma.pausas_administrativas.findFirst.mockResolvedValue({
-      id_pausa: '00000000-0000-4000-8000-000000000004',
+      fecha_inicio_pausa: solapadaInicio,
+      fecha_fin_pausa: solapadaFin,
     });
     const inicio = new Date('2026-09-10T12:00:00.000Z');
     const fin = new Date('2026-09-12T12:00:00.000Z');
 
     await expect(
-      repository.existeSolapamiento(idCronogramaUsuario, inicio, fin),
-    ).resolves.toBe(true);
+      repository.buscarPausaSolapada(idCronogramaUsuario, inicio, fin),
+    ).resolves.toEqual({ fechaInicio: solapadaInicio, fechaFin: solapadaFin });
     expect(prisma.pausas_administrativas.findFirst).toHaveBeenCalledWith({
       where: {
         id_cronograma_usuario: idCronogramaUsuario,
@@ -98,8 +156,21 @@ describe('PrismaPausaAdministrativaRepository (RF-22B)', () => {
         fecha_inicio_pausa: { lt: fin },
         fecha_fin_pausa: { gt: inicio },
       },
-      select: { id_pausa: true },
+      orderBy: { fecha_inicio_pausa: 'asc' },
+      select: { fecha_inicio_pausa: true, fecha_fin_pausa: true },
     });
+  });
+
+  it('devuelve null si no hay pausa solapada', async () => {
+    prisma.pausas_administrativas.findFirst.mockResolvedValue(null);
+
+    await expect(
+      repository.buscarPausaSolapada(
+        idCronogramaUsuario,
+        new Date('2026-09-10T12:00:00.000Z'),
+        new Date('2026-09-12T12:00:00.000Z'),
+      ),
+    ).resolves.toBeNull();
   });
 
   it('persiste y reconstruye la pausa', async () => {
