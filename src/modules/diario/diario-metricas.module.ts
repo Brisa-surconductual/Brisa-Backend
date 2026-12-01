@@ -8,10 +8,21 @@ import { MetricasActividadDiarioRepository } from './domain/repositories/metrica
 import { BullMqMetricasActividadDiarioWorker } from './infrastructure/messaging/bullmq-metricas-actividad-diario.worker';
 import { PrismaMetricasActividadDiarioRepository } from './infrastructure/persistence/prisma-metricas-actividad-diario.repository';
 
+import { ConsultarDatosDiarioSeguimientoUseCase } from './application/use-cases/consultar-datos-diario-seguimiento.use-case';
+import { DatosDiarioSeguimientoRepository } from './domain/repositories/datos-diario-seguimiento.repository';
+import { PrismaDatosDiarioSeguimientoRepository } from './infrastructure/persistence/prisma-datos-diario-seguimiento.repository';
+import { DiarioSeguimientoController } from './presentation/diario-seguimiento.controller';
+
 @Module({
+  controllers: [DiarioSeguimientoController],
   imports: [PrismaModule, CronogramaModule],
   providers: [
     ConsultarMetricasActividadDiarioUseCase,
+    ConsultarDatosDiarioSeguimientoUseCase,
+    {
+      provide: DatosDiarioSeguimientoRepository,
+      useClass: PrismaDatosDiarioSeguimientoRepository,
+    },
     ProcesarMetricasDiarioUseCase,
     {
       provide: MetricasActividadDiarioPort,
