@@ -30,11 +30,14 @@ import { ActualizarUmbralUseCase } from '../../../application/use-cases/configur
 import { ConsultarUmbralesUseCase } from '../../../application/use-cases/configuracion/consultar-umbrales.use-case';
 import { SoloConfiguracionGlobal } from '../../decorators/solo-configuracion-global.decorator';
 import { contextoAuditoria } from '../../http/contexto-auditoria';
+import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 /**
  * RF-136: umbrales de seguimiento de M05 (RF-79) configurables desde M-8. M-8
  * no valida ni persiste: delega en M05 y audita cada cambio efectivo.
  */
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/configuracion/umbrales')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)
