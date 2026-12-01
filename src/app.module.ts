@@ -6,6 +6,7 @@ import { CronogramaModule } from './modules/cronograma/cronograma.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ChatModule } from './modules/chat/chat.module';
 import { AdministrativoModule } from './modules/administrativo/administrativo.module';
+import { DiarioModule } from './modules/diario/diario.module';
 import { HealthController } from './shared/presentation/controllers/health.controller';
 
 @Module({
@@ -18,6 +19,7 @@ import { HealthController } from './shared/presentation/controllers/health.contr
     CronogramaModule,
     ChatModule,
     AdministrativoModule,
+    DiarioModule,
   ],
 })
 export class AppModule {}
