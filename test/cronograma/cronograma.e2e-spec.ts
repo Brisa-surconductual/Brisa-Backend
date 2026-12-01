@@ -37,10 +37,8 @@ import {
 } from '../../src/modules/cronograma/application/use-cases/recurso-contenido/gestionar-recurso-contenido.use-cases';
 import { TipoContenido } from '../../src/modules/cronograma/domain/enums/tipo-contenido.enum';
 import { ContenidoCronogramaActivoException } from '../../src/modules/cronograma/domain/exeption/contenido-cronograma/contenido-cronograma-activo.exception';
-import { CronogramaUsuarioActivoNoEncontradoException } from '../../src/modules/cronograma/domain/exeption/cronograma/cronograma-usuario-activo-no-encontrado.exception';
-import { FechaInicioPausaFueraRangoException } from '../../src/modules/cronograma/domain/exeption/pausa-administrativa/fecha-inicio-pausa-fuera-rango.exception';
-import { FechasPausaInvalidasException } from '../../src/modules/cronograma/domain/exeption/pausa-administrativa/fechas-pausa-invalidas.exception';
-import { PausaAdministrativaSolapadaException } from '../../src/modules/cronograma/domain/exeption/pausa-administrativa/pausa-administrativa-solapada.exception';
+import { ConsultarCronogramaAsignadoParticipanteUseCase } from '../../src/modules/cronograma/application/use-cases/pausa-administrativa/consultar-cronograma-asignado-participante.use-case';
+import { PausaAdministrativaException } from '../../src/modules/cronograma/application/exceptions/pausa-administrativa.exception';
 import { PausaAdministrativaNoEncontradaException } from '../../src/modules/cronograma/domain/exeption/pausa-administrativa/pausa-administrativa-no-encontrada.exception';
 import { CronogramaController } from '../../src/modules/cronograma/presentation/cronograma.controller';
 import { CsrfSessionGuard } from '../../src/modules/usuarios/presentation/guards/csrf-session.guard';
@@ -70,6 +68,7 @@ describe('Cronograma - endpoints propios (e2e)', () => {
   const registrarPausa = { execute: jest.fn() };
   const consultarPausas = { execute: jest.fn() };
   const anularPausa = { execute: jest.fn() };
+  const consultarCronogramaAsignado = { execute: jest.fn() };
   const eliminarUnidadTemporal = { execute: jest.fn() };
   const cronogramaCalendario = { execute: jest.fn() };
   const autenticar = (context: ExecutionContext): boolean => {
@@ -164,6 +163,10 @@ describe('Cronograma - endpoints propios (e2e)', () => {
         {
           provide: AnularPausaAdministrativaUseCase,
           useValue: anularPausa,
+        },
+        {
+          provide: ConsultarCronogramaAsignadoParticipanteUseCase,
+          useValue: consultarCronogramaAsignado,
         },
         {
           provide: EliminarUnidadTemporalUseCase,
@@ -509,21 +512,131 @@ describe('Cronograma - endpoints propios (e2e)', () => {
   );
 
   it.each([
-    [new CronogramaUsuarioActivoNoEncontradoException(), 422],
-    [new FechaInicioPausaFueraRangoException(), 422],
-    [new FechasPausaInvalidasException(), 400],
-    [new PausaAdministrativaSolapadaException(), 409],
-  ])('propaga el error de negocio como HTTP %s', async (error, estado) => {
+    [PausaAdministrativaException.participanteNoEncontrado()],
+    [PausaAdministrativaException.sinCronogramaAsignado()],
+    [
+      PausaAdministrativaException.cronogramaNoActivo(
+        'Cohorte 2026-2',
+        'INACTIVO',
+      ),
+    ],
+    [PausaAdministrativaException.cronogramaSinUnidades('Cohorte 2026-2')],
+    [
+      PausaAdministrativaException.fechaInicioFueraRango(
+        'Cohorte 2026-2',
+        new Date('2027-02-01T05:00:00.000Z'),
+        new Date('2027-05-30T05:00:00.000Z'),
+      ),
+    ],
+    [
+      PausaAdministrativaException.pausaSolapada({
+        fechaInicio: new Date('2026-09-11T17:00:00.000Z'),
+        fechaFin: new Date('2026-09-15T17:00:00.000Z'),
+      }),
+    ],
+    [PausaAdministrativaException.fechasPausaInvalidas()],
+    [PausaAdministrativaException.errorRegistro()],
+  ])('propaga %p con el sobre { status, codigo, mensaje }', async (error) => {
     registrarPausa.execute.mockRejectedValueOnce(error);
 
-    await request(app.getHttpServer())
+    const respuesta = await request(app.getHttpServer())
       .post(`/cronograma/usuarios/${idUsuario}/pausas-administrativas`)
       .send({
         fecha_inicio_pausa: '2026-09-10T12:00:00.000Z',
         fecha_fin_pausa: '2026-09-12T12:00:00.000Z',
         motivo_pausa: 'Incapacidad médica',
       })
-      .expect(estado);
+      .expect(error.getStatus());
+
+    expect(respuesta.body).toEqual(error.getResponse());
+    expect(Object.keys(respuesta.body as object).sort()).toEqual([
+      'codigo',
+      'mensaje',
+      'status',
+    ]);
+  });
+
+  it('expone el rango concreto en FECHA_INICIO_FUERA_RANGO', async () => {
+    registrarPausa.execute.mockRejectedValueOnce(
+      PausaAdministrativaException.fechaInicioFueraRango(
+        'Cohorte 2027-1',
+        new Date('2027-02-01T05:00:00.000Z'),
+        new Date('2027-05-30T05:00:00.000Z'),
+      ),
+    );
+
+    const respuesta = await request(app.getHttpServer())
+      .post(`/cronograma/usuarios/${idUsuario}/pausas-administrativas`)
+      .send({
+        fecha_inicio_pausa: '2026-09-10T12:00:00.000Z',
+        fecha_fin_pausa: '2026-09-12T12:00:00.000Z',
+        motivo_pausa: 'Incapacidad médica',
+      })
+      .expect(422);
+
+    expect((respuesta.body as { mensaje: string }).mensaje).toContain(
+      'debe estar entre el 01/02/2027 y el 30/05/2027',
+    );
+  });
+
+  describe('GET /cronograma/usuarios/:id_usuario/cronograma-asignado', () => {
+    const url = `/cronograma/usuarios/${idUsuario}/cronograma-asignado`;
+    const cronogramaAsignado = {
+      tiene_cronograma: true,
+      id_cronograma: '00000000-0000-4000-8000-000000000009',
+      nombre_cronograma: 'Cohorte 2027-1',
+      estado_cronograma: 'ACTIVO',
+      fecha_inicio_usuario: '2027-02-01T05:00:00.000Z',
+      fecha_fin_usuario: '2027-05-30T05:00:00.000Z',
+      puede_registrar_pausa: true,
+      motivo_no_disponible: null,
+      mensaje_no_disponible: null,
+    };
+
+    it('retorna el cronograma asignado sin permitir caché', async () => {
+      consultarCronogramaAsignado.execute.mockResolvedValue(cronogramaAsignado);
+
+      const respuesta = await request(app.getHttpServer())
+        .get(url)
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+
+      expect(respuesta.body).toEqual(cronogramaAsignado);
+      expect(consultarCronogramaAsignado.execute).toHaveBeenCalledWith(
+        idUsuario,
+      );
+    });
+
+    it('retorna 404 PARTICIPANTE_NO_ENCONTRADO con el sobre de error', async () => {
+      consultarCronogramaAsignado.execute.mockRejectedValue(
+        PausaAdministrativaException.participanteNoEncontrado(),
+      );
+
+      const respuesta = await request(app.getHttpServer()).get(url).expect(404);
+
+      expect(respuesta.body).toEqual({
+        status: 404,
+        codigo: 'PARTICIPANTE_NO_ENCONTRADO',
+        mensaje:
+          'El participante seleccionado no existe o no es un estudiante.',
+      });
+    });
+
+    it('retorna 403 sin consultar cuando falta el rol', async () => {
+      autorizarRol.canActivate.mockReturnValue(false);
+
+      await request(app.getHttpServer()).get(url).expect(403);
+
+      expect(consultarCronogramaAsignado.execute).not.toHaveBeenCalled();
+    });
+
+    it('retorna 400 si el identificador no es un UUID', async () => {
+      await request(app.getHttpServer())
+        .get('/cronograma/usuarios/no-es-uuid/cronograma-asignado')
+        .expect(400);
+
+      expect(consultarCronogramaAsignado.execute).not.toHaveBeenCalled();
+    });
   });
 
   it('retorna 403 sin ejecutar el caso de uso cuando falta permiso', async () => {

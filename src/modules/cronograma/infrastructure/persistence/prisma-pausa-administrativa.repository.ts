@@ -6,10 +6,15 @@ import { CronogramaUsuarioActivoNoEncontradoException } from '../../domain/exept
 import { FechaInicioPausaFueraRangoException } from '../../domain/exeption/pausa-administrativa/fecha-inicio-pausa-fuera-rango.exception';
 import { FechasPausaInvalidasException } from '../../domain/exeption/pausa-administrativa/fechas-pausa-invalidas.exception';
 import { PausaAdministrativaSolapadaException } from '../../domain/exeption/pausa-administrativa/pausa-administrativa-solapada.exception';
+import { EstadoCronograma } from '../../domain/enums/estado-cronograma.enum';
 import {
-  ContextoCronogramaActivoUsuario,
+  IntervaloPausaRegistrada,
   PausaAdministrativaRepository,
 } from '../../domain/repositories/pausa-administrativa.repository';
+import {
+  CronogramaAsignadoParticipante,
+  CronogramaAsignadoUsuario,
+} from '../../domain/results/cronograma-asignado-usuario';
 import { PausaAdministrativaMapper } from '../mappers/pausa-administrativa.mapper';
 
 interface PausaAdministrativaRow {
@@ -28,64 +33,69 @@ interface PausaAdministrativaRow {
 export class PrismaPausaAdministrativaRepository implements PausaAdministrativaRepository {
   constructor(private readonly prisma: PrismaService) {}
   listarPausasAdministrativas(): Promise<PausaAdministrativa[]> {
-    return this.prisma.pausas_administrativas.findMany().then((pausas) =>
-      pausas.map((pausa) => PausaAdministrativaMapper.toDomain(pausa)),
-    );
+    return this.prisma.pausas_administrativas
+      .findMany()
+      .then((pausas) =>
+        pausas.map((pausa) => PausaAdministrativaMapper.toDomain(pausa)),
+      );
   }
 
-  async buscarContextoCronogramaActivo(
+  async buscarCronogramaAsignado(
     idUsuario: string,
-  ): Promise<ContextoCronogramaActivoUsuario | null> {
-    const asignacion = await this.prisma.cronogramas_usuario.findFirst({
-      where: {
-        id_usuario: idUsuario,
-        usuarios: { is: { rol: 'ESTUDIANTE' } },
-        cronogramas: { is: { estado: 'ACTIVO' } },
-      },
+  ): Promise<CronogramaAsignadoParticipante | null> {
+    const usuario = await this.prisma.usuarios.findUnique({
+      where: { id_usuario: idUsuario },
       select: {
-        id_cronograma_usuario: true,
-        fecha_inicio_usuario: true,
-        cronogramas: {
+        rol: true,
+        cronogramas_usuario: {
           select: {
-            unidades_temporales: {
-              select: { fecha_inicio: true, fecha_fin: true },
+            id_cronograma_usuario: true,
+            fecha_inicio_usuario: true,
+            cronogramas: {
+              select: {
+                id_cronograma: true,
+                nombre_cronograma: true,
+                estado: true,
+                unidades_temporales: {
+                  select: { fecha_inicio: true, fecha_fin: true },
+                },
+              },
             },
           },
         },
       },
     });
 
-    const unidades = asignacion?.cronogramas.unidades_temporales ?? [];
-    if (!asignacion || unidades.length === 0) {
+    if (!usuario || usuario.rol !== 'ESTUDIANTE') {
       return null;
     }
 
-    const inicioPlantilla = Math.min(
-      ...unidades.map((unidad) => unidad.fecha_inicio.getTime()),
-    );
-    const finPlantilla = Math.max(
-      ...unidades.map((unidad) => unidad.fecha_fin.getTime()),
-    );
-    const duracionCronograma = finPlantilla - inicioPlantilla;
-
-    if (duracionCronograma < 0) {
-      return null;
+    const asignacion = usuario.cronogramas_usuario;
+    if (!asignacion) {
+      return { idUsuario, cronograma: null };
     }
 
     return {
-      idCronogramaUsuario: asignacion.id_cronograma_usuario,
-      fechaInicioUsuario: asignacion.fecha_inicio_usuario,
-      fechaFinUsuario: new Date(
-        asignacion.fecha_inicio_usuario.getTime() + duracionCronograma,
+      idUsuario,
+      cronograma: new CronogramaAsignadoUsuario(
+        asignacion.id_cronograma_usuario,
+        asignacion.cronogramas.id_cronograma,
+        asignacion.cronogramas.nombre_cronograma,
+        asignacion.cronogramas.estado as EstadoCronograma,
+        asignacion.fecha_inicio_usuario,
+        asignacion.cronogramas.unidades_temporales.map((unidad) => ({
+          fechaInicio: unidad.fecha_inicio,
+          fechaFin: unidad.fecha_fin,
+        })),
       ),
     };
   }
 
-  async existeSolapamiento(
+  async buscarPausaSolapada(
     idCronogramaUsuario: string,
     fechaInicio: Date,
     fechaFin: Date,
-  ): Promise<boolean> {
+  ): Promise<IntervaloPausaRegistrada | null> {
     const pausa = await this.prisma.pausas_administrativas.findFirst({
       where: {
         id_cronograma_usuario: idCronogramaUsuario,
@@ -93,10 +103,16 @@ export class PrismaPausaAdministrativaRepository implements PausaAdministrativaR
         fecha_inicio_pausa: { lt: fechaFin },
         fecha_fin_pausa: { gt: fechaInicio },
       },
-      select: { id_pausa: true },
+      orderBy: { fecha_inicio_pausa: 'asc' },
+      select: { fecha_inicio_pausa: true, fecha_fin_pausa: true },
     });
 
-    return pausa !== null;
+    return pausa
+      ? {
+          fechaInicio: pausa.fecha_inicio_pausa,
+          fechaFin: pausa.fecha_fin_pausa,
+        }
+      : null;
   }
 
   async crear(pausa: PausaAdministrativa): Promise<PausaAdministrativa> {
