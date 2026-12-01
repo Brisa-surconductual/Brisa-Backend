@@ -48,7 +48,9 @@ bitácora, el intento sigue bloqueado.
 
 - Fuente funcional: RF-148, hoja «MO8- Administrativo» de la especificación de
   requerimientos. Auditoría: RF-123.
-- Verificación: colección `solo-lectura-rf148.postman_collection.json` en
-  `test/administrativo/postman/`, ejecutada por el workflow `Postman RF-148`
-  con PostgreSQL desechable.
+- Verificación: `solo-lectura-participantes.middleware.spec.ts`, junto al
+  middleware, prueba por HTTP los bloqueos, el FA4 y las rutas que no se
+  bloquean. Corre en el `jest` del workflow `Backend CI and Render`. La
+  clasificación de rutas está en `recursos-de-participante.spec.ts` y la
+  escritura real en la bitácora en `test/administrativo/bitacora-rf123.e2e-spec.ts`.
 - El rol PostgreSQL `admin_lectura` corresponde a la evolución (b) descrita por la HU.
