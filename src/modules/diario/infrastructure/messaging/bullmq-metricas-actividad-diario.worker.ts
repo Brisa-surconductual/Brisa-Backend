@@ -5,6 +5,7 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { ProcesarMetricasDiarioUseCase } from '../../application/use-cases/procesar-metricas-diario.use-case';
 import { Queue, Worker } from 'bullmq';
 import { configuracionRedis } from '../../../../shared/infrastructure/messaging/configuracion-redis';
 import {
@@ -31,6 +32,7 @@ export class BullMqMetricasActividadDiarioWorker
 
   constructor(
     private readonly repositorio: MetricasActividadDiarioRepository,
+    private readonly procesarMetricas: ProcesarMetricasDiarioUseCase,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -63,15 +65,12 @@ export class BullMqMetricasActividadDiarioWorker
     this.cola = cola;
     this.worker = new Worker<LoteActividadDiario>(
       COLA_METRICAS_DIARIO,
-      async ({ data }) => {
-        const resultado = await this.repositorio.procesar(
+      ({ data }) =>
+        this.procesarMetricas.execute(
           data.idUsuario,
           data.eventos.map(({ idEvento }) => idEvento),
           MAX_INTENTOS,
-        );
-        if (resultado.fallo)
-          throw new Error('No se pudieron recalcular las métricas de Diario.');
-      },
+        ),
       { connection: { ...conexion, maxRetriesPerRequest: null } },
     );
 
