@@ -25,7 +25,10 @@ import {
   RetirarParticipanteCohorteParams,
 } from '../dto/participantes-cohorte.dto';
 import { contextoAuditoria } from '../http/contexto-auditoria';
+import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/cohortes/:id_cohorte/participantes')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)
