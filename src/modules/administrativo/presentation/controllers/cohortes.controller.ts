@@ -26,7 +26,10 @@ import { GestionarCohortesUseCase } from '../../application/use-cases/gestionar-
 import { ConsultarCohortesUseCase } from '../../application/use-cases/consultar-cohortes.use-case';
 import { ActualizarCohorteDto, CrearCohorteDto } from '../dto/cohorte.dto';
 import { contextoAuditoria } from '../http/contexto-auditoria';
+import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/cohortes')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)
