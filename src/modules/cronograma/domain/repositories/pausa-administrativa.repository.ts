@@ -1,21 +1,23 @@
 import { PausaAdministrativa } from '../entities/pausa-administrativa.entity';
+import { CronogramaAsignadoParticipante } from '../results/cronograma-asignado-usuario';
 
-export interface ContextoCronogramaActivoUsuario {
-  idCronogramaUsuario: string;
-  fechaInicioUsuario: Date;
-  fechaFinUsuario: Date;
+export interface IntervaloPausaRegistrada {
+  fechaInicio: Date;
+  fechaFin: Date;
 }
 
 export abstract class PausaAdministrativaRepository {
-  abstract buscarContextoCronogramaActivo(
+  /** `null` si el usuario no existe o no es ESTUDIANTE. */
+  abstract buscarCronogramaAsignado(
     idUsuario: string,
-  ): Promise<ContextoCronogramaActivoUsuario | null>;
+  ): Promise<CronogramaAsignadoParticipante | null>;
 
-  abstract existeSolapamiento(
+  /** Primera pausa no anulada que se solapa con el intervalo, o `null`. */
+  abstract buscarPausaSolapada(
     idCronogramaUsuario: string,
     fechaInicio: Date,
     fechaFin: Date,
-  ): Promise<boolean>;
+  ): Promise<IntervaloPausaRegistrada | null>;
 
   abstract crear(pausa: PausaAdministrativa): Promise<PausaAdministrativa>;
 
