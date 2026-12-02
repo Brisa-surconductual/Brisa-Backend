@@ -450,6 +450,12 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | [`CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md`](CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md) | HU-336 / RF-04 (con RF-128 a RF-131 y RF-145) | IMPLEMENTADA (`feat/336-be-permisos-integracion`, pendiente de revisión) | Concesión, listado y revocación de permisos individuales; lista de beneficiarios; errores y límites conocidos |
 | [`M08_DOMINIO_DECISIONES_TECNICAS.md`](M08_DOMINIO_DECISIONES_TECNICAS.md) | RF-123 a RF-148 (sin cambio de contrato) | N/A (decisión técnica) | Reorganización del dominio en `entities/enums/exceptions/results/value-objects` (`fix/RefactorizarModuloAdministrativo`); pendientes de la capa de aplicación listados en el documento |
 
+### 9.7 M-2 · Diario
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_HU395_DIARIO_REGISTRO.md`](CONTRATO_HU395_DIARIO_REGISTRO.md) | HU #395 (RF-40, RF-42, RF-44, RF-45, RF-103) | v0.1 borrador, pendiente de merge PR #106 | `GET /diario/configuracion`, `GET /diario/catalogos/estados-emocionales` y `POST /diario/entradas`. Documentado desde el SHA `e5359d76`; difiere del contrato de Taiga (ver su sección de diferencias). |
+
 ### 9.6 Módulo por confirmar
 
 | Documento | HU/RF | Estado | Notas |
