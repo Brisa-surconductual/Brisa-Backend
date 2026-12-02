@@ -1,0 +1,78 @@
+-- Runbook del DBA para RF-155 y RF-156
+--
+-- Reciba el acta de psicología y el listado aprobado. Verifique que el acta
+-- identifique el tipo de catálogo, la versión, el contenido y, para el banco,
+-- el mapeo evento a categoría. Si falta la aprobación, no ejecute la carga.
+--
+-- Copie el bloque del catálogo correspondiente a una migración de datos con
+-- nombre YYYYMMDDHHMMSS_diario_<tipo>_v<version>/migration.sql. Quite los
+-- marcadores de comentario del bloque y sustituya todos los <...> por datos
+-- aprobados. La plantilla no publica ni carga valores por sí sola.
+--
+-- Use una sesión habilitada para asumir dba. Ejecute primero en pruebas, con
+-- detención ante el primer error. La creación, la carga y la activación deben
+-- completarse en una sola transacción para que ninguna versión incompleta
+-- quede publicada. Revise que el resultado de la consulta final corresponda
+-- a la versión del acta antes de autorizar el despliegue.
+--
+-- PREPARACIÓN. Consulte las versiones existentes y el mínimo configurado.
+--
+-- SELECT tipo_catalogo, version, vigente, referencia_validacion, fecha_vigencia_desde
+-- FROM diario.versiones_catalogo ORDER BY tipo_catalogo, version;
+-- SELECT diario.parametro_entero('nube_min_palabras');
+--
+-- RF-155. ESTADOS EMOCIONALES. Repita la fila VALUES por cada estado aprobado.
+-- Incluya NEUTRO y NO_SEGURO activos, con órdenes distintos. Conserve el
+-- significado de los códigos existentes. Un significado nuevo exige un
+-- código nuevo y aprobación en el acta.
+--
+-- BEGIN;
+-- SET LOCAL ROLE dba;
+-- INSERT INTO diario.versiones_catalogo
+--   (tipo_catalogo, version, descripcion_cambio, referencia_validacion)
+-- VALUES ('ESTADO_EMOCIONAL', <version>, '<descripcion>', '<identificador_del_acta>');
+-- INSERT INTO diario.catalogo_estado_emocional
+--   (version_catalogo, codigo_estado, etiqueta, orden, activo)
+-- VALUES (<version>, '<codigo_aprobado>', '<etiqueta_aprobada>', <orden>, <activo>);
+-- SELECT diario.activar_version_catalogo('ESTADO_EMOCIONAL', <version>);
+-- SELECT version_catalogo, codigo_estado, etiqueta, orden
+-- FROM diario.vw_estados_emocionales_vigentes ORDER BY orden;
+-- COMMIT;
+--
+-- RF-156. BANCO DE PALABRAS. Repita la fila VALUES por cada palabra aprobada.
+-- Use términos sin dígitos ni @ y con un máximo de 40 caracteres. Use NULL
+-- para peso si el acta no define un valor de 1 a 5. Incluya todas las
+-- categorías con el mínimo configurado de palabras activas, nunca inferior a 8.
+--
+-- BEGIN;
+-- SET LOCAL ROLE dba;
+-- INSERT INTO diario.versiones_catalogo
+--   (tipo_catalogo, version, descripcion_cambio, referencia_validacion)
+-- VALUES ('BANCO_PALABRAS', <version>, '<descripcion>', '<identificador_del_acta>');
+-- INSERT INTO diario.banco_palabras (version_banco, categoria, palabra, activo, peso)
+-- VALUES (<version>, '<categoria_aprobada>', '<palabra_aprobada>', <activo>, <peso_o_NULL>);
+-- INSERT INTO diario.mapeo_evento_categoria (version_banco, evento_activacion, categoria)
+-- VALUES (<version>, '<evento_aprobado>', '<categoria_aprobada>');
+-- SELECT diario.activar_version_catalogo('BANCO_PALABRAS', <version>);
+-- SELECT version_banco, categoria, count(*) AS palabras_activas
+-- FROM diario.vw_banco_palabras_vigente GROUP BY version_banco, categoria;
+-- SELECT evento_activacion, categoria FROM diario.mapeo_evento_categoria
+-- WHERE version_banco = <version> ORDER BY evento_activacion;
+-- COMMIT;
+--
+-- Añada una fila de mapeo por evento. Si el acta aprueba el mapeo de RF-49,
+-- reemplace el INSERT del mapeo por:
+-- SELECT diario.cargar_mapeo_por_defecto(<version>);
+--
+-- CONTROL. Verifique después de confirmar que hay una versión vigente por
+-- tipo publicado. Las entradas antiguas deben mantener su código y etiqueta
+-- mediante la unión con la versión registrada, incluso si el estado ya está
+-- desactivado. Sin acta ni banco inicial aprobado, el banco sigue sin
+-- versión vigente y RF-49 no genera una nube nueva.
+--
+-- Si una sentencia devuelve DR005 (inmutabilidad), DR006 (datos incompletos)
+-- o 23514 (restricción de un valor), revierta la transacción y corrija el
+-- script antes de reintentar. Un 40001 requiere reintentar la operación
+-- completa con una instantánea nueva. Tras una publicación confirmada,
+-- el DBA puede reactivar una versión previa aprobada mediante la misma
+-- función si aún cumple los mínimos, conservando sus valores históricos.
