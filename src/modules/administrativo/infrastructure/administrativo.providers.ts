@@ -15,6 +15,7 @@ import { SeguimientoAgregadoPort } from '../application/ports/seguimiento-agrega
 import { SeguimientoIndividualPort } from '../application/ports/seguimiento-individual.port';
 import { UmbralesSeguimientoPort } from '../application/ports/umbrales-seguimiento.port';
 import { EstadoFuenteAgregada } from '../domain/enums/estado-fuente-agregada.enum';
+import { DiarioAdministrativoRepository } from '../domain/repositories/diario-administrativo.repository';
 import { CohortesRepository } from '../domain/repositories/cohortes.repository';
 import { ParticipantesCohorteRepository } from '../domain/repositories/participantes-cohorte.repository';
 import { AlertasGestionRepository } from '../domain/repositories/alertas-gestion.repository';
@@ -27,6 +28,7 @@ import { MockNotificacionesIndividualAdapter } from './notificaciones/mock-notif
 import { MockParametrosNotificacionAdapter } from './notificaciones/mock-parametros-notificacion.adapter';
 import { PrismaAlertasGestionRepository } from './persistence/prisma-alertas-gestion.repository';
 import { PrismaBitacoraRepository } from './persistence/prisma-bitacora.repository';
+import { PrismaDiarioAdministrativoRepository } from './persistence/prisma-diario-administrativo.repository';
 import { PrismaCohortesRepository } from './persistence/prisma-cohortes.repository';
 import { PrismaParticipantesCohorteRepository } from './persistence/prisma-participantes-cohorte.repository';
 import { PrismaPermisosIndividualesRepository } from './persistence/prisma-permisos-individuales.repository';
@@ -40,6 +42,10 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   ...GestionContenidoInfrastructureProviders,
   { provide: BitacoraRepository, useClass: PrismaBitacoraRepository },
   { provide: CohortesRepository, useClass: PrismaCohortesRepository },
+  {
+    provide: DiarioAdministrativoRepository,
+    useClass: PrismaDiarioAdministrativoRepository,
+  },
   {
     provide: ParticipantesCohorteRepository,
     useClass: PrismaParticipantesCohorteRepository,
