@@ -12,6 +12,7 @@ Documentado desde el código de `origin/feat/diario-registrar-entrada-rf40-rf45`
 - Los 3 endpoints responden `Cache-Control: no-store`.
 - Convención: `snake_case`, **sin envoltura `{ data }`** (el JSON de éxito es el cuerpo directo).
 - Error de dominio: sobre `{ status, codigo, mensaje, detalle? }` (filtro `RegistroDiarioFilter`). Usa `status` y `mensaje` (no `statusCode`/`message`; ver A-020).
+- 401 y 403 de guard (sesión, rol, CSRF) **no** pasan por ese filtro: salen con el sobre estándar de Nest `{ statusCode, message, error }`, sin `codigo`. El frontend lee ese `message` por A-020. El 403 de consentimiento sí usa el sobre de diario.
 - Los 3 endpoints exigen consentimiento informado vigente (`diario.consentimiento_vigente`): sin él, 403 `DIARIO_CONSENTIMIENTO_NO_VIGENTE`.
 
 | Verbo y ruta | Éxito | CSRF |
@@ -63,14 +64,14 @@ Errores: 401, 403 `DIARIO_CONSENTIMIENTO_NO_VIGENTE`, 503 `DIARIO_CATALOGO_NO_VI
 | `contenido_texto` | string | Sí | `@IsString`. Se normaliza a NFC en el servidor. Debe tener entre 1 y `limite_palabras` palabras. |
 | `codigo_estado` | string | Sí | `@IsString`. Debe ser un código activo de la versión vigente del catálogo. |
 | `nivel_deseo_consumo` | entero 1-5, `null` o ausente | Según regla de deseo | `@Allow`; lo valida el caso de uso. |
-| `deseo_no_seguro` | boolean | No (por defecto `false`) | `@Allow`; lo valida el caso de uso. |
+| `deseo_no_seguro` | boolean | No (ausente equivale a `false`) | `@Allow`; lo valida el caso de uso. Debe ser el booleano `true`/`false`; cualquier otro tipo da 400 `DIARIO_DESEO_INVALIDO`. |
 | `id_sugerencia` | UUID o `null` | No | `@IsOptional @IsUUID`. Sugerencia aceptada del usuario que aún no tiene entrada. |
 | `conteo_cliente_palabras` | entero >= 0 o `null` | No | `@IsOptional @IsInt @Min(0) @Max(2147483647)`. |
 
 **Regla de deseo** (error único `DIARIO_DESEO_INVALIDO`):
 - `deseo_no_seguro: true` **y** `nivel_deseo_consumo` `null` o ausente: válido (se guarda nivel `null`).
 - `deseo_no_seguro: false` (o ausente) **y** `nivel_deseo_consumo` entero de 1 a 5: válido.
-- Cualquier otra combinación (nivel fuera de rango, decimal, texto, ambos presentes, ninguno): 400 `DIARIO_DESEO_INVALIDO`. También si el CHECK de la base devuelve `23514`.
+- Cualquier otra combinación (nivel fuera de rango, decimal, texto, ambos presentes, ninguno): 400 `DIARIO_DESEO_INVALIDO`. El nivel debe ser un `number` JSON entero: un string numérico (`"3"`) da 400 `DIARIO_DESEO_INVALIDO`, porque el DTO usa `@Allow` sin transformación y el caso de uso exige `typeof nivel === 'number'`. También si el CHECK de la base devuelve `23514`.
 
 **Conteo de palabras.** El servidor cuenta con `diario.contar_palabras` (ICU, texto NFC): secuencias de letras o dígitos Unicode, con guion o apóstrofe (`'`, `’`, `-`) entre segmentos. Manda siempre el servidor. `conteo_cliente_palabras` es solo informativo: si difiere del conteo del servidor se escribe un evento `DISCREPANCIA_CONTEO` en `diario.auditoria_entradas` (con ambos números) y la entrada **se acepta igual** si el conteo del servidor es válido. No viaja en la respuesta.
 
@@ -144,11 +145,39 @@ Sobre de error de diario:
 | D7 | PUT/PATCH/DELETE (ST-398) | «404 o 405» | 404 (no hay rutas). |
 | D8 | 401/403 de guards | No especificado | Salen de los guards (no del filtro de diario) con su propia forma. |
 
+## Diferencias con el RF
+
+El RF manda sobre el contrato. Estas diferencias se **reportan, no se resuelven aquí**; el contrato describe lo que el código hace.
+
+| # | Tema | RF | Código en PR #106 | Aclaración |
+|---|---|---|---|---|
+| D9 | Texto, entrada vacía | RF-40/45: «La entrada del diario no puede estar vacía.» | «La entrada debe contener al menos una palabra.» | A-083 |
+| D10 | Texto, sobre el límite | RF-45: «El contenido de la entrada supera el límite de palabras permitido. Por favor, reduzca el contenido antes de continuar.» | «La entrada supera el máximo de palabras.» | A-083 |
+| D11 | Texto, estado inválido | RF-42: «El estado emocional seleccionado no es válido.» | «El estado emocional seleccionado no está disponible.» | A-083 |
+| D12 | Fallo de persistencia | RF-40/44/45: HTTP 500 | 503 `DIARIO_NO_DISPONIBLE` | A-089 |
+| D13 | PUT/PATCH/DELETE | RF-46: 405 con «Las entradas del diario no pueden ser modificadas/eliminadas una vez registradas.»; 403 a administrador | 404 de Nest, sin cuerpo de diario | A-084 |
+| D14 | Estado emocional faltante | RF-42: «Debe seleccionar un estado emocional para continuar.» | 400 de `ValidationPipe` sin `codigo` (texto técnico de class-validator) | A-090 |
+| D15 | Deseo faltante frente a inválido | RF-103 FA-1 y FA-2: dos mensajes distintos | Un solo `DIARIO_DESEO_INVALIDO` con un mensaje | A-090 |
+
+## Propuesta (BORRADOR, nivel 2) · 2026-12-02
+
+Origen: INT-M02-395 (int-contract-checker, ronda 1) · Decide: `@leandroEstiven`. Nada de esto está implementado.
+
+| # | Cambio | Tipo | Por qué |
+|---|---|---|---|
+| P1 | Usar como `mensaje` los textos literales del RF en `RegistroDiarioFilter`: vacío (RF-40/45), límite (RF-45), estado inválido (RF-42). | Aditivo (cambio de texto; `codigo` y HTTP no cambian) | D9 a D11. El frontend decide por `codigo` y muestra el `mensaje`, no se rompe. |
+| P2 | Separar deseo faltante de inválido: nuevo `codigo` `DIARIO_DESEO_FALTANTE` (400) para ausencia de nivel y de `deseo_no_seguro: true`; `DIARIO_DESEO_INVALIDO` para el resto. Cada uno con su texto de RF-103. Opcional. | Aditivo (`codigo` nuevo, mismo HTTP 400) | D15. Un cliente que solo conozca `DIARIO_DESEO_INVALIDO` vería un `codigo` desconocido: avisar al frontend antes del merge. |
+| P3 | 400 de `ValidationPipe` para `codigo_estado` ausente: devolver `DIARIO_ESTADO_EMOCIONAL_FALTANTE` con el texto de RF-42. Opcional. | Aditivo | D14. |
+
+D12 (500 o 503) y D13 (404 o 405) no se proponen: los decide el equipo (A-089, A-084) y pueden cambiar el RF en vez del código.
+
 ## Cambios
 
 ### v0.1 · 2026-12-02 · Primera versión, documentada desde el código (HU #395)
 
 Transcripción del comportamiento de PR #106 (SHA `e5359d76`). Pasa a v1.0 `IMPLEMENTADA` al mergear el PR.
+
+Ampliación 2026-12-02 (sigue v0.1): diferencias contra el RF (D9 a D15), sobre de Nest en 401/403, aclaración de la regla de deseo y sección de propuesta.
 
 ## Trazabilidad
 
