@@ -17,10 +17,15 @@ const RECURSOS_DE_PARTICIPANTE = [
 ] as const;
 
 /**
- * RF-130 / RF-131: vistas individuales de solo lectura con su propio mensaje
+ * Vistas individuales de solo lectura con su propio mensaje
  * para el 403 (flujo alterno "Intento de modificación desde modo solo lectura").
  */
 const VISTAS_INDIVIDUALES_SOLO_LECTURA = [
+  {
+    patron: /^\/admin\/participantes\/[^/]+\/diario(?:\/.*)?$/u,
+    recurso: 'DIARIO',
+    mensaje: 'La consulta del diario es de solo lectura.',
+  },
   {
     patron: /^\/admin\/participantes\/[^/]+\/progresion-narrativa(?:\/.*)?$/u,
     recurso: 'GAMIFICACION',
