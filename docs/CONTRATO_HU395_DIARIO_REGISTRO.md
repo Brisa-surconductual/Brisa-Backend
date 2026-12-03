@@ -154,10 +154,10 @@ El RF manda sobre el contrato. Estas diferencias se **reportan, no se resuelven 
 | D9 | Texto, entrada vacía | RF-40/45: «La entrada del diario no puede estar vacía.» | «La entrada debe contener al menos una palabra.» | A-083 |
 | D10 | Texto, sobre el límite | RF-45: «El contenido de la entrada supera el límite de palabras permitido. Por favor, reduzca el contenido antes de continuar.» | «La entrada supera el máximo de palabras.» | A-083 |
 | D11 | Texto, estado inválido | RF-42: «El estado emocional seleccionado no es válido.» | «El estado emocional seleccionado no está disponible.» | A-083 |
-| D12 | Fallo de persistencia | RF-40/44/45: HTTP 500 | 503 `DIARIO_NO_DISPONIBLE` | A-089 |
-| D13 | PUT/PATCH/DELETE | RF-46: 405 con «Las entradas del diario no pueden ser modificadas/eliminadas una vez registradas.»; 403 a administrador | 404 de Nest, sin cuerpo de diario | A-084 |
+| D12 | Fallo de persistencia | HTTP 500, con textos distintos entre sí: RF-40 «No fue posible registrar la entrada del diario. Intente nuevamente.»; RF-44 «No fue posible registrar la entrada del diario. Intente nuevamente más tarde.» y, para el timestamp, «No fue posible completar el registro de la entrada en este momento. Intente nuevamente.»; RF-45 «No fue posible registrar la entrada del diario en este momento. Intente nuevamente más tarde.» | 503 `DIARIO_NO_DISPONIBLE`, «El diario no está disponible temporalmente.» | A-089 |
+| D13 | PUT/PATCH/DELETE | RF-46: 405 «Las entradas del diario no pueden ser modificadas una vez registradas.» (editar) y «Las entradas del diario no pueden ser eliminadas una vez registradas.» (eliminar); al administrador, «No tiene permisos para modificar o eliminar entradas del diario.»; cada intento queda en la bitácora de auditoría | 404 de Nest, sin cuerpo de diario. Al no haber ruta, la API no audita el intento | A-084 |
 | D14 | Estado emocional faltante | RF-42: «Debe seleccionar un estado emocional para continuar.» | 400 de `ValidationPipe` sin `codigo` (texto técnico de class-validator) | A-090 |
-| D15 | Deseo faltante frente a inválido | RF-103 FA-1 y FA-2: dos mensajes distintos | Un solo `DIARIO_DESEO_INVALIDO` con un mensaje | A-090 |
+| D15 | Deseo faltante frente a inválido | RF-103, respuesta del servidor: FA-1 (sin respuesta) «Debe seleccionar un nivel de deseo de consumo para continuar.»; FA-2 (valor inválido) «El nivel de deseo de consumo debe ser un valor válido dentro de la escala definida.». FA-2 incluye «ninguno», que FA-1 trata como sin respuesta | Un solo `DIARIO_DESEO_INVALIDO`, «Selecciona un nivel de deseo entre 1 y 5 o indica que no estás seguro.» | A-090 |
 
 ## Propuesta (BORRADOR, nivel 2) · 2026-12-02
 
@@ -165,9 +165,9 @@ Origen: INT-M02-395 (int-contract-checker, ronda 1) · Decide: `@leandroEstiven`
 
 | # | Cambio | Tipo | Por qué |
 |---|---|---|---|
-| P1 | Usar como `mensaje` los textos literales del RF en `RegistroDiarioFilter`: vacío (RF-40/45), límite (RF-45), estado inválido (RF-42). | Aditivo (cambio de texto; `codigo` y HTTP no cambian) | D9 a D11. El frontend decide por `codigo` y muestra el `mensaje`, no se rompe. |
-| P2 | Separar deseo faltante de inválido: nuevo `codigo` `DIARIO_DESEO_FALTANTE` (400) para ausencia de nivel y de `deseo_no_seguro: true`; `DIARIO_DESEO_INVALIDO` para el resto. Cada uno con su texto de RF-103. Opcional. | Aditivo (`codigo` nuevo, mismo HTTP 400) | D15. Un cliente que solo conozca `DIARIO_DESEO_INVALIDO` vería un `codigo` desconocido: avisar al frontend antes del merge. |
-| P3 | 400 de `ValidationPipe` para `codigo_estado` ausente: devolver `DIARIO_ESTADO_EMOCIONAL_FALTANTE` con el texto de RF-42. Opcional. | Aditivo | D14. |
+| P1 | Usar como `mensaje` en `RegistroDiarioFilter` los textos literales del RF citados en D9 (vacío), D10 (límite) y D11 (estado inválido). | Aditivo (cambio de texto; `codigo` y HTTP no cambian) | D9 a D11. El frontend decide por `codigo` y muestra el `mensaje`, no se rompe. Obliga a actualizar los textos que afirma `test/diario/registro-entrada.e2e-spec.ts`. |
+| P2 | Separar deseo faltante de inválido: nuevo `codigo` `DIARIO_DESEO_FALTANTE` (400) cuando `nivel_deseo_consumo` es `null` o está ausente **y** `deseo_no_seguro` está ausente o es `false`; `DIARIO_DESEO_INVALIDO` para el resto. Textos de RF-103 FA-1 y FA-2 citados en D15. Opcional. | Aditivo (`codigo` nuevo, mismo HTTP 400) | D15. Un cliente que solo conozca `DIARIO_DESEO_INVALIDO` vería un `codigo` desconocido: avisar al frontend antes del merge. Obliga a actualizar el e2e, que hoy espera `DIARIO_DESEO_INVALIDO` también en el caso «ninguno». |
+| P3 | Para `codigo_estado` ausente, en lugar del 400 de `ValidationPipe`, devolver `DIARIO_ESTADO_EMOCIONAL_FALTANTE` con el texto de RF-42 (D14). El DTO debe dejar llegar la ausencia (y `null`) al caso de uso. Opcional. | `codigo` nuevo, mismo HTTP 400; **cambia el sobre** de ese error, de `{ statusCode, message, error }` a `{ status, codigo, mensaje }` | D14. |
 
 D12 (500 o 503) y D13 (404 o 405) no se proponen: los decide el equipo (A-089, A-084) y pueden cambiar el RF en vez del código.
 
@@ -178,6 +178,8 @@ D12 (500 o 503) y D13 (404 o 405) no se proponen: los decide el equipo (A-089, A
 Transcripción del comportamiento de PR #106 (SHA `e5359d76`). Pasa a v1.0 `IMPLEMENTADA` al mergear el PR.
 
 Ampliación 2026-12-02 (sigue v0.1): diferencias contra el RF (D9 a D15), sobre de Nest en 401/403, aclaración de la regla de deseo y sección de propuesta.
+
+Ampliación 2026-12-03 (sigue v0.1): textos y auditoría del RF en D12, D13 y D15; precisiones de P1 a P3.
 
 ## Trazabilidad
 
