@@ -43,6 +43,7 @@ conBase('RF-123 bitácora administrativa con PostgreSQL', () => {
   let app: INestApplication;
   let auditoria: AuditoriaService;
   let ambiente: Record<string, string | undefined>;
+  const codigoEstudiante = `P-${randomUUID().slice(0, 8).toUpperCase()}`;
 
   beforeAll(async () => {
     const url = new URL(baseLocal ?? '');
@@ -74,6 +75,10 @@ conBase('RF-123 bitácora administrativa con PostgreSQL', () => {
       INSERT INTO usuario.usuarios (id_usuario, correo_electronico, contrasena_hash, rol)
       VALUES (${admin.idUsuario}::uuid, ${`${admin.idUsuario}@example.invalid`}, 'fixture-rf123', 'ADMINISTRATIVO'),
              (${estudiante.idUsuario}::uuid, ${`${estudiante.idUsuario}@example.invalid`}, 'fixture-rf123', 'ESTUDIANTE')
+    `;
+    await prisma.$executeRaw`
+      INSERT INTO administrativo.seudonimos_participante (id_usuario, codigo_participante)
+      VALUES (${estudiante.idUsuario}::uuid, ${codigoEstudiante})
     `;
 
     const modulo = await Test.createTestingModule({
@@ -148,6 +153,7 @@ conBase('RF-123 bitácora administrativa con PostgreSQL', () => {
     };
     expect(Object.keys(pagina.data[0]).sort()).toEqual([
       'accion',
+      'actor',
       'direccion_ip',
       'estado_accion',
       'id_auditoria',
@@ -194,6 +200,46 @@ conBase('RF-123 bitácora administrativa con PostgreSQL', () => {
     await expect(
       prisma.$queryRaw`SELECT accion::text AS accion FROM administrativo.bitacora_auditoria WHERE id_sesion IS NULL AND estado_accion = 'DENEGADA'`,
     ).resolves.toContainEqual({ accion: 'ACCESO_MODULO' });
+  });
+
+  it('muestra quién realizó cada acción, sin el correo del estudiante', async () => {
+    await listar('estudiante').expect(403);
+    await request(app.getHttpServer() as Parameters<typeof request>[0])
+      .get(ruta)
+      .expect(401);
+    const respuesta = await listar('admin', '?limite=100').expect(200);
+    const entradas = (
+      respuesta.body as {
+        data: Array<{
+          estado_accion: string;
+          actor: Record<string, unknown> | null;
+        }>;
+      }
+    ).data;
+
+    expect(entradas).toContainEqual(
+      expect.objectContaining({
+        actor: {
+          rol: 'ADMINISTRATIVO',
+          correo_electronico: `${admin.idUsuario}@example.invalid`,
+        },
+      }),
+    );
+    expect(entradas).toContainEqual(
+      expect.objectContaining({
+        estado_accion: 'DENEGADA',
+        actor: {
+          rol: 'ESTUDIANTE',
+          codigo_participante: codigoEstudiante,
+        },
+      }),
+    );
+    expect(entradas).toContainEqual(
+      expect.objectContaining({ estado_accion: 'DENEGADA', actor: null }),
+    );
+    expect(JSON.stringify(entradas)).not.toContain(
+      `${estudiante.idUsuario}@example.invalid`,
+    );
   });
 
   it('bloquea UPDATE y DELETE aun si la sentencia no encuentra filas', async () => {

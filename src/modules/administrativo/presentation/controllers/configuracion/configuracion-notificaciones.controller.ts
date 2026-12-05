@@ -30,12 +30,15 @@ import { ActualizarParametroNotificacionUseCase } from '../../../application/use
 import { ConsultarParametrosNotificacionUseCase } from '../../../application/use-cases/configuracion/consultar-parametros-notificacion.use-case';
 import { SoloConfiguracionGlobal } from '../../decorators/solo-configuracion-global.decorator';
 import { contextoAuditoria } from '../../http/contexto-auditoria';
+import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 /**
  * RF-137: parámetros globales de M07 (RF-87, RF-88, RF-89) configurables desde
  * una única vista de M-8. M-8 no valida ni persiste: delega en M07 y audita
  * cada cambio efectivo. No admite valores por usuario.
  */
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/configuracion/notificaciones')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)

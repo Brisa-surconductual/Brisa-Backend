@@ -22,6 +22,10 @@ const ERRORES_PARTICIPANTE_COHORTE = {
     422,
     'El participante no cumple los requisitos para quedar activo.',
   ],
+  CRONOGRAMA_BASE_NO_DISPONIBLE: [
+    409,
+    'No hay un cronograma base activo al que devolver al participante.',
+  ],
   ERROR_PERSISTENCIA_PARTICIPANTES: [
     500,
     'No fue posible completar la operación de participantes de la cohorte.',

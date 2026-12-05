@@ -13,6 +13,16 @@ export abstract class CohortesRepository {
     id: string,
   ): Promise<Cohorte | null>;
 
+  /**
+   * Cohorte vigente, distinta de `idCohorte`, a la que ya pertenece el
+   * cronograma; null si está libre. Un cronograma tiene a lo sumo una.
+   */
+  abstract buscarOtraCohorteDelCronograma(
+    tx: Prisma.TransactionClient,
+    idCronograma: string,
+    idCohorte?: string,
+  ): Promise<Pick<Cohorte, 'id_cohorte' | 'nombre_cohorte'> | null>;
+
   abstract crear(
     tx: Prisma.TransactionClient,
     id: string,

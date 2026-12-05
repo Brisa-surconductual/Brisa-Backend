@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -86,9 +87,6 @@ import { ConsultarPausasAdministraivasUseCase } from '../application/use-cases/p
 import { ConsultarPausasAdministrativasUsuarioDtoResponse } from '../application/dto/pausaAdministrativa/conusltar-pausas-administarivas.dto-response';
 import { ConsultarCronogramaAsignadoParticipanteUseCase } from '../application/use-cases/pausa-administrativa/consultar-cronograma-asignado-participante.use-case';
 import { CronogramaAsignadoParticipanteDtoResponse } from '../application/dto/pausaAdministrativa/cronograma-asignado-participante.dto-response';
-import { AsignarCronogramaUsuarioUseCase } from '../application/use-cases/cronograma/asignar-cronograma.use-case';
-import { AsignarCronogramaDtoRequest } from '../application/dto/cronograma/asignar-cronograma.dto-request';
-import { AsignarCronogramaDtoResponse } from '../application/dto/cronograma/asignar-cronograma.dto-response';
 
 @Controller('/cronograma')
 export class CronogramaController {
@@ -118,7 +116,6 @@ export class CronogramaController {
     private readonly obtenerCronogramasUseCase: ObtenerCronogramasUseCase,
     private readonly ObtenerUnidadesTemporalesUseCase: ObtenerUnidadesTemporalesUseCase,
     private readonly consultarPausasAdministraivasUseCase: ConsultarPausasAdministraivasUseCase,
-    private readonly asignarCronogramaUsuarioUseCase: AsignarCronogramaUsuarioUseCase,
     private readonly consultarCronogramaAsignadoParticipanteUseCase: ConsultarCronogramaAsignadoParticipanteUseCase,
   ) {}
 
@@ -385,10 +382,15 @@ export class CronogramaController {
   @Patch('/usuarios/:id_usuario/asignar-cronograma')
   @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard, CsrfSessionGuard)
-  async asignarCronogramaAUsuario(
-    @Param('id_usuario', new ParseUUIDPipe()) idUsuario: string,
-    @Body() dto: AsignarCronogramaDtoRequest,
-  ): Promise<AsignarCronogramaDtoResponse> {
-    return this.asignarCronogramaUsuarioUseCase.execute(idUsuario, dto);
+  asignarCronogramaAUsuario(): never {
+    // Retirada: el cronograma de un estudiante es el de su cohorte y solo cambia
+    // al asignarlo o retirarlo de una (RF-125). Se conserva la ruta para que los
+    // clientes anteriores reciban un rechazo explícito y no un 404.
+    throw new ConflictException({
+      statusCode: HttpStatus.CONFLICT,
+      codigo: 'ASIGNACION_POR_COHORTE',
+      mensaje:
+        'El cronograma de un estudiante ya no se asigna de forma individual: asígnelo a una cohorte desde la gestión de cohortes y el estudiante seguirá el cronograma de esa cohorte.',
+    });
   }
 }
