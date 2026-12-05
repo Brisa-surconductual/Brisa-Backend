@@ -49,13 +49,26 @@ conPostgres('RF-141 evolución temporal con PostgreSQL y M05 simulado', () => {
     },
   });
 
-  async function crearCohorte(estado: 'ACTIVA' | 'BORRADOR') {
+  async function crearCohorte(
+    estado: 'ACTIVA' | 'BORRADOR',
+    idCronograma = cronograma,
+  ) {
     const id = randomUUID();
     await prisma.$executeRaw`
       INSERT INTO administrativo.cohortes (id_cohorte, nombre_cohorte, id_cronograma,
         fecha_inicio_programa, fecha_fin_programa, estado, creado_por)
-      VALUES (${id}::uuid, ${'Cohorte RF-141 ' + id}, ${cronograma}::uuid,
+      VALUES (${id}::uuid, ${'Cohorte RF-141 ' + id}, ${idCronograma}::uuid,
         '2027-01-01', '2027-01-28', ${estado}::administrativo.estado_cohorte_enum, ${admin.id}::uuid)
+    `;
+    return id;
+  }
+
+  /** Un cronograma pertenece a lo sumo a una cohorte vigente. */
+  async function crearCronogramaVacio() {
+    const id = randomUUID();
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${id}::uuid, ${'Cronograma RF-141 ' + id}, 'ACTIVO', now())
     `;
     return id;
   }
@@ -292,7 +305,11 @@ conPostgres('RF-141 evolución temporal con PostgreSQL y M05 simulado', () => {
     await consultar('no-es-uuid').expect(400);
     await consultar(randomUUID()).expect(404);
     expect(
-      (await consultar(await crearCohorte('BORRADOR')).expect(404)).body,
+      (
+        await consultar(
+          await crearCohorte('BORRADOR', await crearCronogramaVacio()),
+        ).expect(404)
+      ).body,
     ).toMatchObject({
       codigo: 'COHORTE_ACTIVA_NO_ENCONTRADA',
     });

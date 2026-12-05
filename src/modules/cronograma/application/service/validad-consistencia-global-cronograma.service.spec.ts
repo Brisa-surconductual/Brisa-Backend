@@ -23,6 +23,7 @@ export function estructuraValida(): EstructuraActivacionCronograma {
     unidades: [
       {
         id_unidad_temporal: 'unidad',
+        nombre_unidad: 'Semana 1',
         orden_unidad: 1,
         fecha_inicio: fecha,
         fecha_fin: new Date('2026-01-08T00:00:00Z'),
@@ -94,14 +95,15 @@ describe('Consistencia global antes de activar', () => {
     estructura.unidades.push({ ...estructura.unidades[0], orden_unidad: 2 });
     expect(() => validador.validar(estructura)).toThrow(ConflictException);
   });
-  it('conserva el orden de contenido por unidad y admite unidades consecutivas', () => {
+  function conSegundaUnidad(inicio: string, fin: string) {
     const estructura = estructuraValida();
     estructura.unidades.push({
       ...estructura.unidades[0],
       id_unidad_temporal: 'otra',
+      nombre_unidad: 'Semana 2',
       orden_unidad: 2,
-      fecha_inicio: new Date('2026-01-08T00:00:00Z'),
-      fecha_fin: new Date('2026-01-15T00:00:00Z'),
+      fecha_inicio: new Date(inicio),
+      fecha_fin: new Date(fin),
       contenidos_cronograma: [
         {
           contenidos: {
@@ -115,11 +117,49 @@ describe('Consistencia global antes de activar', () => {
             ],
           },
           orden_contenido: 1,
-          fecha_inicio_disponibilidad: new Date('2026-01-08T00:00:00Z'),
-          fecha_fin_disponibilidad: new Date('2026-01-14T00:00:00Z'),
+          fecha_inicio_disponibilidad: new Date(inicio),
+          fecha_fin_disponibilidad: new Date(fin),
         },
       ],
     });
+    return estructura;
+  }
+  it('conserva el orden de contenido por unidad y admite unidades continuas (la siguiente empieza el día después del fin)', () => {
+    expect(() =>
+      validador.validar(
+        conSegundaUnidad('2026-01-09T00:00:00Z', '2026-01-15T00:00:00Z'),
+      ),
+    ).not.toThrow();
+  });
+  it('rechaza que la siguiente unidad empiece el mismo día en que termina la anterior', () => {
+    expect(() =>
+      validador.validar(
+        conSegundaUnidad('2026-01-08T00:00:00Z', '2026-01-15T00:00:00Z'),
+      ),
+    ).toThrow(ConflictException);
+  });
+  it('rechaza días libres entre unidades con un mensaje que las nombra', () => {
+    let error: unknown;
+    try {
+      validador.validar(
+        conSegundaUnidad('2026-01-12T00:00:00Z', '2026-01-18T00:00:00Z'),
+      );
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toEqual(
+      expect.objectContaining({
+        codigo: 'UNIDADES_TEMPORALES_NO_CONTINUAS',
+        message:
+          'Entre «Semana 1» (termina el 2026-01-08) y «Semana 2» (empieza el 2026-01-12) quedan 3 días sin unidad. Cada unidad debe empezar el día siguiente a la fecha de fin de la anterior.',
+      }),
+    );
+  });
+  it('el contenido puede durar hasta el final del último día de su unidad', () => {
+    const estructura = estructuraValida();
+    estructura.unidades[0].contenidos_cronograma[0].fecha_fin_disponibilidad =
+      new Date('2026-01-09T00:00:00Z');
     expect(() => validador.validar(estructura)).not.toThrow();
   });
   it.each([

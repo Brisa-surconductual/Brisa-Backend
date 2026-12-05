@@ -7,7 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { RolesGuard } from '../../src/shared/presentation/guards/role-guard';
-import { AsignarCronogramaUsuarioUseCase } from '../../src/modules/cronograma/application/use-cases/cronograma/asignar-cronograma.use-case';
 import { ActualizarDisponibilidadContenidoUseCase } from '../../src/modules/cronograma/application/use-cases/contenido/actualizar-disponibilidad-contenido.use-case';
 import { AsociarContenidoUnidadTemporalUseCase } from '../../src/modules/cronograma/application/use-cases/asociasion-unidad-temporal-contenido/asociar-contenido-unidad-temporal.use-case';
 import { ActualizarContenidoUseCase } from '../../src/modules/cronograma/application/use-cases/contenido/actualizar-contenido.use-case';
@@ -94,7 +93,6 @@ describe('Cronograma - endpoints propios (e2e)', () => {
           ObtenerCronogramasUseCase,
           ObtenerUnidadesTemporalesUseCase,
           ConsultarPausasAdministraivasUseCase,
-          AsignarCronogramaUsuarioUseCase,
         ].map((provide) => ({ provide, useValue: { execute: jest.fn() } })),
         {
           provide: ActualizarRecursoContenidoUseCase,
@@ -207,6 +205,20 @@ describe('Cronograma - endpoints propios (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('rechaza la asignación individual de cronograma: se hace por cohorte', async () => {
+    await request(app.getHttpServer())
+      .patch(`/cronograma/usuarios/${idContenido}/asignar-cronograma`)
+      .send({ id_cronograma_nuevo: idContenido, interrumpir: true })
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          statusCode: 409,
+          codigo: 'ASIGNACION_POR_COHORTE',
+          mensaje: expect.stringContaining('gestión de cohortes') as unknown,
+        });
+      });
   });
 
   it('crea contenido con el contrato público de RF-152', async () => {

@@ -43,12 +43,26 @@ conPostgres('Vistas agregadas con PostgreSQL y fuentes simuladas', () => {
     [string]
   >();
 
-  async function crearCohorte(estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA') {
+  /** Un cronograma pertenece a lo sumo a una cohorte vigente: uno por cohorte. */
+  async function crearCronograma() {
     const id = randomUUID();
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${id}::uuid, ${'Cronograma RF-132 ' + id}, 'ACTIVO', now())
+    `;
+    return id;
+  }
+
+  async function crearCohorte(
+    estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA',
+    cronogramaFijo?: string,
+  ) {
+    const id = randomUUID();
+    const idCronograma = cronogramaFijo ?? (await crearCronograma());
     await prisma.$executeRaw`
       INSERT INTO administrativo.cohortes (id_cohorte, nombre_cohorte, id_cronograma,
         fecha_inicio_programa, fecha_fin_programa, estado, creado_por)
-      VALUES (${id}::uuid, ${'Cohorte RF-132 ' + id}, ${cronograma}::uuid,
+      VALUES (${id}::uuid, ${'Cohorte RF-132 ' + id}, ${idCronograma}::uuid,
         '2026-11-30', '2027-04-30', ${estado}::administrativo.estado_cohorte_enum, ${admin.id}::uuid)
     `;
     return id;
@@ -318,7 +332,7 @@ conPostgres('Vistas agregadas con PostgreSQL y fuentes simuladas', () => {
   });
 
   it('conserva la protección del cronograma de una cohorte activa', async () => {
-    const id = await crearCohorte();
+    const id = await crearCohorte('ACTIVA', cronograma);
     await expect(prisma.$executeRaw`
       UPDATE cronograma.cronogramas SET estado = 'INACTIVO', fecha_activacion = NULL
       WHERE id_cronograma = ${cronograma}::uuid
