@@ -13,6 +13,8 @@ import { ConsultaContenidoVigentePort } from './application/ports/consulta-conte
 import { ConsultaHabilitacionContenidoPort } from './application/ports/consulta-habilitacion-contenido.port';
 import { CronogramaPort } from './application/ports/cronograma.port';
 import { PrismaCronogramaCohorteAdapter } from './infrastructure/persistence/prisma-cronograma-cohorte.adapter';
+import { UnidadVigenteDiarioPort } from './application/ports/unidad-vigente-diario.port';
+import { PrismaUnidadVigenteDiarioAdapter } from './infrastructure/persistence/prisma-unidad-vigente-diario.adapter';
 import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
 
 @Module({
@@ -25,6 +27,10 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
     RolesGuard,
     ModuloInternoAuthGuard,
     { provide: CronogramaPort, useClass: PrismaCronogramaCohorteAdapter },
+    {
+      provide: UnidadVigenteDiarioPort,
+      useClass: PrismaUnidadVigenteDiarioAdapter,
+    },
   ],
 
   exports: [
@@ -35,6 +41,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
     ConsultaContenidoVigentePort,
     ConsultaHabilitacionContenidoPort,
     CronogramaPort,
+    UnidadVigenteDiarioPort,
   ],
 })
 export class CronogramaModule {}

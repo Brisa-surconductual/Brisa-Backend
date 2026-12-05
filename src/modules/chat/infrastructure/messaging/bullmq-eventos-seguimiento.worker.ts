@@ -7,6 +7,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Interval } from '@nestjs/schedule';
 import { Queue, RedisOptions, Worker } from 'bullmq';
+import { configuracionRedis } from '../../../../shared/infrastructure/messaging/configuracion-redis';
 import {
   EVENTO_SESION_FINALIZADA,
   TIPO_EVENTO_SESION_FINALIZADA,
@@ -17,27 +18,6 @@ import {
   TIPO_EVENTO_SOS_ACTIVADO,
 } from '../../application/ports/evento-sos-activado';
 import { PrismaEventosSeguimientoRepository } from '../persistence/prisma-eventos-seguimiento.repository';
-
-function configuracionRedis(cadena: string): RedisOptions {
-  const url = new URL(cadena);
-  const db = Number(url.pathname.slice(1) || 0);
-  if (
-    !['redis:', 'rediss:'].includes(url.protocol) ||
-    !url.hostname ||
-    !Number.isSafeInteger(db) ||
-    db < 0
-  ) {
-    throw new Error('Se requiere una URL de Redis.');
-  }
-  return {
-    host: url.hostname,
-    port: Number(url.port || 6379),
-    username: decodeURIComponent(url.username) || undefined,
-    password: decodeURIComponent(url.password) || undefined,
-    db,
-    ...(url.protocol === 'rediss:' && { tls: {} }),
-  };
-}
 
 /**
  * Tópico interno de cada tipo de evento. La cola BullMQ es una sola

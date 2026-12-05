@@ -4,11 +4,11 @@
 
 ## 1. Propósito
 
-Formalizar cómo se especifica, discute y aprueba una funcionalidad **antes** de implementarla, de modo que:
+Formalizar cómo se especifica, discute y aprueba una funcionalidad **antes** de implementarla, sin que eso signifique generar un `.md` nuevo por cada HU/RF:
 
-- El código sea consecuencia de una especificación aprobada, no al revés.
-- Exista un único lugar donde consultar qué comportamiento es correcto para una HU/RF, sin depender de memoria, chats o el propio código como única referencia.
-- Los contratos ya existentes en `docs/` (`CONTRATO_HUxx`, `CONTRATO_RFxx`) dejen de ser documentos sueltos y pasen a seguir una convención común, con trazabilidad hacia historias de usuario (HU) y requisitos funcionales (RF) del proyecto de grado.
+- El código sea consecuencia de un contrato aprobado, no al revés — ese contrato puede ser este documento, el Excel de RF, o algo que el usuario describe/pega en el chat; no requiere un archivo nuevo en `docs/`.
+- Exista un único lugar (este documento) donde consultar la arquitectura, convenciones y proceso vigentes, sin depender de memoria, chats o el propio código como única referencia para **eso**.
+- Los contratos ya existentes en `docs/` (`CONTRATO_HUxx`, `CONTRATO_RFxx`) se mantienen como están, sin tocarlos ni consolidarlos. **No se crean `CONTRATO_*.md` nuevos ni otros `.md` de spec/decisión técnica salvo que el usuario lo pida explícitamente para un caso puntual** (ver sección 7). El valor de este documento está en el proceso y la arquitectura, no en multiplicar archivos.
 
 ## 2. Contexto del proyecto
 
@@ -86,10 +86,13 @@ src/
 ├── modules/
 │   └── <modulo>/        # uno por módulo de negocio (ver mapa de módulos, sección 4)
 └── shared/
+    ├── domain/
+    │   └── exceptions/   # SOLO clases base abstractas de error y la categoría TipoErrorDominio (ver 2.3.7)
     └── presentation/     # únicamente primitivas de presentación genuinamente transversales
+        └── filters/      # filtro global único de excepciones (ver 2.3.7)
 ```
 
-`shared/` **no** es un cajón de sastre: solo contiene lo que de verdad aplica a todos los módulos por igual (hoy: `health.controller.ts`, `roles.decorator.ts`, `role-guard.ts`). Lógica de un módulo específico va dentro de `modules/<modulo>/`, nunca en `shared/`.
+`shared/` **no** es un cajón de sastre: solo contiene lo que de verdad aplica a todos los módulos por igual (hoy: `health.controller.ts`, `roles.decorator.ts`, `role-guard.ts`, y las bases de error y el filtro global de 2.3.7). Lógica de un módulo específico va dentro de `modules/<modulo>/`, nunca en `shared/`. En particular, **ninguna excepción concreta de negocio vive en `shared/`**: si nombra un concepto del dominio (cohorte, sesión, contenido, usuario…), pertenece a su módulo.
 
 #### 2.3.3 Anatomía de un módulo (`src/modules/<modulo>/`)
 
@@ -101,7 +104,7 @@ modules/<modulo>/
 ├── domain/
 │   ├── entities/[<feature>/]*.entity.ts     #Objetos de dominio, casi siempre se  
 │   ├── enums/*.enum.ts
-│   ├── exceptions/*.exception.ts
+│   ├── exceptions/*.exception.ts            # reglas que la entidad/VO/policy detecta sola; extienden ExcepcionDominio (2.3.7)
 │   ├── policies/*.policy.ts
 │   ├── repositories/*.repository.ts        # puertos de persistencia (interfaces)
 │   ├── results/*.ts                         # interfaces que no son contratos (contextos, envolturas, modelos de lectura)
@@ -109,13 +112,13 @@ modules/<modulo>/
 ├── application/
 │   ├── dto/<feature>/*.dto-request.ts
 │   ├── dto/<feature>/*.dto-response.ts
-│   ├── exceptions/*.exception.ts
-│   ├── ports/*.port.ts                      # puertos de infraestructura NO persistentes
+│   ├── exceptions/*.exception.ts            # errores de orquestación del caso de uso; sin HTTP (2.3.7)
+│   ├── ports/*.port.ts                      # puertos de infraestructura NO persistentes (+ los errores técnicos que forman parte de su contrato)
 │   ├── services/*.service.ts
 │   ├── support/[testing/]*                  # helpers y fixtures internos de la capa
 │   ├── use-cases/<feature>/*.use-case.ts    # un caso de uso = una operación de aplicación
 │   └── <modulo>.providers.ts                # wiring de DI de esta capa
-├── infrastructure/
+├── infrastructure/                          # no define excepciones propias: traduce errores técnicos (2.3.7)
 │   ├── config/*.config.ts
 │   ├── cron/*.cron.ts
 │   ├── mappers/*.mapper.ts                  # entidad de dominio <-> modelo Prisma
@@ -128,7 +131,7 @@ modules/<modulo>/
 └── presentation/
     ├── controllers/<feature>/*.controller.ts
     ├── decorators/*.decorator.ts
-    ├── filters/*.filter.ts
+    ├── filters/*.filter.ts                  # solo filtros de un contrato puntual, con @UseFilters (2.3.7)
     ├── guards/*.guard.ts
     ├── http/*-request.ts                    # tipado de Request autenticado/ampliado
     ├── interceptors/*.interceptor.ts
@@ -137,7 +140,7 @@ modules/<modulo>/
 
 Reglas de capa (lo que ya se viene cumpliendo en el módulo `chat`, el más maduro, y que se toma como referencia):
 
-- **`domain/`** no importa Nest ni Prisma. Son clases/tipos TypeScript puros: entidades, value objects, políticas de negocio y las **interfaces** de los repositorios (nunca su implementación).
+- **`domain/`** no importa Nest ni Prisma. Son clases/tipos TypeScript puros: entidades, value objects, políticas de negocio y las **interfaces** de los repositorios (nunca su implementación). Sus excepciones tampoco conocen HTTP (ver 2.3.7).
 - **`application/`** orquesta casos de uso contra los puertos de `domain/repositories` y `application/ports`. Un caso de uso (`*.use-case.ts`) es la única puerta de entrada que un controlador puede llamar; no se invoca un repositorio ni un mapper directamente desde `presentation/`.
 - **`infrastructure/`** es la única capa que conoce Prisma, S3, proveedores de correo, criptografía concreta, etc. Implementa los puertos definidos en `domain/` (repositorios) y `application/` (ports) y los liga mediante `<modulo>.providers.ts`.
 - **`presentation/`** solo traduce HTTP ↔ caso de uso: valida con DTOs, aplica guards/decorators/filters/interceptors, y delega en `application/use-cases`.
@@ -149,7 +152,7 @@ Reglas de capa (lo que ya se viene cumpliendo en el módulo `chat`, el más madu
 | --- | --- | --- |
 | `*.entity.ts` | `domain/entities` | Entidad o agregado de dominio. |
 | `*.enum.ts` | `domain/enums` | Enumeración de dominio. |
-| `*.exception.ts` | `domain/exceptions`, `application/exceptions` | Error de negocio/aplicación (no HTTP). |
+| `*.exception.ts` | `domain/exceptions`, `application/exceptions`, `shared/domain/exceptions` (solo bases abstractas) | Error de negocio/aplicación (no HTTP). Extiende `ExcepcionDominio` o `ExcepcionInfraestructura` de `shared/`; nunca una clase de `@nestjs/common`. Ver 2.3.7. |
 | `*.policy.ts` | `domain/policies` | Regla de negocio reutilizable que no pertenece a una sola entidad. |
 | `*.repository.ts` | `domain/repositories` | **Puerto** de persistencia (interfaz). |
 | `*.vo.ts` | `domain/value-objects` | Value object con sus propias invariantes. |
@@ -165,7 +168,7 @@ Reglas de capa (lo que ya se viene cumpliendo en el módulo `chat`, el más madu
 | `*.adapter.ts` | `infrastructure/storage`, `infrastructure/validation` | Integración con un proveedor/formato externo. |
 | `*.controller.ts` (+ `*.controller.spec.ts` o `*.http.spec.ts`) | `presentation/controllers/<feature>` | Endpoint HTTP. |
 | `*.decorator.ts` | `presentation/decorators` | Decorador de parámetro/metadata de Nest. |
-| `*.filter.ts` | `presentation/filters` | Exception filter de Nest. |
+| `*.filter.ts` | `presentation/filters`, `shared/presentation/filters` | Exception filter de Nest. El global vive en `shared/`; los de módulo se aplican con `@UseFilters`, nunca con `APP_FILTER`. |
 | `*.guard.ts` | `presentation/guards` | Guard de autenticación/autorización. |
 | `*.interceptor.ts` | `presentation/interceptors` | Interceptor de request/response. |
 | `<modulo>.module.ts` | raíz del módulo | Ensambla las 4 capas para Nest. |
@@ -189,6 +192,122 @@ El relevamiento de `src/` muestra que módulos más antiguos (`cronograma`, `usu
 | `users.module.ts` (nombre en inglés) | `<modulo>.module.ts` → `usuarios.module.ts` | `usuarios` |
 | Controladores planos en `presentation/*.controller.ts` | `presentation/controllers/<feature>/*.controller.ts` | `cronograma` |
 | `acceso.decorators.ts` (sufijo en plural) | `*.decorator.ts` (singular) | `chat` |
+| Excepciones de dominio que extienden `NotFoundException`, `ConflictException`, etc. de `@nestjs/common` | Extender `ExcepcionDominio` / `ExcepcionInfraestructura` de `shared/` (2.3.7) | `cronograma`, `usuarios` |
+| Excepciones de aplicación con status HTTP (`HttpException` o tablas `[status, mensaje]`) | Solo `codigo` en aplicación; status y cuerpo en presentación (2.3.7) | `administrativo`, `chat` |
+| Repositorios Prisma que lanzan `ConflictException` / `NotFoundException` | Traducir a excepciones de dominio/puerto con `cause` (2.3.7) | `cronograma` |
+| `catch` que relanza si es `HttpException` y envuelve el resto (`ejecutarSeguro`, `ejecutarPermisoAuditado`, servicios de cronograma) | Sin `catch` defensivo; el filtro global atiende lo desconocido (2.3.7) | `chat`, `administrativo`, `cronograma` |
+| `ErrorConversacionalFilter` registrado con `APP_FILTER` (global para toda la app) | Filtro global único en `shared/presentation/filters`; el conversacional con `@UseFilters` | `chat` |
+| `TipoErrorDominio` y clase base de error duplicadas por módulo | Una sola definición en `shared/domain/exceptions` | `chat`, `administrativo` |
+| Carpeta `infrastructure/expetions` | Traductores en la carpeta de su tecnología (p. ej. `infrastructure/persistence/`) | `administrativo` |
+
+La corrección de las filas de excepciones se hace en la HU de refactor del manejo de excepciones; hasta que se mergee, el código existente puede no cumplir 2.3.7, pero **todo archivo nuevo sí debe cumplirla**.
+
+#### 2.3.7 Manejo de excepciones
+
+Regla de oro: **se lanza en cualquier capa, se traduce solo en las fronteras, se captura solo donde se puede decidir algo.** Ninguna capa salvo `presentation/` sabe qué es un status HTTP.
+
+##### Qué va en `shared/` y qué va en el módulo
+
+Cada módulo **sigue teniendo sus propias excepciones**; `shared/` solo aporta las clases base y la traducción global a HTTP.
+
+| Ubicación | Qué contiene | Criterio para incluir algo ahí | Ejemplos |
+| --- | --- | --- | --- |
+| `shared/domain/exceptions/` | Clases base **abstractas** y la categoría de error. Ninguna excepción concreta. | Sería idéntico en todos los módulos **y** no nombra ningún concepto de negocio. | `ExcepcionDominio` (con `tipo`, `codigo`, `detalles`), `ExcepcionInfraestructura` (con `cause` obligatoria), `TipoErrorDominio` |
+| `shared/presentation/filters/` | Filtro global único y tabla categoría → status HTTP. | Traduce cualquier error a HTTP sin importar el módulo. | `ExcepcionesGlobalFilter`, `HTTP_POR_TIPO` |
+| `<modulo>/domain/exceptions/` | Invariantes o reglas que la **entidad, VO o policy** detecta con sus propios datos, sin I/O y sin saber qué caso de uso la invoca. | "¿Se puede verificar dentro de la entidad/policy, sin repositorio?" → sí. | `FechasPausaInvalidasException`, `SesionNoPausableException`, `UsuarioMenorEdadException` |
+| `<modulo>/application/exceptions/` | Errores de **orquestación**: surgen al combinar repositorios, actor, permisos, parámetros o a otro módulo. | La regla necesita consultar algo o depende del caso de uso. | `CohorteNoEncontradaException` (el repositorio devolvió `null`), `CursorBitacoraInvalidoException`, `CredencialesInvalidasException` |
+| `<modulo>/domain/repositories/` o `<modulo>/application/ports/` | Errores **técnicos** que forman parte del contrato de un puerto (lo que la aplicación puede recibir de él). | La aplicación necesita reaccionar a ese fallo y no puede importar de `infrastructure/`. | `PersistenciaNoDisponibleException extends ExcepcionInfraestructura` |
+| `<modulo>/infrastructure/` | **No define excepciones que salgan de la capa.** Solo traductores. | Un error de Prisma, S3, correo, etc. se traduce aquí, donde nace. | `P2002` → `NombreCohorteDuplicadoException`; `P2025` → `…NoEncontradaException`; resto → `PersistenciaNoDisponibleException` con `cause` |
+| `<modulo>/presentation/` | **No define clases de excepción.** Solo filtros de un contrato puntual (`@UseFilters`), tablas de mapeo y catálogos de mensajes. | El contrato HTTP de ese endpoint exige un cuerpo distinto al global. | `ErrorConversacionalFilter`, `catalogo-errores-conversacionales.ts` |
+
+Árbol de decisión para una excepción nueva:
+
+```text
+1. ¿Es una clase base abstracta o una categoría, igual para todos los módulos?
+   └─ Sí → shared/domain/exceptions
+2. ¿Es un fallo técnico (BD, red, almacenamiento, proveedor externo)?
+   └─ Sí → se declara en el puerto del módulo (domain/repositories o application/ports),
+           extiende ExcepcionInfraestructura y se lanza desde infrastructure con `cause`
+3. ¿La entidad / VO / policy lo detecta sola, con sus propios datos y sin I/O?
+   └─ Sí → <modulo>/domain/exceptions
+4. En cualquier otro caso (necesita repositorio, actor, permisos, parámetros u otro módulo)
+   └─ <modulo>/application/exceptions
+```
+
+Las preguntas se responden en orden y la primera que da "Sí" decide la ubicación. Una excepción concreta, aunque su nombre sea genérico (p. ej. `PersistenciaNoDisponibleException`), nunca va en `shared/`: se declara en el puerto del módulo que la usa.
+
+##### Categorías de error
+
+`TipoErrorDominio` es semántico, no HTTP. La tabla de traducción vive **solo** en `shared/presentation/filters`:
+
+| `tipo` | Significado | HTTP |
+| --- | --- | --- |
+| `SOLICITUD_INVALIDA` | Datos de entrada incorrectos según una regla de negocio. | 400 |
+| `NO_AUTENTICADO` | No hay identidad válida (credenciales, sesión). | 401 |
+| `PROHIBIDO` | Hay identidad pero no permiso. | 403 |
+| `NO_ENCONTRADO` | El recurso pedido no existe. | 404 |
+| `CONFLICTO` | El estado actual impide la operación (duplicado, transición inválida). | 409 |
+| `NO_PROCESABLE` | La solicitud es válida pero incumple una regla de negocio. | 422 |
+| `LIMITE_EXCEDIDO` | Se superó un límite de frecuencia/cuota. | 429 |
+| `FALLO_INTERNO` (`ExcepcionInfraestructura`) | Fallo técnico no recuperable. | 500 |
+| `NO_DISPONIBLE` (`ExcepcionInfraestructura`) | Dependencia externa caída o temporalmente inaccesible. | 503 |
+
+Agregar una categoría nueva es un cambio de este documento, no solo de código.
+
+##### Responsabilidad de cada capa
+
+| Capa | Lanza | Captura | Nunca |
+| --- | --- | --- | --- |
+| `domain/` | Excepciones de su módulo que extienden `ExcepcionDominio`. | Solo para validar/parsear un valor propio (p. ej. un VO). | Importar `@nestjs/common`, fijar status, conocer Prisma. |
+| `application/` | Excepciones de dominio, de aplicación o de puerto, con un `codigo` estable. | Solo cuando toma una decisión real: compensar, auditar el fallo, reintentar, contar duplicados. Si envuelve, lo hace con `cause`. | Lanzar `HttpException` o subclases; tablas `[status, mensaje]`; `catch` que "deja pasar HttpException y envuelve el resto". |
+| `infrastructure/` | Excepciones de dominio o de puerto, traducidas desde el error técnico, **siempre con `cause`**. | Errores de la tecnología que integra (Prisma, S3, SMTP…) para traducirlos. | Lanzar `HttpException`; dejar escapar errores de Prisma sin traducir; validar reglas de negocio por excepción de BD como única defensa. |
+| `presentation/` | `HttpException` de Nest solo desde guards, pipes y `ValidationPipe`. | Todo, mediante filtros. | Lógica de negocio en el filtro; filtros de módulo como `APP_FILTER`. |
+
+##### Filtros
+
+- Existe **un único filtro global** (`shared/presentation/filters`), registrado una sola vez en `main.ts` o `app.module.ts`. Traduce `ExcepcionDominio`/`ExcepcionInfraestructura` a status + cuerpo, deja que Nest resuelva las `HttpException` de guards/pipes, y para cualquier error desconocido responde 500 y lo registra con stack y `X-Request-Id`.
+- Un módulo solo crea un filtro propio cuando su **contrato** exige un cuerpo distinto (p. ej. el contrato conversacional del chat, RF-37). Se aplica con `@UseFilters` en los controladores de ese contrato. **Nunca con `APP_FILTER`**, porque en Nest eso lo vuelve global para toda la aplicación.
+- El status y el cuerpo que produce cada `codigo` están fijados en el contrato correspondiente (`CONTRATO_*`, RF o PR). Cambiar uno de ellos es un cambio de contrato y se trata como tal (sección 5).
+
+##### Ejemplo canónico
+
+```ts
+// shared/domain/exceptions/excepcion-dominio.ts
+export abstract class ExcepcionDominio extends Error {
+  abstract readonly tipo: TipoErrorDominio;
+  constructor(mensaje: string, readonly codigo: string, readonly detalles?: unknown) {
+    super(mensaje);
+    this.name = new.target.name;
+  }
+}
+
+// modules/cronograma/domain/exceptions/fechas-pausa-invalidas.exception.ts
+export class FechasPausaInvalidasException extends ExcepcionDominio {
+  readonly tipo = 'SOLICITUD_INVALIDA';
+  constructor() {
+    super('La fecha de fin de la pausa debe ser posterior a la de inicio.', 'FECHAS_PAUSA_INVALIDAS');
+  }
+}
+
+// modules/administrativo/infrastructure/persistence/prisma-cohortes.repository.ts
+} catch (error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+    throw new NombreCohorteDuplicadoException();
+  throw new PersistenciaNoDisponibleException({ cause: error });
+}
+
+// application/: sin try/catch; presentation/: el filtro global traduce.
+```
+
+##### Checklist para revisión de PR
+
+- [ ] Ningún archivo nuevo de `domain/`, `application/` o `infrastructure/` importa una excepción de `@nestjs/common`.
+- [ ] La excepción nueva está en la ubicación que indica el árbol de decisión y extiende una base de `shared/`.
+- [ ] Tiene un `codigo` estable en `MAYUSCULAS_CON_GUION_BAJO` y un `tipo` de la tabla de categorías.
+- [ ] Todo error técnico traducido conserva `cause`.
+- [ ] Cada `catch` nuevo en `application/` justifica qué decide; si solo relanza o envuelve, se elimina.
+- [ ] Ningún filtro nuevo se registra con `APP_FILTER`.
+- [ ] Los `*.spec.ts` verifican el `codigo`/clase lanzada; los e2e verifican status y cuerpo del contrato.
 
 ## 3. Fuente de verdad de los requisitos (RF)
 
@@ -222,11 +341,11 @@ Esta dependencia entre módulos condiciona el orden en que conviene especificar 
 
 ## 5. Principios de la metodología
 
-1. **Spec primero.** No se escribe código de una funcionalidad nueva sin que exista (al menos) un borrador de spec aprobado.
-2. **El RF es la fuente de verdad última; la spec es la fuente de verdad del contrato técnico.** Si el código y la spec difieren, se corrige el código (o se actualiza la spec explícitamente y se registra por qué). Si la spec y el RF difieren, se revisa primero si el RF necesita ajustarse (sección 3) antes de asumir que la spec está mal.
-3. **Una spec por contrato observable.** Cada endpoint, evento o regla de negocio relevante tiene una spec identificable; no se mezclan funcionalidades no relacionadas en un mismo documento salvo que compartan el mismo contrato (como ya ocurre con RF-27/28/29).
-4. **Trazabilidad obligatoria.** Toda spec referencia la(s) HU/RF de la que nace y, cuando exista, el PR/rama que la implementa.
-5. **Cambios incrementales versionados por historia de git.** No se reescribe una spec aprobada para "corregir silenciosamente" un comportamiento; se añade una sección de cambios o se abre una nueva spec si el contrato cambia de forma incompatible.
+1. **Contrato primero, archivo casi nunca.** No se escribe código de una funcionalidad nueva sin que exista un contrato claro (qué recibe, qué responde, qué reglas aplica) — pero ese contrato normalmente vive en el RF, en lo que el usuario describe/pega en el chat, o en el propio PR; **no** implica crear un `docs/CONTRATO_*.md` como paso previo. Ver sección 7.
+2. **El RF es la fuente de verdad última.** Si el código y el RF difieren, se revisa primero si el RF necesita ajustarse (sección 3) antes de asumir que el código está mal. Los `CONTRATO_*.md` existentes son documentación de apoyo, no una capa adicional obligatoria entre el RF y el código.
+3. **No proliferar `.md`.** El valor de documentar está en que alguien lo vaya a necesitar leer; si el contrato ya está claro en el RF, en el código o en la conversación, escribirlo de nuevo en un archivo aparte es trabajo que no se va a leer. Solo se crea un documento nuevo cuando el usuario lo pide explícitamente para ese caso.
+4. **Cuando sí se crea una spec, trazabilidad obligatoria.** Si el usuario pide un contrato puntual, este referencia la(s) HU/RF de la que nace y, cuando exista, el PR/rama que la implementa.
+5. **Cambios incrementales versionados por historia de git.** Si existe una spec y cambia su contrato, no se reescribe en silencio: se añade una sección de cambios o se marca `OBSOLETA` (sección 6) y se abre una nueva si el cambio es incompatible.
 
 ## 6. Ciclo de vida de una especificación
 
@@ -237,9 +356,11 @@ Esta dependencia entre módulos condiciona el orden en que conviene especificar 
 | `IMPLEMENTADA` | El código en `develop`/`master` cumple la spec. Referencia el PR. |
 | `OBSOLETA` | Reemplazada por otra spec o funcionalidad retirada. Se conserva por trazabilidad histórica, no se borra. |
 
-## 7. Estructura de una spec (plantilla)
+## 7. Estructura de una spec (plantilla) — solo si el usuario la pide
 
-Basada en el formato que ya usan los `CONTRATO_*` existentes:
+**Por defecto no se crea ningún archivo nuevo en `docs/`.** Esta plantilla se usa únicamente cuando el usuario pide explícitamente un contrato para un caso puntual (p. ej. "esto sí amerita un contrato porque..."); no se propone proactivamente ni se usa como "paso 0" antes de implementar una HU. Fuera de ese pedido explícito, el contrato de una funcionalidad vive en el RF, en lo que el usuario describe/pega, o en el PR — no en un `.md` aparte.
+
+Si el usuario la pide, se basa en el formato que ya usan los `CONTRATO_*` existentes:
 
 ```markdown
 # <RF-xx / HU-xx> — <nombre corto de la funcionalidad>
@@ -279,32 +400,64 @@ No todas las secciones aplican a toda spec (p. ej. una regla de negocio interna 
 
 ## 9. Registro de especificaciones
 
-| Documento | HU/RF | Módulo | Estado | Notas |
-| --- | --- | --- | --- | --- |
-| [`CONTRATO_HU03_CHAT_ADMIN.md`](CONTRATO_HU03_CHAT_ADMIN.md) | HU-03 | M-3 (Chat) | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
-| [`CONTRATO_HU05_RF25C.md`](CONTRATO_HU05_RF25C.md) | HU-05 / RF-25C | Por confirmar | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
-| [`CONTRATO_RF26_NODO_ACTUAL.md`](CONTRATO_RF26_NODO_ACTUAL.md) | RF-26 / RF-33 | M-3 (Chat) | IMPLEMENTADA (PR #47) | Cambio 2026-11-20: tipos de entrada canónicos e `idRecurso` (`feat/chat-rf26-entradas-canonicas`) |
-| [`CONTRATO_RF27_RF28_RF29.md`](CONTRATO_RF27_RF28_RF29.md) | RF-27 / RF-27B / RF-28 / RF-29 | M-3 (Chat) | IMPLEMENTADA | Reglas vigentes; el request/response camelCase quedó OBSOLETO, rige el de RF-30 |
-| [`CONTRATO_RF30_INTERACCIONES.md`](CONTRATO_RF30_INTERACCIONES.md) | RF-30 | M-3 (Chat) | IMPLEMENTADA (PR #59) | Contrato vigente de `POST /chat/sesiones/:id_sesion/respuestas` |
-| [`CONTRATO_RF31_RF32_HISTORIAL.md`](CONTRATO_RF31_RF32_HISTORIAL.md) | RF-31 / RF-32 (con RF-30, RF-33) | M-3 (Chat) | Tareas #306 y #310 | `GET /chat/sesiones/{id_sesion}/historial` y recuperación con `POST /chat/sesiones/iniciar` |
-| [`CONTRATO_RF37_ERRORES_CONVERSACIONALES.md`](CONTRATO_RF37_ERRORES_CONVERSACIONALES.md) | RF-37 | M-3 (Chat) | Tarea #314 | Filtro global, registro correlacionado y `POST /chat/errores-cliente` |
-| [`CONTRATO_RF25_USABILIDAD_FLUJO.md`](CONTRATO_RF25_USABILIDAD_FLUJO.md) | RF-25 / RF-27B / RF-29 | M-3 (Chat) | BORRADOR (`feat/chat-usabilidad-flujo-rf25`) | Nodo final, transición por defecto `SIEMPRE`, avance implícito, captura con valor, transiciones afectadas |
-| [`CONTRATO_RF24_RITMO_CRONOGRAMA.md`](CONTRATO_RF24_RITMO_CRONOGRAMA.md) | RF-24 / RF-26 / RF-29 (con RF-22, RF-11) | M-3 (Chat) × M-4 (Cronograma) | IMPLEMENTADA (`feat/chat-usabilidad-flujo-rf25`) | Un nodo ligado a un contenido solo se responde cuando ese contenido ya empezó **en el cronograma del estudiante**. Cambio 2026-11-22: nodo → `id_contenido`; en M04, contenido único por cronograma |
-| [`CONTRATO_RF30B_TAXONOMIA_VARIABLES.md`](CONTRATO_RF30B_TAXONOMIA_VARIABLES.md) | RF-30B (provisional) / RF-27B / RF-30 / RF-53 | M-3 (Chat) → M-5 (Seguimiento) | APROBADA (`feat/chat-taxonomia-variables-rf30b`) | Taxonomía versionada de variables, marca `contenido.variable` en el nodo, etiquetado en la transacción de RF-30 y `VariablesEtiquetadasPort` |
-| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 (con RF-25, RF-31, RF-32, RF-39) | M-3 (Chat) → M-5 (Seguimiento) | BORRADOR (`feat/chat-sos-craving-rf43`) | Botón SOS: flujo `SOS` propio, pausa de la sesión, intervención de 60 s con reloj del servidor y evento `CHAT_SOS_ACTIVADO` por el outbox de RF-39 |
-| [`CONTRATO_HU_TRAZABILIDAD_SESION.md`](CONTRATO_HU_TRAZABILIDAD_SESION.md) | HU por asignar (con RF-31, RF-38, RF-123, A7) | M-3 (Chat) → M-8 (Administrativo) | BORRADOR (`feat/chat-trazabilidad-sesion`; ampliación en `feat/m03-rf38-trazabilidad-admin-juan`) | Auditoría de solo lectura: `TrazabilidadPort`, `GET /chat/admin/sesiones/{id}/trazabilidad` (con contenido histórico verificable) y `GET /chat/admin/participantes/{codigo}/sesiones`, con seudónimo del participante; cada consulta HTTP se registra en la bitácora de RF-123 |
-| [`CONTRATO_RF148_SOLO_LECTURA_PARTICIPANTES.md`](CONTRATO_RF148_SOLO_LECTURA_PARTICIPANTES.md) | RF-148 (con RF-123) | M-8 (Administrativo) | APROBADA (`feat/administrativo-solo-lectura-rf148`) | Bloqueo de escrituras sobre datos de participantes por el rol administrativo |
-| [`CONTRATO_RF124_GESTION_COHORTES.md`](CONTRATO_RF124_GESTION_COHORTES.md) | RF-124 (con RF-19, RF-122 y RF-123) | M-8 (Administrativo) | APROBADA (`feat/administrativo-gestion-cohortes-rf124`) | Alta, edición y cambios de estado de cohortes con auditoría |
-| [`CONTRATO_RF125_PARTICIPANTES_COHORTE.md`](CONTRATO_RF125_PARTICIPANTES_COHORTE.md) | RF-125 (con RF-19, RF-122, RF-123 y RF-124) | M-8 (Administrativo) | IMPLEMENTADA (`feat/administrativo-participantes-cohorte-rf125`) | Consulta seudonimizada, asignación y retiro de participantes con validación y auditoría |
-| [`CONTRATO_RF132_VISTA_AGREGADA_CONDUCTUAL.md`](CONTRATO_RF132_VISTA_AGREGADA_CONDUCTUAL.md) | RF-132 (con RF-78, RF-122, RF-123 y RF-124) | M-8 (Administrativo) | IMPLEMENTADA en M08, proveedor RF-78 pendiente | Consulta conductual agregada, respaldo y auditoría |
-| [`CONTRATO_RF133_RF134_VISTAS_AGREGADAS.md`](CONTRATO_RF133_RF134_VISTAS_AGREGADAS.md) | RF-133 y RF-134 (con RF-117, RF-101, RF-122, RF-123 y RF-124) | M-8 (Administrativo) | IMPLEMENTADAS en M08, proveedores RF-117 y RF-101 pendientes | Vistas narrativa y de notificaciones con respaldo independiente |
-| [`CONTRATO_RF140_DASHBOARD_PRINCIPAL.md`](CONTRATO_RF140_DASHBOARD_PRINCIPAL.md) | RF-140 (con RF-122 a RF-124 y RF-132 a RF-134) | M-8 (Administrativo) | IMPLEMENTADA en M08, proveedores reales e integración frontend pendientes | Panel agregado, fallos aislados, respaldos y auditoría |
-| [`CONTRATO_RF135_RF143_FILTROS_COMPARACION.md`](CONTRATO_RF135_RF143_FILTROS_COMPARACION.md) | RF-135 y RF-143 (con RF-55, RF-78, RF-101, RF-117 y RF-123) | M-8 (Administrativo) | IMPLEMENTADAS en M08, proveedores de agregados pendientes | Filtros por fuente, consultas parciales y comparación agregada con protección de cohortes pequeñas |
-| [`CONTRATO_RF141_EVOLUCION_TEMPORAL.md`](CONTRATO_RF141_EVOLUCION_TEMPORAL.md) | RF-141 (con RF-55, RF-78, RF-122, RF-123, RF-124 y RF-135) | M-8 (Administrativo) | IMPLEMENTADA en M08, proveedor temporal y filtros pendientes | Series por unidad con vacíos y auditoría |
-| [`CONTRATO_RF144_EXPORTACION_CSV_COHORTE.md`](CONTRATO_RF144_EXPORTACION_CSV_COHORTE.md) | RF-144 (con RF-122 a RF-124, RF-132 y RF-134) | M-8 (Administrativo) | IMPLEMENTADA en M08, proveedores reales e integración frontend pendientes | Descarga agregada, lista blanca y auditoría síncrona |
-| [`CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md`](CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md) | HU-336 / RF-04 (con RF-128 a RF-131 y RF-145) | M-8 (Administrativo) | IMPLEMENTADA (`feat/336-be-permisos-integracion`, pendiente de revisión) | Concesión, listado y revocación de permisos individuales; lista de beneficiarios; errores y límites conocidos |
-| [`RF25B_DECISIONES_TECNICAS.md`](RF25B_DECISIONES_TECNICAS.md) | RF-25B | Por confirmar | N/A (decisión técnica) | No es contrato de comportamiento |
-| [`M08_DOMINIO_DECISIONES_TECNICAS.md`](M08_DOMINIO_DECISIONES_TECNICAS.md) | RF-123 a RF-148 (sin cambio de contrato) | M-8 (Administrativo) | N/A (decisión técnica) | Reorganización del dominio en `entities/enums/exceptions/results/value-objects` (`fix/RefactorizarModuloAdministrativo`); pendientes de la capa de aplicación listados en el documento |
+Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan — esta es solo la tabla índice de este documento, reorganizada para ubicar rápido qué existe por módulo. Un contrato que cruza dos módulos aparece una sola vez, bajo el módulo donde vive su endpoint principal, con nota del cruce.
+
+### 9.1 M-3 · Chat
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_HU03_CHAT_ADMIN.md`](CONTRATO_HU03_CHAT_ADMIN.md) | HU-03 | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
+| [`CONTRATO_RF26_NODO_ACTUAL.md`](CONTRATO_RF26_NODO_ACTUAL.md) | RF-26 / RF-33 | IMPLEMENTADA (PR #47) | Cambio 2026-11-20: tipos de entrada canónicos e `idRecurso` (`feat/chat-rf26-entradas-canonicas`) |
+| [`CONTRATO_RF27_RF28_RF29.md`](CONTRATO_RF27_RF28_RF29.md) | RF-27 / RF-27B / RF-28 / RF-29 | IMPLEMENTADA | Reglas vigentes; el request/response camelCase quedó OBSOLETO, rige el de RF-30 |
+| [`CONTRATO_RF30_INTERACCIONES.md`](CONTRATO_RF30_INTERACCIONES.md) | RF-30 | IMPLEMENTADA (PR #59) | Contrato vigente de `POST /chat/sesiones/:id_sesion/respuestas` |
+| [`CONTRATO_RF31_RF32_HISTORIAL.md`](CONTRATO_RF31_RF32_HISTORIAL.md) | RF-31 / RF-32 (con RF-30, RF-33) | Tareas #306 y #310 | `GET /chat/sesiones/{id_sesion}/historial` y recuperación con `POST /chat/sesiones/iniciar` |
+| [`CONTRATO_RF37_ERRORES_CONVERSACIONALES.md`](CONTRATO_RF37_ERRORES_CONVERSACIONALES.md) | RF-37 | Tarea #314 | Filtro global, registro correlacionado y `POST /chat/errores-cliente` |
+| [`CONTRATO_RF25_USABILIDAD_FLUJO.md`](CONTRATO_RF25_USABILIDAD_FLUJO.md) | RF-25 / RF-27B / RF-29 | BORRADOR (`feat/chat-usabilidad-flujo-rf25`) | Nodo final, transición por defecto `SIEMPRE`, avance implícito, captura con valor, transiciones afectadas |
+
+### 9.2 M-3 · Chat × M-4 · Cronograma
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_RF24_RITMO_CRONOGRAMA.md`](CONTRATO_RF24_RITMO_CRONOGRAMA.md) | RF-24 / RF-26 / RF-29 (con RF-22, RF-11) | IMPLEMENTADA (`feat/chat-usabilidad-flujo-rf25`) | Un nodo ligado a un contenido solo se responde cuando ese contenido ya empezó **en el cronograma del estudiante**. Cambio 2026-11-22: nodo → `id_contenido`; en M04, contenido único por cronograma |
+| [`CONTRATO_HU_UNIDADES_TEMPORALES_CONTINUAS.md`](CONTRATO_HU_UNIDADES_TEMPORALES_CONTINUAS.md) | HU «Unidades temporales continuas» (RF-09..RF-24, RF-22B) | IMPLEMENTADA (`feat/cronograma-unidades-continuas`) | `fecha_fin` de la unidad es su último día (inclusivo); sin días libres entre unidades al activar y al editar o borrar en un cronograma activo (`UNIDADES_TEMPORALES_NO_CONTINUAS` 422); migración `20261205140000_unidades_temporales_fin_inclusivo` |
+
+### 9.3 M-3 · Chat → M-5 · Seguimiento
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_RF30B_TAXONOMIA_VARIABLES.md`](CONTRATO_RF30B_TAXONOMIA_VARIABLES.md) | RF-30B (provisional) / RF-27B / RF-30 / RF-53 | APROBADA (`feat/chat-taxonomia-variables-rf30b`) | Taxonomía versionada de variables, marca `contenido.variable` en el nodo, etiquetado en la transacción de RF-30 y `VariablesEtiquetadasPort` |
+| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 (con RF-25, RF-31, RF-32, RF-39) | BORRADOR (`feat/chat-sos-craving-rf43`) | Botón SOS: flujo `SOS` propio, pausa de la sesión, intervención de 60 s con reloj del servidor y evento `CHAT_SOS_ACTIVADO` por el outbox de RF-39 |
+
+### 9.4 M-3 · Chat → M-8 · Administrativo
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_HU_TRAZABILIDAD_SESION.md`](CONTRATO_HU_TRAZABILIDAD_SESION.md) | HU por asignar (con RF-31, RF-38, RF-123, A7) | BORRADOR (`feat/chat-trazabilidad-sesion`; ampliación en `feat/m03-rf38-trazabilidad-admin-juan`) | Auditoría de solo lectura: `TrazabilidadPort`, `GET /chat/admin/sesiones/{id}/trazabilidad` (con contenido histórico verificable) y `GET /chat/admin/participantes/{codigo}/sesiones`, con seudónimo del participante; cada consulta HTTP se registra en la bitácora de RF-123 |
+
+### 9.5 M-8 · Administrativo
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_RF123_BITACORA_AUDITORIA.md`](CONTRATO_RF123_BITACORA_AUDITORIA.md) | RF-123 | IMPLEMENTADA | `GET /administrativo/auditoria` paginado y auditado. Cambio 2026-11-30: actor visible en cada entrada (`actor`: rol y correo del personal; rol y seudónimo del estudiante) (`feat/administrativo-actor-bitacora-rf123`). Cambio 2026-12-01: toda escritura con sesión de cualquier módulo queda registrada (`REGISTRO`, `MODIFICACION`, `ELIMINACION`; interceptor global, sin cuerpo ni consulta) |
+| [`CONTRATO_RF148_SOLO_LECTURA_PARTICIPANTES.md`](CONTRATO_RF148_SOLO_LECTURA_PARTICIPANTES.md) | RF-148 (con RF-123) | APROBADA (`feat/administrativo-solo-lectura-rf148`) | Bloqueo de escrituras sobre datos de participantes por el rol administrativo |
+| [`CONTRATO_RF124_GESTION_COHORTES.md`](CONTRATO_RF124_GESTION_COHORTES.md) | RF-124 (con RF-19, RF-122 y RF-123) | APROBADA (`feat/administrativo-gestion-cohortes-rf124`) | Alta, edición y cambios de estado de cohortes con auditoría. Cambio 2026-12-05: el cronograma es exclusivo de una cohorte vigente y no puede ser el base (`CRONOGRAMA_YA_ASIGNADO_A_COHORTE` 409, `CRONOGRAMA_BASE_NO_ASIGNABLE` 422); `fecha_inicio_programa` solo cambia antes de que empiece el programa (`FECHA_INICIO_COHORTE_NO_EDITABLE` 409) y se propaga a los participantes activos; el programa dura lo mismo que la plantilla del cronograma (`FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA` 422) y los rechazos nombran el cronograma y la cohorte (`feat/administrativo-cronograma-por-cohorte`) |
+| [`CONTRATO_RF125_PARTICIPANTES_COHORTE.md`](CONTRATO_RF125_PARTICIPANTES_COHORTE.md) | RF-125 (con RF-19, RF-122, RF-123 y RF-124) | IMPLEMENTADA (`feat/administrativo-participantes-cohorte-rf125`) | Consulta seudonimizada, asignación y retiro de participantes con validación y auditoría. Cambio 2026-12-05: al pasar a ACTIVO, `cronogramas_usuario` toma el cronograma y la fecha de inicio de la cohorte en la misma transacción; al salir de ACTIVO vuelve al base desde `now()` (`CRONOGRAMA_BASE_NO_DISPONIBLE` 409 si no hay base activo). Las pausas del cronograma anterior que crucen el nuevo inicio quedan `ANULADA` (`feat/administrativo-cronograma-por-cohorte`) |
+| [`CONTRATO_HU_CRONOGRAMA_POR_COHORTE.md`](CONTRATO_HU_CRONOGRAMA_POR_COHORTE.md) | HU «El cronograma se asocia a la cohorte» (con RF-124, RF-125 y RF-24) | IMPLEMENTADA e integrada (`feat/administrativo-cronograma-por-cohorte`; frontend `feat/administracion-cronograma-por-cohorte`), recorrido real verificado 2026-12-05 | Cruza M-4 Cronograma: un cronograma por cohorte vigente; sincronización de `cronogramas_usuario` por triggers; `PATCH /cronograma/usuarios/:id_usuario/asignar-cronograma` retirado (409 `ASIGNACION_POR_COHORTE`); `GET /cronograma/obtener-cronogramas` agrega `cohorte`, `inicioPlantilla` y `finPlantilla` junto a `esBase`; catálogo de errores con nombres concretos |
+| [`CONTRATO_RF132_VISTA_AGREGADA_CONDUCTUAL.md`](CONTRATO_RF132_VISTA_AGREGADA_CONDUCTUAL.md) | RF-132 (con RF-78, RF-122, RF-123 y RF-124) | IMPLEMENTADA en M08, proveedor RF-78 pendiente | Consulta conductual agregada, respaldo y auditoría |
+| [`CONTRATO_RF133_RF134_VISTAS_AGREGADAS.md`](CONTRATO_RF133_RF134_VISTAS_AGREGADAS.md) | RF-133 y RF-134 (con RF-117, RF-101, RF-122, RF-123 y RF-124) | IMPLEMENTADAS en M08, proveedores RF-117 y RF-101 pendientes | Vistas narrativa y de notificaciones con respaldo independiente |
+| [`CONTRATO_RF140_DASHBOARD_PRINCIPAL.md`](CONTRATO_RF140_DASHBOARD_PRINCIPAL.md) | RF-140 (con RF-122 a RF-124 y RF-132 a RF-134) | IMPLEMENTADA en M08, proveedores reales e integración frontend pendientes | Panel agregado, fallos aislados, respaldos y auditoría |
+| [`CONTRATO_RF135_RF143_FILTROS_COMPARACION.md`](CONTRATO_RF135_RF143_FILTROS_COMPARACION.md) | RF-135 y RF-143 (con RF-55, RF-78, RF-101, RF-117 y RF-123) | IMPLEMENTADAS en M08, proveedores de agregados pendientes | Filtros por fuente, consultas parciales y comparación agregada con protección de cohortes pequeñas |
+| [`CONTRATO_RF141_EVOLUCION_TEMPORAL.md`](CONTRATO_RF141_EVOLUCION_TEMPORAL.md) | RF-141 (con RF-55, RF-78, RF-122, RF-123, RF-124 y RF-135) | IMPLEMENTADA en M08, proveedor temporal y filtros pendientes | Series por unidad con vacíos y auditoría |
+| [`CONTRATO_RF144_EXPORTACION_CSV_COHORTE.md`](CONTRATO_RF144_EXPORTACION_CSV_COHORTE.md) | RF-144 (con RF-122 a RF-124, RF-132 y RF-134) | IMPLEMENTADA en M08, proveedores reales e integración frontend pendientes | Descarga agregada, lista blanca y auditoría síncrona |
+| [`CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md`](CONTRATO_HU336_PERMISOS_ACCESO_INDIVIDUAL.md) | HU-336 / RF-04 (con RF-128 a RF-131 y RF-145) | IMPLEMENTADA (`feat/336-be-permisos-integracion`, pendiente de revisión) | Concesión, listado y revocación de permisos individuales; lista de beneficiarios; errores y límites conocidos |
+| [`M08_DOMINIO_DECISIONES_TECNICAS.md`](M08_DOMINIO_DECISIONES_TECNICAS.md) | RF-123 a RF-148 (sin cambio de contrato) | N/A (decisión técnica) | Reorganización del dominio en `entities/enums/exceptions/results/value-objects` (`fix/RefactorizarModuloAdministrativo`); pendientes de la capa de aplicación listados en el documento |
+
+### 9.6 Módulo por confirmar
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_HU05_RF25C.md`](CONTRATO_HU05_RF25C.md) | HU-05 / RF-25C | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
+| [`RF25B_DECISIONES_TECNICAS.md`](RF25B_DECISIONES_TECNICAS.md) | RF-25B | N/A (decisión técnica) | No es contrato de comportamiento |
 
 > Esta tabla se mantiene al día en esta misma sesión y en las siguientes: cada spec nueva o cambio de estado se refleja aquí.
 

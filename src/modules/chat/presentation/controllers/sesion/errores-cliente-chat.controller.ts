@@ -17,6 +17,7 @@ import { ReportarErrorConversacionalUseCase } from '../../../application/use-cas
 import { AccesoEstudiante } from '../../decorators/acceso.decorators';
 import { IdUsuarioSesion } from '../../decorators/id-usuario-sesion.decorator';
 import { obtenerIdPeticionChat } from '../../http/id-peticion-chat';
+import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 class ReportarErrorClienteDto {
   @IsIn(CODIGOS_ERROR_CLIENTE)
@@ -32,6 +33,8 @@ class ReportarErrorClienteDto {
 export class ErroresClienteChatController {
   constructor(private readonly reportar: ReportarErrorConversacionalUseCase) {}
 
+  // Telemetría de errores del cliente: no es una acción del usuario (RF-123).
+  @SinAuditoriaGeneral()
   @Post('/errores-cliente')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header('Cache-Control', 'no-store')
