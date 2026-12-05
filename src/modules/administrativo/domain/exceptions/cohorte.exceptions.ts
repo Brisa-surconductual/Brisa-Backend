@@ -43,7 +43,7 @@ export class FechasCohorteNoCoincidenCronogramaException extends AdministrativoD
     fechaFinEsperada: string,
   ) {
     super(
-      `Las fechas no coinciden con el cronograma «${nombreCronograma}», que dura ${duracionDias} días de la primera a la última unidad: si el programa inicia el ${fechaInicio}, debe terminar el ${fechaFinEsperada}.`,
+      `Las fechas no coinciden con el cronograma «${nombreCronograma}», que dura ${duracionDias} días, de la primera a la última unidad (ambas incluidas): si el programa inicia el ${fechaInicio}, debe terminar el ${fechaFinEsperada}.`,
       'FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA',
       {
         nombre_cronograma: nombreCronograma,

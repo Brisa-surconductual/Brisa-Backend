@@ -419,6 +419,7 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
 | [`CONTRATO_RF24_RITMO_CRONOGRAMA.md`](CONTRATO_RF24_RITMO_CRONOGRAMA.md) | RF-24 / RF-26 / RF-29 (con RF-22, RF-11) | IMPLEMENTADA (`feat/chat-usabilidad-flujo-rf25`) | Un nodo ligado a un contenido solo se responde cuando ese contenido ya empezó **en el cronograma del estudiante**. Cambio 2026-11-22: nodo → `id_contenido`; en M04, contenido único por cronograma |
+| [`CONTRATO_HU_UNIDADES_TEMPORALES_CONTINUAS.md`](CONTRATO_HU_UNIDADES_TEMPORALES_CONTINUAS.md) | HU «Unidades temporales continuas» (RF-09..RF-24, RF-22B) | IMPLEMENTADA (`feat/cronograma-unidades-continuas`) | `fecha_fin` de la unidad es su último día (inclusivo); sin días libres entre unidades al activar y al editar o borrar en un cronograma activo (`UNIDADES_TEMPORALES_NO_CONTINUAS` 422); migración `20261205140000_unidades_temporales_fin_inclusivo` |
 
 ### 9.3 M-3 · Chat → M-5 · Seguimiento
 

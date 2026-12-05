@@ -71,6 +71,8 @@ export interface PlantillaCronograma {
 /**
  * El programa de la cohorte dura lo mismo que la plantilla de su cronograma:
  * `fecha_fin_programa` = `fecha_inicio_programa` + (fin - inicio de la plantilla).
+ * Ambos fines son el último día (inclusivo), así que la plantilla dura
+ * (fin - inicio + 1) días; es el número que se muestra en el mensaje.
  */
 export function validarFechasSegunPlantilla(
   datos: Pick<DatosCohorte, 'fecha_inicio_programa' | 'fecha_fin_programa'>,
@@ -81,7 +83,7 @@ export function validarFechasSegunPlantilla(
   if (datos.fecha_fin_programa !== finEsperado) {
     throw new FechasCohorteNoCoincidenCronogramaException(
       plantilla.nombre,
-      duracion,
+      duracion + 1,
       datos.fecha_inicio_programa,
       finEsperado,
     );

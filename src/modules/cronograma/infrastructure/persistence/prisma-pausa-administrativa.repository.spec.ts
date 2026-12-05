@@ -72,7 +72,7 @@ describe('PrismaPausaAdministrativaRepository (RF-22B)', () => {
       nombreCronograma: 'Cohorte 2026-2',
       estadoCronograma: 'ACTIVO',
       fechaInicioUsuario: new Date('2026-09-07T15:00:00.000Z'),
-      fechaFinUsuario: new Date('2026-09-28T15:00:00.000Z'),
+      fechaFinUsuario: new Date('2026-09-29T15:00:00.000Z'),
     });
     expect(resultado?.cronograma?.motivoNoDisponible()).toBeNull();
     expect(prisma.usuarios.findUnique).toHaveBeenCalledWith(
