@@ -8,7 +8,18 @@ export abstract class CronogramaRepository {
   abstract buscarPorId(id: string): Promise<Cronograma>;
 
   abstract save(cronograma: Cronograma): Promise<void>;
-  
-  abstract obtenerCronogramas(): Promise<Cronograma[]>;
 
+  abstract obtenerCronogramas(): Promise<Cronograma[]>;
+  /**
+   * Rango de la plantilla de cada cronograma (`YYYY-MM-DD`): de la primera a
+   * la última unidad. Los cronogramas sin unidades no aparecen en el mapa.
+   */
+  abstract obtenerRangosPlantilla(
+    idsCronograma: readonly string[],
+  ): Promise<ReadonlyMap<string, RangoPlantilla>>;
+}
+
+export interface RangoPlantilla {
+  inicio: string;
+  fin: string;
 }
