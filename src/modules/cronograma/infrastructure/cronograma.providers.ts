@@ -5,6 +5,8 @@ import { PrismaActivacionCronogramaRepository } from './persistence/prisma-activ
 import { InicializarCronogramaRegistroListener } from './messaging/inicializar-cronograma-registro.listener';
 import { CondicionesInicializacionUsuarioRepository } from '../domain/repositories/condiciones-inicializacion-usuario.repository';
 import { CronogramaRepository } from '../domain/repositories/cronograma.repository';
+import { CohortesDeCronogramaPort } from '../application/ports/cohortes-de-cronograma.port';
+import { PrismaCohortesDeCronogramaAdapter } from './persistence/prisma-cohortes-de-cronograma.adapter';
 import { CronogramaUsuarioRepository } from '../domain/repositories/cronograma-usuario.repository';
 import { InicializarCronogramasPendientesCron } from './cron/inicializar-cronogramas-pendientes.cron';
 import { PrismaCondicionesInicializacionUsuarioRepository } from './persistence/prisma-condiciones-inicializacion-usuario.repository';
@@ -63,6 +65,10 @@ export const CronogramaInfrastructureProviders = [
   {
     provide: CronogramaRepository,
     useClass: PrismaCronogramaRepository,
+  },
+  {
+    provide: CohortesDeCronogramaPort,
+    useClass: PrismaCohortesDeCronogramaAdapter,
   },
   {
     provide: CronogramaUsuarioRepository,
