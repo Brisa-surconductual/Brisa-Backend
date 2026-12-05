@@ -8,7 +8,10 @@ export class ConsultarMetricasActividadDiarioUseCase implements MetricasActivida
     private readonly repositorio: MetricasActividadDiarioRepository,
   ) {}
 
-  obtener(idUsuario: string, fechaCalculo?: Date) {
-    return this.repositorio.obtener(idUsuario, fechaCalculo);
+  async obtener(idUsuario: string, fechaCalculo?: Date) {
+    const actividad = await this.repositorio.obtener(idUsuario, fechaCalculo);
+    const metricas_semanales =
+      await this.repositorio.listarSemanales(idUsuario);
+    return { ...actividad, metricas_semanales };
   }
 }

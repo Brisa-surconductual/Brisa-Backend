@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { CronogramaModule } from '../cronograma/cronograma.module';
+import { ProcesarMetricasDiarioUseCase } from './application/use-cases/procesar-metricas-diario.use-case';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { MetricasActividadDiarioPort } from './application/ports/metricas-actividad-diario.port';
 import { ConsultarMetricasActividadDiarioUseCase } from './application/use-cases/consultar-metricas-actividad-diario.use-case';
@@ -7,9 +9,10 @@ import { BullMqMetricasActividadDiarioWorker } from './infrastructure/messaging/
 import { PrismaMetricasActividadDiarioRepository } from './infrastructure/persistence/prisma-metricas-actividad-diario.repository';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, CronogramaModule],
   providers: [
     ConsultarMetricasActividadDiarioUseCase,
+    ProcesarMetricasDiarioUseCase,
     {
       provide: MetricasActividadDiarioPort,
       useExisting: ConsultarMetricasActividadDiarioUseCase,
