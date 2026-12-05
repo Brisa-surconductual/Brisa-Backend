@@ -24,8 +24,23 @@ interface CambioConfiguracion {
   justificacion_cambio: string | null;
 }
 
+export interface DetalleConsultaDiario {
+  codigo_participante: string;
+  finalidad_acceso: 'ANALISIS_ADMINISTRATIVO';
+  tipo_contenido: 'TEXTO_COMPLETO';
+  modulo_origen: 'M08';
+  offset: number;
+  limit: number;
+  motivo?:
+    | 'CONSENTIMIENTO_NO_VIGENTE'
+    | 'PARTICIPANTE_INEXISTENTE'
+    | 'CONSULTA_FALLIDA';
+}
+
 /** Detalle adicional que acompaña a un registro de bitácora según la acción. */
 export type DetalleAuditoria =
+  | DetalleConsultaDiario
+  | { motivo: 'ACCESO_DENEGADO'; codigo_participante: string | null }
   | { metodo: string; uri: string }
   | { nombre_archivo: string | null; tamano_bytes: number | null }
   | { operacion: OperacionCohorte | OperacionParticipanteCohorte }

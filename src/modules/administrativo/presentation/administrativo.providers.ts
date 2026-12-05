@@ -1,5 +1,6 @@
 import type { Provider, Type } from '@nestjs/common';
 import { RolesGuard } from '../../../shared/presentation/guards/role-guard';
+import { DiarioAdministrativoController } from './controllers/diario-administrativo.controller';
 import { BitacoraController } from './controllers/bitacora.controller';
 import { ContenidoNarrativoController } from './controllers/contenido-narrativo.controller';
 import { MensajesNotificacionController } from './controllers/mensajes-notificacion.controller';
@@ -20,6 +21,7 @@ import { SeguimientoIndividualController } from './controllers/seguimiento-indiv
 import { VistaConductualController } from './controllers/vista-conductual.controller';
 import { VistasAgregadasController } from './controllers/vistas-agregadas.controller';
 import { AuditarAccesoExportacionCsvFilter } from './filters/auditar-acceso-exportacion-csv.filter';
+import { DiarioAdministrativoGuard } from './guards/diario-administrativo.guard';
 import { AccesoBitacoraGuard } from './guards/acceso-bitacora.guard';
 import { PermisoIndividualGuard } from './guards/permiso-individual.guard';
 import { ConfiguracionSoloGlobalInterceptor } from './interceptors/configuracion-solo-global.interceptor';
@@ -27,6 +29,7 @@ import { ConfiguracionSoloGlobalInterceptor } from './interceptors/configuracion
 /** Endpoints HTTP del módulo administrativo. */
 export const AdministrativoPresentationControllers: Type[] = [
   BitacoraController,
+  DiarioAdministrativoController,
   CohortesController,
   ConfiguracionUmbralesController,
   ConfiguracionNotificacionesController,
@@ -50,6 +53,7 @@ export const AdministrativoPresentationControllers: Type[] = [
 /** Guards y filtros que los controladores resuelven por inyección. */
 export const AdministrativoPresentationProviders: Provider[] = [
   AccesoBitacoraGuard,
+  DiarioAdministrativoGuard,
   AuditarAccesoExportacionCsvFilter,
   ConfiguracionSoloGlobalInterceptor,
   PermisoIndividualGuard,

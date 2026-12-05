@@ -20,8 +20,9 @@ export class PrismaBitacoraRepository implements BitacoraRepository {
 
   enTransaccion<T>(
     operacion: (tx: Prisma.TransactionClient) => Promise<T>,
+    aislamiento?: Prisma.TransactionIsolationLevel,
   ): Promise<T> {
-    return this.prisma.$transaction(operacion);
+    return this.prisma.$transaction(operacion, { isolationLevel: aislamiento });
   }
 
   async insertar(
