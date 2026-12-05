@@ -8,6 +8,10 @@ import {
 import { EstructuraActivacionCronograma } from '../../domain/repositories/activacion-cronograma.repository';
 import { CronogramaSinUnidadesTemporalesException } from '../../domain/exeption/cronograma/cronograma-sin-unidades-temporales.exeption';
 import { CronogramaSinContenidoProgramadoException } from '../../domain/exeption/cronograma/cronograma-sin-contenido-programado.exeption';
+import { UnidadesTemporalesNoContinuasException } from '../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception';
+import { buscarRupturaContinuidad } from '../../domain/policies/continuidad-unidades-temporales.policy';
+
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class ValidarConsistenciaCronogramaService {
@@ -31,7 +35,7 @@ export class ValidarConsistenciaCronogramaService {
           'La fecha de inicio de la unidad temporal debe ser menor que la fecha de fin.',
         );
       }
-      if (i > 0 && ordenadas[i - 1].fecha_fin > unidad.fecha_inicio) {
+      if (i > 0 && ordenadas[i - 1].fecha_fin >= unidad.fecha_inicio) {
         throw new ConflictException(
           'Existen unidades temporales con fechas solapadas. Verifique la planificación.',
         );
@@ -61,12 +65,14 @@ export class ValidarConsistenciaCronogramaService {
         }
         const inicio = contenido.fecha_inicio_disponibilidad;
         const fin = contenido.fecha_fin_disponibilidad;
+        // fecha_fin de la unidad es su último día: el contenido puede durar
+        // hasta la medianoche siguiente.
         if (
           !inicio ||
           !fin ||
           !(inicio < fin) ||
           inicio < unidad.fecha_inicio ||
-          fin > unidad.fecha_fin
+          fin.getTime() > unidad.fecha_fin.getTime() + MS_POR_DIA
         ) {
           throw new BadRequestException(
             'Las fechas del contenido deben estar dentro del rango de su unidad temporal.',
@@ -91,5 +97,14 @@ export class ValidarConsistenciaCronogramaService {
     }
     // La plantilla se desplaza según el inicio individual, incluso con fechas históricas.
     if (contenidos === 0) throw new CronogramaSinContenidoProgramadoException();
+    // Sin días libres: cada unidad empieza el día siguiente al fin de la anterior.
+    const ruptura = buscarRupturaContinuidad(
+      ordenadas.map((u) => ({
+        nombre: u.nombre_unidad,
+        fechaInicio: u.fecha_inicio,
+        fechaFin: u.fecha_fin,
+      })),
+    );
+    if (ruptura) throw new UnidadesTemporalesNoContinuasException(ruptura);
   }
 }

@@ -63,7 +63,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
       nombre_cronograma: 'Cohorte 2027-1',
       estado_cronograma: EstadoCronograma.ACTIVO,
       fecha_inicio_usuario: fechaInicioUsuario,
-      fecha_fin_usuario: new Date('2027-03-01T05:00:00.000Z'),
+      fecha_fin_usuario: new Date('2027-03-02T05:00:00.000Z'),
       puede_registrar_pausa: true,
       motivo_no_disponible: null,
       mensaje_no_disponible: null,
@@ -79,7 +79,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
     await expect(useCase.execute(idUsuario)).resolves.toMatchObject({
       tiene_cronograma: true,
       estado_cronograma: EstadoCronograma.INACTIVO,
-      fecha_fin_usuario: new Date('2027-03-01T05:00:00.000Z'),
+      fecha_fin_usuario: new Date('2027-03-02T05:00:00.000Z'),
       puede_registrar_pausa: false,
       motivo_no_disponible: 'CRONOGRAMA_NO_ACTIVO',
       mensaje_no_disponible: mensajeDelPost(

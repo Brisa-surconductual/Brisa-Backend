@@ -29,7 +29,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
     motivo_pausa: 'Incapacidad médica',
   };
 
-  /** Rango efectivo: 01/09/2026 12:00 (Bogotá) + 30 días = 01/10/2026 12:00. */
+  /** Rango efectivo: 01/09/2026 12:00 (Bogotá) + 31 días (el 31/01 cuenta) = 02/10/2026 12:00. */
   function crearCronograma(
     estado = EstadoCronograma.ACTIVO,
     unidades = [
@@ -156,21 +156,21 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
   it.each([
     new Date('2026-09-01T16:59:59.999Z'),
-    new Date('2026-10-01T17:00:00.001Z'),
+    new Date('2026-10-02T17:00:00.001Z'),
   ])(
     'retorna 422 FECHA_INICIO_FUERA_RANGO con el rango cuando el inicio es %s',
     async (inicio) => {
       const error = await capturarError({
         ...pausaValida,
         fecha_inicio_pausa: inicio,
-        fecha_fin_pausa: new Date('2026-10-02T17:00:00.000Z'),
+        fecha_fin_pausa: new Date('2026-10-03T17:00:00.000Z'),
       });
 
       expect(error.getResponse()).toEqual({
         status: 422,
         codigo: 'FECHA_INICIO_FUERA_RANGO',
         mensaje:
-          'La fecha de inicio de la pausa debe estar entre el 01/09/2026 y el 01/10/2026, rango del cronograma «Cohorte 2026-2» del participante.',
+          'La fecha de inicio de la pausa debe estar entre el 01/09/2026 y el 02/10/2026, rango del cronograma «Cohorte 2026-2» del participante.',
       });
       expect(repository.buscarPausaSolapada.mock.calls).toHaveLength(0);
     },
@@ -261,7 +261,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
     const error = await capturarError();
 
     expect((error.getResponse() as { mensaje: string }).mensaje).toContain(
-      'entre el 01/09/2026 y el 01/10/2026',
+      'entre el 01/09/2026 y el 02/10/2026',
     );
   });
 
