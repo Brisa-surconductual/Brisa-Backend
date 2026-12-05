@@ -21,7 +21,6 @@ conPostgres(
     let prisma: PrismaService;
     let admin: { id: string; sesion: string; cookie: string; csrf: string };
     let estudiante: typeof admin;
-    const cronograma = randomUUID();
     const envAnterior = process.env.DATABASE_URL;
 
     async function crearEstudiante(
@@ -72,8 +71,21 @@ conPostgres(
       return { id, sesion, cookie: `${nombre}=${token}`, csrf };
     }
 
-    async function crearCohorte(estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA') {
+    /** Un cronograma pertenece a lo sumo a una cohorte vigente: uno por cohorte. */
+    async function crearCronograma(id = randomUUID()) {
+      await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${id}::uuid, ${'Cronograma RF-125 ' + id}, 'ACTIVO', now())
+    `;
+      return id;
+    }
+
+    async function crearCohorte(
+      estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA',
+      idCronograma?: string,
+    ) {
       const id = randomUUID();
+      const cronograma = idCronograma ?? (await crearCronograma());
       await prisma.$executeRaw`
       INSERT INTO administrativo.cohortes (id_cohorte, nombre_cohorte, fecha_inicio_programa,
         fecha_fin_programa, id_cronograma, estado, creado_por)
@@ -81,6 +93,22 @@ conPostgres(
         ${cronograma}::uuid, ${estado}::administrativo.estado_cohorte_enum, ${admin.id}::uuid)
     `;
       return id;
+    }
+
+    async function cronogramaDe(idUsuario: string) {
+      const [fila] = await prisma.$queryRaw<
+        {
+          id_cronograma: string;
+          fecha_inicio_usuario: Date;
+          es_base: boolean;
+        }[]
+      >`
+      SELECT cu.id_cronograma::text, cu.fecha_inicio_usuario, c.es_base
+      FROM cronograma.cronogramas_usuario cu
+      JOIN cronograma.cronogramas c USING (id_cronograma)
+      WHERE cu.id_usuario = ${idUsuario}::uuid
+    `;
+      return fila;
     }
 
     async function codigo(id: string) {
@@ -153,9 +181,13 @@ conPostgres(
     `;
       admin = await crearSesion(id);
       estudiante = await crearSesion(await crearEstudiante(true));
+      // Al retirarse, el participante vuelve al cronograma base activo.
       await prisma.$executeRaw`
-      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
-      VALUES (${cronograma}::uuid, 'Cronograma RF-125', 'ACTIVO', now())
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, es_base, fecha_activacion)
+      SELECT ${randomUUID()}::uuid, 'Cronograma base RF-125', 'ACTIVO', true, now()
+      WHERE NOT EXISTS (
+        SELECT 1 FROM cronograma.cronogramas WHERE es_base AND estado = 'ACTIVO'
+      )
     `;
     });
 
@@ -273,6 +305,28 @@ conPostgres(
       WHERE id_participante = ${primero}::uuid AND accion = 'GESTION_PARTICIPANTE_COHORTE' AND estado_accion = 'EXITOSA'
     `;
       expect(auditoria).toEqual([{ total: 0 }]);
+    });
+
+    it('sincroniza el cronograma del participante con el de su cohorte al activarlo y al retirarlo', async () => {
+      const cronograma = await crearCronograma();
+      const id = await crearCohorte('ACTIVA', cronograma);
+      const participante = await crearEstudiante(true);
+      const alias = await codigo(participante);
+
+      await asignar(id, [alias]).expect(201);
+      expect(await cronogramaDe(participante)).toMatchObject({
+        id_cronograma: cronograma,
+        // fecha_inicio_programa de la cohorte, a medianoche de Colombia
+        fecha_inicio_usuario: new Date('2026-11-30T05:00:00.000Z'),
+      });
+
+      const antesDelRetiro = Date.now();
+      await retirar(id, alias).expect(200);
+      const enBase = await cronogramaDe(participante);
+      expect(enBase.es_base).toBe(true);
+      expect(enBase.fecha_inicio_usuario.getTime()).toBeGreaterThanOrEqual(
+        antesDelRetiro - 5_000,
+      );
     });
 
     it('retira, conserva historial y permite reasignar la misma membresía', async () => {

@@ -15,6 +15,7 @@ import { ActualizarDisponibilidadContenidoDtoResponse } from '../../dto/contenid
 import {CalculoEstadoContenidoPort} from "../../ports/calculo-estado-contenido.port";
 import { ContenidoNoProgramadoException } from '../../../domain/exeption/contenido/contenido-no-programado.exeption';
 import { EstadoContenido } from '../../../domain/enums/estado-contenido.enum';
+import { finDelUltimoDia } from '../../../domain/policies/continuidad-unidades-temporales.policy';
 
 @Injectable()
 export class ActualizarDisponibilidadContenidoUseCase {
@@ -60,7 +61,7 @@ export class ActualizarDisponibilidadContenidoUseCase {
     }
     if (
       consistenciaFechas.fecha_inicio < unidadTemporal.fecha_inicio ||
-      consistenciaFechas.fecha_fin > unidadTemporal.fecha_fin
+      consistenciaFechas.fecha_fin > finDelUltimoDia(unidadTemporal.fecha_fin)
     ) {
       throw new DisponibilidadFueraDeRangoException();
     }

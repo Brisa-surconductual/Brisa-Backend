@@ -42,7 +42,6 @@ conPostgres('Dashboard RF-140 con PostgreSQL y fuentes simuladas', () => {
   let prisma: PrismaService;
   let admin: Actor;
   let estudiante: Actor;
-  const cronograma = randomUUID();
   const anterior = process.env.DATABASE_URL;
   const conductual = jest.fn<Promise<ResultadoFuenteAgregada>, [string]>();
   const narrativa = jest.fn<Promise<ResultadoFuenteAgregada>, [string]>();
@@ -58,6 +57,12 @@ conPostgres('Dashboard RF-140 con PostgreSQL y fuentes simuladas', () => {
 
   async function crearCohorte(estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA') {
     const id = randomUUID();
+    // Cada cohorte vigente tiene su propio cronograma.
+    const cronograma = randomUUID();
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${cronograma}::uuid, ${'Cronograma RF-140 ' + cronograma}, 'ACTIVO', now())
+    `;
     await prisma.$executeRaw`
       INSERT INTO administrativo.cohortes (
         id_cohorte, nombre_cohorte, id_cronograma, fecha_inicio_programa, fecha_fin_programa, estado, creado_por
@@ -110,10 +115,6 @@ conPostgres('Dashboard RF-140 con PostgreSQL y fuentes simuladas', () => {
     prisma = app.get(PrismaService);
     admin = await crearActorConSesion(app, prisma, 'ADMINISTRATIVO', 'RF-140');
     estudiante = await crearActorConSesion(app, prisma, 'ESTUDIANTE', 'RF-140');
-    await prisma.$executeRaw`
-      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
-      VALUES (${cronograma}::uuid, ${'Cronograma RF-140 ' + cronograma}, 'ACTIVO', now())
-    `;
   });
 
   beforeEach(() => {
@@ -133,7 +134,7 @@ conPostgres('Dashboard RF-140 con PostgreSQL y fuentes simuladas', () => {
     jest.restoreAllMocks();
     await prisma?.$executeRaw(Prisma.sql`
       UPDATE administrativo.cohortes SET estado = 'INACTIVA'
-      WHERE id_cronograma = ${cronograma}::uuid AND estado = 'ACTIVA'
+      WHERE nombre_cohorte LIKE 'Cohorte RF-140 %' AND estado = 'ACTIVA'
     `);
   });
 

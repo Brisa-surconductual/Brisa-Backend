@@ -56,7 +56,7 @@ describe('Asociación y límites reales de disponibilidad', () => {
     await expect(
       caso.execute({
         ...dto,
-        fechaFinDisponibilidad: new Date('2026-10-23T05:00:00Z'),
+        fechaFinDisponibilidad: new Date('2026-10-24T05:00:00Z'),
       }),
     ).rejects.toMatchObject({
       status: 409,
