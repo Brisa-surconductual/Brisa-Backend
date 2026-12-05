@@ -1,5 +1,7 @@
 import type { MetricasActividadDiario } from '../results/metricas-actividad-diario';
 
+import type { MetricaSemanalDiario } from '../results/metricas-semanales-diario';
+
 export interface EventoEntradaRegistrada {
   evento: 'ENTRADA_REGISTRADA';
   version_evento: string;
@@ -14,6 +16,12 @@ export interface EventoEntradaRegistrada {
 export interface EventoOutboxDiario {
   idEvento: string;
   mensaje: EventoEntradaRegistrada;
+}
+
+export interface UnidadParaMetricas {
+  id_unidad_temporal: string;
+  fecha_inicio_efectiva: string;
+  fecha_fin_efectiva: string;
 }
 
 export interface LoteActividadDiario {
@@ -32,9 +40,22 @@ export abstract class MetricasActividadDiarioRepository {
     maxIntentos: number,
   ): Promise<EventoOutboxDiario[]>;
 
+  abstract listarSemanales(idUsuario: string): Promise<MetricaSemanalDiario[]>;
+
+  abstract registrarFalloCronograma(
+    idUsuario: string,
+    idsEvento: string[],
+    maxIntentos: number,
+  ): Promise<number>;
+
   abstract procesar(
     idUsuario: string,
     idsEvento: string[],
     maxIntentos: number,
-  ): Promise<{ procesados: number; fallo: boolean }>;
+    unidades: UnidadParaMetricas[] | null,
+  ): Promise<{
+    procesados: number;
+    fallo: boolean;
+    codigo_error: string | null;
+  }>;
 }

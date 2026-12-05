@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { BullMqMetricasActividadDiarioWorker } from '../messaging/bullmq-metricas-actividad-diario.worker';
+import { PrismaCronogramaUbicacionAdapter } from '../../../cronograma/infrastructure/persistence/prisma-cronograma-ubicacion.adapter';
+import { ProcesarMetricasDiarioUseCase } from '../../application/use-cases/procesar-metricas-diario.use-case';
+import { ConsultarMetricasActividadDiarioUseCase } from '../../application/use-cases/consultar-metricas-actividad-diario.use-case';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { PrismaMetricasActividadDiarioRepository } from './prisma-metricas-actividad-diario.repository';
 
@@ -211,9 +214,10 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
       '2026-11-30T00:10:00-05:00',
     ]);
     await sql.query('INSERT INTO public.rf50_fallos_fixture VALUES ($1)', [id]);
-    expect(await repo.procesar(id, eventos, 6)).toEqual({
+    expect(await repo.procesar(id, eventos, 6, null)).toEqual({
       procesados: 0,
       fallo: true,
+      codigo_error: 'P0001',
     });
     const persistida = await sql.query<{ total_dias_activos: number }>(
       'SELECT total_dias_activos FROM diario.metricas_actividad_usuario WHERE id_usuario=$1',
@@ -227,8 +231,8 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
       [id],
     );
     const concurrentes = await Promise.all([
-      repo.procesar(id, eventos, 6),
-      repo.procesar(id, eventos, 6),
+      repo.procesar(id, eventos, 6, null),
+      repo.procesar(id, eventos, 6, null),
     ]);
     expect(concurrentes.map((r) => r.procesados).sort()).toEqual([0, 2]);
     const outbox = await sql.query<{
@@ -266,14 +270,16 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
     const eventos = await insertarEntradas(id, ['2026-11-30T00:10:00-05:00']);
     await sql.query('INSERT INTO public.rf50_fallos_fixture VALUES ($1)', [id]);
     for (let i = 0; i < 6; i++) {
-      expect(await repo.procesar(id, eventos, 6)).toEqual({
+      expect(await repo.procesar(id, eventos, 6, null)).toEqual({
         procesados: 0,
         fallo: true,
+        codigo_error: 'P0001',
       });
     }
-    expect(await repo.procesar(id, eventos, 6)).toEqual({
+    expect(await repo.procesar(id, eventos, 6, null)).toEqual({
       procesados: 0,
       fallo: false,
+      codigo_error: null,
     });
     expect(
       (await repo.listarPendientes(200, 6)).some((evento) =>
@@ -288,6 +294,239 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
       { intentos: 6, procesado_en: null, ultimo_error: 'RF50_SQL_P0001' },
     ]);
   });
+  async function asignar(
+    id: string,
+    duraciones: number[],
+    inicio: string,
+  ): Promise<{ unidades: string[]; asignacion: string }> {
+    const programa = randomUUID();
+    const asignacion = randomUUID();
+    const unidades = duraciones.map(() => randomUUID());
+    await sql.query('BEGIN');
+    try {
+      // La plantilla sintética no necesita contenidos ni publicar un cronograma para ejercitar el motor temporal.
+      await sql.query('SET LOCAL session_replication_role=replica');
+      await sql.query(
+        "INSERT INTO cronograma.cronogramas(id_cronograma,nombre_cronograma,estado,fecha_activacion) VALUES ($1,'Programa de prueba RF50','ACTIVO',now())",
+        [programa],
+      );
+      let offset = 0;
+      for (const [i, duracion] of duraciones.entries()) {
+        await sql.query(
+          `INSERT INTO cronograma.unidades_temporales(id_unidad_temporal,id_cronograma,nombre_unidad,orden_unidad,fecha_inicio,fecha_fin)
+          VALUES ($1,$2,$3,$4,date '2026-11-02' + $5::integer,date '2026-11-02' + $6::integer)`,
+          [
+            unidades[i],
+            programa,
+            'Unidad de prueba ' + (i + 1),
+            i + 1,
+            offset,
+            offset + duracion,
+          ],
+        );
+        offset += duracion;
+      }
+      await sql.query(
+        'INSERT INTO cronograma.cronogramas_usuario (id_cronograma_usuario,id_usuario,id_cronograma,fecha_inicio_usuario) VALUES ($1,$2,$3,$4)',
+        [asignacion, id, programa, inicio],
+      );
+      await sql.query('COMMIT');
+      return { unidades, asignacion };
+    } catch (error) {
+      await sql.query('ROLLBACK');
+      throw error;
+    }
+  }
+
+  async function recalcular(id: string, corte: string) {
+    const cronograma = new PrismaCronogramaUbicacionAdapter(prisma);
+    const proyeccion = await cronograma.unidadesEfectivasUsuario(
+      id,
+      new Date(corte),
+    );
+    await sql.query(
+      'SELECT diario.recalcular_metricas($1,$2::jsonb,$3::timestamptz)',
+      [
+        id,
+        proyeccion.tiene_cronograma
+          ? JSON.stringify(proyeccion.unidades)
+          : null,
+        corte,
+      ],
+    );
+    return proyeccion;
+  }
+
+  it('calcula unidades iniciadas con normalización diaria, porcentajes configurables y congelamiento al terminar', async () => {
+    const id = await crearUsuario();
+    const asignado = await asignar(id, [7, 7, 9], '2026-11-02T00:00:00-05:00');
+    const corte = '2026-11-09T21:00:00Z';
+    await insertarEntradas(id, [
+      '2026-11-02T07:00:00-05:00',
+      '2026-11-02T20:00:00-05:00',
+      '2026-11-04T10:00:00-05:00',
+      '2026-11-08T23:00:00-05:00',
+      '2026-11-09T00:10:00-05:00',
+    ]);
+    const calendario = await recalcular(id, corte);
+    expect(calendario).toMatchObject({
+      tiene_cronograma: true,
+      finalizado: false,
+      unidades: [
+        {
+          id_unidad_temporal: asignado.unidades[0],
+          fecha_inicio_efectiva: '2026-11-02',
+          fecha_fin_efectiva: '2026-11-08',
+        },
+        {
+          id_unidad_temporal: asignado.unidades[1],
+          fecha_inicio_efectiva: '2026-11-09',
+          fecha_fin_efectiva: '2026-11-15',
+        },
+        {
+          id_unidad_temporal: asignado.unidades[2],
+          fecha_inicio_efectiva: '2026-11-16',
+          fecha_fin_efectiva: '2026-11-24',
+        },
+      ],
+    });
+    const inicial = await repo.listarSemanales(id);
+    expect(inicial).toMatchObject([
+      {
+        dias_unidad: 7,
+        frecuencia_uso_semanal: 3,
+        porcentaje_cumplimiento_minimo: 100,
+        porcentaje_cumplimiento_optimo: 42.9,
+      },
+      {
+        dias_unidad: 7,
+        frecuencia_uso_semanal: 1,
+        porcentaje_cumplimiento_minimo: 100,
+        porcentaje_cumplimiento_optimo: 14.3,
+      },
+    ]);
+    await recalcular(id, corte);
+    expect(await repo.listarSemanales(id)).toEqual(inicial);
+
+    await sql.query(
+      "UPDATE diario.parametros SET valor_entero = CASE clave WHEN 'frecuencia_minima_semanal' THEN 2 ELSE 6 END WHERE clave IN ('frecuencia_minima_semanal','frecuencia_optima_semanal')",
+    );
+    try {
+      await recalcular(id, corte);
+      expect(await repo.listarSemanales(id)).toMatchObject([
+        {
+          porcentaje_cumplimiento_minimo: 100,
+          porcentaje_cumplimiento_optimo: 50,
+        },
+        {
+          porcentaje_cumplimiento_minimo: 50,
+          porcentaje_cumplimiento_optimo: 16.7,
+        },
+      ]);
+    } finally {
+      await sql.query(
+        "UPDATE diario.parametros SET valor_entero = CASE clave WHEN 'frecuencia_minima_semanal' THEN 1 ELSE 7 END WHERE clave IN ('frecuencia_minima_semanal','frecuencia_optima_semanal')",
+      );
+    }
+
+    await insertarEntradas(
+      id,
+      Array.from({ length: 9 }, (_, i) => `2026-11-${i + 16}T10:00:00-05:00`),
+    );
+    expect((await recalcular(id, '2026-11-25T12:00:00Z')).finalizado).toBe(
+      true,
+    );
+    const final = await repo.listarSemanales(id);
+    expect(final[2]).toMatchObject({
+      dias_unidad: 9,
+      frecuencia_uso_semanal: 9,
+      porcentaje_cumplimiento_optimo: 100,
+    });
+    const evento = await insertarEntradas(id, ['2026-11-25T10:00:00-05:00']);
+    const proceso = new ProcesarMetricasDiarioUseCase(
+      repo,
+      new PrismaCronogramaUbicacionAdapter(prisma),
+    );
+    await proceso.execute(id, evento, 6);
+    const lectura = await new ConsultarMetricasActividadDiarioUseCase(
+      repo,
+    ).obtener(id);
+    expect(lectura.metricas_semanales).toEqual(final);
+    expect(lectura.total_dias_activos).toBe(14);
+  });
+
+  it('excluye solo las horas pausadas y retira la unidad que dejó de estar iniciada', async () => {
+    const id = await crearUsuario();
+    const asignado = await asignar(id, [7, 7], '2026-11-02T14:00:00-05:00');
+    const corte = '2026-11-11T22:00:00Z';
+    await insertarEntradas(id, [
+      '2026-11-02T15:00:00-05:00',
+      '2026-11-08T09:00:00-05:00',
+      '2026-11-08T15:00:00-05:00',
+      '2026-11-09T11:00:00-05:00',
+      '2026-11-10T15:00:00-05:00',
+    ]);
+    await recalcular(id, corte);
+    expect(await repo.listarSemanales(id)).toHaveLength(2);
+
+    await sql.query('BEGIN');
+    try {
+      await sql.query('SET LOCAL session_replication_role=replica');
+      await sql.query(
+        `INSERT INTO cronograma.pausas_administrativas
+          (id_usuario,id_cronograma_usuario,fecha_inicio_pausa,fecha_fin_pausa,motivo_pausa,id_usuario_administrativo)
+          VALUES ($1,$2,'2026-11-08T10:00:00-05:00','2026-11-12T10:00:00-05:00','Pausa de prueba',$1)`,
+        [id, asignado.asignacion],
+      );
+      await sql.query('COMMIT');
+    } catch (error) {
+      await sql.query('ROLLBACK');
+      throw error;
+    }
+    const calendario = await recalcular(id, corte);
+    expect(calendario.unidades).toMatchObject([
+      { fecha_inicio_efectiva: '2026-11-02', fecha_fin_efectiva: '2026-11-12' },
+      { fecha_inicio_efectiva: '2026-11-13', fecha_fin_efectiva: '2026-11-20' },
+    ]);
+    expect(await repo.listarSemanales(id)).toMatchObject([
+      { id_unidad_temporal: asignado.unidades[0], frecuencia_uso_semanal: 2 },
+    ]);
+    expect(await repo.obtener(id, new Date(corte))).toMatchObject({
+      total_dias_activos: 4,
+      racha_maxima_historica: 3,
+    });
+  });
+
+  it('propaga DR010 como fallo interno y revierte el recálculo si M-4 devuelve rangos incorrectos', async () => {
+    const id = await crearUsuario();
+    const plan = await asignar(id, [7], '2026-11-02T00:00:00-05:00');
+    const corte = '2026-11-03T10:00:00Z';
+    await recalcular(id, corte);
+    const anterior = await repo.listarSemanales(id);
+    const eventos = await insertarEntradas(id, ['2026-11-02T13:00:00-05:00']);
+    expect(
+      await repo.procesar(id, eventos, 6, [
+        {
+          id_unidad_temporal: plan.unidades[0],
+          fecha_inicio_efectiva: '2026-11-01',
+          fecha_fin_efectiva: '2026-11-08',
+        },
+      ]),
+    ).toEqual({ procesados: 0, fallo: true, codigo_error: 'DR010' });
+    expect(await repo.listarSemanales(id)).toEqual(anterior);
+    const fallo = await sql.query<{
+      ultimo_error: string;
+      procesado_en: Date | null;
+    }>(
+      'SELECT ultimo_error,procesado_en FROM diario.eventos_entrada WHERE id_evento=$1',
+      [eventos[0]],
+    );
+    expect(fallo.rows[0]).toEqual({
+      ultimo_error: 'RF50_SQL_DR010',
+      procesado_en: null,
+    });
+  });
+
   const pruebaRedis = process.env.DIARIO_METRICAS_TEST_REDIS_URL ? it : it.skip;
   pruebaRedis(
     'BullMQ aplica backoff y reintenta un lote real después de un fallo',
@@ -308,7 +547,25 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
         id,
       ]);
       process.env.DIARIO_METRICAS_REDIS_URL = redis;
-      const worker = new BullMqMetricasActividadDiarioWorker(repo);
+      const adaptador = new PrismaCronogramaUbicacionAdapter(prisma);
+      const cronograma = {
+        unidadesEfectivasUsuario: (usuario: string) =>
+          adaptador.unidadesEfectivasUsuario(usuario),
+      };
+      let primerIntento = true;
+      const consultarCronograma = jest
+        .spyOn(cronograma, 'unidadesEfectivasUsuario')
+        .mockImplementation((usuario) => {
+          if (usuario === id && primerIntento) {
+            primerIntento = false;
+            return Promise.reject(new Error('M-4 de prueba'));
+          }
+          return adaptador.unidadesEfectivasUsuario(usuario);
+        });
+      const worker = new BullMqMetricasActividadDiarioWorker(
+        repo,
+        new ProcesarMetricasDiarioUseCase(repo, cronograma),
+      );
 
       async function esperarEstado(
         estado: (fila: { procesado: boolean; intentos: number }) => boolean,
@@ -340,6 +597,9 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
         );
         const completado = await esperarEstado((fila) => fila.procesado);
         expect(completado.intentos).toBe(2);
+        expect(
+          consultarCronograma.mock.calls.filter(([usuario]) => usuario === id),
+        ).toHaveLength(2);
       } finally {
         await worker.onModuleDestroy();
         if (configOriginal === undefined)
