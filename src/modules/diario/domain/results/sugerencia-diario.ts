@@ -1,0 +1,41 @@
+export type EventoSugerenciaDiario =
+  | 'CONSUMO_REPORTADO'
+  | 'SESION_COMPLETADA'
+  | 'NUEVA_UNIDAD_TEMPORAL'
+  | 'INACTIVIDAD_3_DIAS';
+
+export type OrigenEvaluacionDiario =
+  'LOGIN' | 'REAPERTURA' | 'CHAT' | 'CRONOGRAMA';
+
+export interface OcurrenciaSugerenciaDiario {
+  evento: EventoSugerenciaDiario;
+  clave: string;
+  fecha: Date;
+}
+
+export interface NubeSugeridaDiario {
+  id_sugerencia: string;
+  evento_activacion: EventoSugerenciaDiario;
+  categoria: string;
+  palabras: string[];
+  max_seleccion: number;
+}
+
+export type RespuestaSugerenciaDiario =
+  | { estado: 'ACEPTADA'; palabras: string[] }
+  | { estado: 'IGNORADA'; palabras: null };
+
+export interface SugerenciaRespondidaDiario {
+  id_sugerencia: string;
+  estado: RespuestaSugerenciaDiario['estado'];
+  fecha_respuesta: string;
+}
+
+export class SugerenciaDiarioError extends Error {
+  constructor(
+    readonly codigo:
+      'DIARIO_SUGERENCIA_INVALIDA' | 'DIARIO_SUGERENCIA_NO_ENCONTRADA',
+  ) {
+    super(codigo);
+  }
+}

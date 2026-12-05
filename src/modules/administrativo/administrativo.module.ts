@@ -4,6 +4,7 @@ import {
   NestModule,
   RequestMethod,
 } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
@@ -16,6 +17,7 @@ import {
   AdministrativoPresentationProviders,
 } from './presentation/administrativo.providers';
 import { PermisoIndividualGuard } from './presentation/guards/permiso-individual.guard';
+import { AuditoriaGeneralInterceptor } from './presentation/interceptors/auditoria-general.interceptor';
 import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/solo-lectura-participantes.middleware';
 
 @Module({
@@ -25,6 +27,8 @@ import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/so
     ...AdministrativoApplicationProviders,
     ...AdministrativoInfrastructureProviders,
     ...AdministrativoPresentationProviders,
+    // RF-123: toda escritura con sesión, de cualquier módulo, va a la bitácora.
+    { provide: APP_INTERCEPTOR, useClass: AuditoriaGeneralInterceptor },
   ],
   exports: [
     AuditoriaService,

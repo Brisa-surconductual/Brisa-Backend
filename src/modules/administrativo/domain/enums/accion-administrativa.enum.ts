@@ -15,6 +15,10 @@ export const AccionAdministrativa = {
   GESTION_PERMISO_INDIVIDUAL: 'GESTION_PERMISO_INDIVIDUAL',
   GESTION_ALERTA: 'GESTION_ALERTA',
   INTENTO_ACCESO_NO_AUTORIZADO: 'INTENTO_ACCESO_NO_AUTORIZADO',
+  // Auditoría general de escrituras de cualquier módulo, por método HTTP.
+  REGISTRO: 'REGISTRO',
+  MODIFICACION: 'MODIFICACION',
+  ELIMINACION: 'ELIMINACION',
 } as const;
 
 export type AccionAdministrativa =
