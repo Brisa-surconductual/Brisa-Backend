@@ -114,7 +114,7 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
     else process.env.DATABASE_URL = envAnterior;
   });
 
-  const datosValidos = (idCronograma = activo) => ({
+  const datosValidos = (idCronograma: string = activo) => ({
     nombre_cohorte: '  Cohorte RF-124  ',
     fecha_inicio_programa: '2026-11-23',
     fecha_fin_programa: '2026-11-23',
@@ -143,23 +143,31 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
       .send(body);
   }
 
-  async function crearBorrador(idCronograma = activo) {
+  /** Un cronograma pertenece a lo sumo a una cohorte vigente: uno nuevo por alta. */
+  async function nuevoCronograma() {
+    const id = randomUUID();
+    await cronograma(id, 'ACTIVO');
+    return id;
+  }
+
+  async function crearBorrador(idCronograma?: string) {
     const respuesta = await crear({
-      ...datosValidos(idCronograma),
+      ...datosValidos(idCronograma ?? (await nuevoCronograma())),
       nombre_cohorte: 'Cohorte RF-124 ' + randomUUID(),
     }).expect(201);
     return respuesta.body as Cohorte;
   }
 
   it('crea BORRADOR, edita parcialmente y activa, inactiva y reactiva con trazabilidad', async () => {
+    const idCronograma = await nuevoCronograma();
     const solicitud = {
-      ...datosValidos(),
+      ...datosValidos(idCronograma),
       nombre_cohorte: `  Cohorte RF-124 ${randomUUID()}  `,
     };
     const respuesta = await crear(solicitud).expect(201);
     const creada = respuesta.body as Cohorte;
     expect(creada).toEqual({
-      ...datosValidos(),
+      ...datosValidos(idCronograma),
       id_cohorte: expect.any(String) as unknown,
       nombre_cohorte: solicitud.nombre_cohorte.trim(),
       estado: 'BORRADOR',
@@ -172,7 +180,7 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
       nombre_cohorte: nombreEditado,
     }).expect(200);
     expect(editar.body).toMatchObject({
-      ...datosValidos(),
+      ...datosValidos(idCronograma),
       nombre_cohorte: nombreEditado,
       estado: 'BORRADOR',
     });
@@ -263,9 +271,154 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
     );
     await actualizar(id_cohorte, { id_cronograma: randomUUID() }).expect(404);
     await actualizar(id_cohorte, {
-      id_cronograma: activo,
+      id_cronograma: await nuevoCronograma(),
       estado: 'ACTIVA',
     }).expect(200);
+  });
+
+  /** Inactivo para no chocar con el base activo que pueda existir en la base de pruebas. */
+  async function cronogramaBase() {
+    const id = randomUUID();
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, es_base)
+      VALUES (${id}::uuid, 'Cronograma base RF-124', 'INACTIVO', true)
+    `;
+    return id;
+  }
+
+  it('asigna a cada cohorte vigente un cronograma propio que no es el base', async () => {
+    const ocupado = await nuevoCronograma();
+    const primera = await crearBorrador(ocupado);
+    const yaAsignado = { codigo: 'CRONOGRAMA_YA_ASIGNADO_A_COHORTE' };
+    await crear({
+      ...datosValidos(ocupado),
+      nombre_cohorte: 'Otra ' + randomUUID(),
+    })
+      .expect(409)
+      .expect(({ body }) => expect(body).toMatchObject(yaAsignado));
+    const segunda = await crearBorrador();
+    await actualizar(segunda.id_cohorte, { id_cronograma: ocupado })
+      .expect(409)
+      .expect(({ body }) => expect(body).toMatchObject(yaAsignado));
+    // Su propio cronograma no cuenta como ocupado.
+    await actualizar(primera.id_cohorte, {
+      id_cronograma: ocupado,
+      nombre_cohorte: 'Cohorte RF-124 ' + randomUUID(),
+    }).expect(200);
+
+    await crear(datosValidos(await cronogramaBase()))
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ codigo: 'CRONOGRAMA_BASE_NO_ASIGNABLE' }),
+      );
+
+    // Una cohorte eliminada libera su cronograma.
+    await prisma.$executeRaw`
+      UPDATE administrativo.cohortes SET fecha_eliminacion = now()
+      WHERE id_cohorte = ${primera.id_cohorte}::uuid
+    `;
+    await crearBorrador(ocupado);
+  });
+
+  it('CA-B2-3: cada rechazo nombra el cronograma y la cohorte concretos', async () => {
+    const ocupado = await nuevoCronograma();
+    const duena = await crearBorrador(ocupado);
+    await crear({
+      ...datosValidos(ocupado),
+      nombre_cohorte: 'Otra ' + randomUUID(),
+    })
+      .expect(409)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          codigo: 'CRONOGRAMA_YA_ASIGNADO_A_COHORTE',
+          mensaje: `El cronograma «Cronograma RF-124» ya pertenece a la cohorte «${duena.nombre_cohorte}».`,
+          detalles: { id_cohorte: duena.id_cohorte, id_cronograma: ocupado },
+        }),
+      );
+    await crear(datosValidos(await cronogramaBase()))
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          codigo: 'CRONOGRAMA_BASE_NO_ASIGNABLE',
+          mensaje: expect.stringContaining(
+            '«Cronograma base RF-124»',
+          ) as unknown,
+        }),
+      );
+  });
+
+  it('exige que el programa dure lo mismo que la plantilla del cronograma', async () => {
+    // Plantilla de dos semanas: 2027-01-01 a 2027-01-14 (13 días).
+    const id = await nuevoCronograma();
+    for (const semana of [0, 1]) {
+      await prisma.$executeRaw`
+        INSERT INTO cronograma.unidades_temporales
+          (id_unidad_temporal, id_cronograma, nombre_unidad, orden_unidad, fecha_inicio, fecha_fin)
+        VALUES (${randomUUID()}::uuid, ${id}::uuid, ${'Semana ' + (semana + 1)}, ${semana + 1}::int,
+          DATE '2027-01-01' + ${semana * 7}::int, DATE '2027-01-07' + ${semana * 7}::int)
+      `;
+    }
+    const datos = {
+      nombre_cohorte: 'Cohorte RF-124 ' + randomUUID(),
+      fecha_inicio_programa: '2099-03-01',
+      fecha_fin_programa: '2099-03-31',
+      id_cronograma: id,
+    };
+    await crear(datos)
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          codigo: 'FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA',
+          mensaje:
+            'Las fechas no coinciden con el cronograma «Cronograma RF-124», que dura 13 días de la primera a la última unidad: si el programa inicia el 2099-03-01, debe terminar el 2099-03-14.',
+          detalles: { fecha_fin_esperada: '2099-03-14', duracion_dias: 13 },
+        }),
+      );
+    const creada = (
+      await crear({ ...datos, fecha_fin_programa: '2099-03-14' }).expect(201)
+    ).body as Cohorte;
+    // Renombrar no vuelve a revisar fechas; moverlas sí.
+    await actualizar(creada.id_cohorte, {
+      nombre_cohorte: 'Renombrada ' + randomUUID(),
+    }).expect(200);
+    await actualizar(creada.id_cohorte, { fecha_inicio_programa: '2099-03-02' })
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          detalles: { fecha_fin_esperada: '2099-03-15' },
+        }),
+      );
+    await actualizar(creada.id_cohorte, {
+      fecha_inicio_programa: '2099-03-02',
+      fecha_fin_programa: '2099-03-15',
+    }).expect(200);
+  });
+
+  it('solo cambia la fecha de inicio mientras el programa no ha empezado', async () => {
+    const iniciada = await crearBorrador();
+    await actualizar(iniciada.id_cohorte, {
+      fecha_inicio_programa: '2026-11-20',
+    })
+      .expect(409)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          codigo: 'FECHA_INICIO_COHORTE_NO_EDITABLE',
+        }),
+      );
+
+    const futura = (
+      await crear({
+        nombre_cohorte: 'Cohorte RF-124 ' + randomUUID(),
+        fecha_inicio_programa: '2099-01-01',
+        fecha_fin_programa: '2099-06-30',
+        id_cronograma: await nuevoCronograma(),
+      }).expect(201)
+    ).body as Cohorte;
+    await actualizar(futura.id_cohorte, { fecha_inicio_programa: '2099-01-15' })
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ fecha_inicio_programa: '2099-01-15' }),
+      );
   });
 
   it('valida sesión, alcance, rol y token CSRF', async () => {
@@ -321,7 +474,7 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
     const segunda = await crearBorrador();
     const { nombre_cohorte } = primera;
     const duplicada = { codigo: 'NOMBRE_COHORTE_DUPLICADO' };
-    await crear({ ...datosValidos(), nombre_cohorte })
+    await crear({ ...datosValidos(await nuevoCronograma()), nombre_cohorte })
       .expect(409)
       .expect(({ body }) => {
         expect(body).toMatchObject(duplicada);
@@ -380,6 +533,31 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
         response: { codigo },
       });
     }
+    const ocupada = await crearBorrador();
+    await expect(
+      crearDirecto(datosValidos(ocupada.id_cronograma)),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { codigo: 'CRONOGRAMA_YA_ASIGNADO_A_COHORTE' },
+    });
+    await expect(
+      crearDirecto(datosValidos(await cronogramaBase())),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: { codigo: 'CRONOGRAMA_BASE_NO_ASIGNABLE' },
+    });
+    await expect(
+      prisma.$transaction((tx) =>
+        repo.actualizar(
+          tx,
+          { ...ocupada, fecha_inicio_programa: '2026-11-20' },
+          admin.idUsuario,
+        ),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { codigo: 'FECHA_INICIO_COHORTE_NO_EDITABLE' },
+    });
     const cohorte = await crearBorrador();
     await expect(
       prisma.$transaction((tx) =>
@@ -417,7 +595,10 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
       `;
       expect(filas).toEqual([{ estado: 'BORRADOR' }]);
       const nombre = 'Cohorte fallida ' + randomUUID();
-      await crear({ ...datosValidos(), nombre_cohorte: nombre }).expect(500);
+      await crear({
+        ...datosValidos(await nuevoCronograma()),
+        nombre_cohorte: nombre,
+      }).expect(500);
       await expect(prisma.$queryRaw`
         SELECT id_cohorte FROM administrativo.cohortes WHERE nombre_cohorte = ${nombre}
       `).resolves.toEqual([]);

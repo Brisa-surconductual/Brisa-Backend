@@ -30,6 +30,12 @@ const ERRORES_SQL: Record<
 > = {
   CRONOGRAMA_NO_ENCONTRADO: ['AD404', 'CRONOGRAMA_NO_ENCONTRADO'],
   CRONOGRAMA_NO_ACTIVO: ['AD422', 'CRONOGRAMA_NO_ACTIVO'],
+  CRONOGRAMA_BASE_NO_ASIGNABLE: ['AD422', 'CRONOGRAMA_BASE_NO_ASIGNABLE'],
+  uq_cohorte_cronograma_vigente: ['23505', 'CRONOGRAMA_YA_ASIGNADO_A_COHORTE'],
+  FECHA_INICIO_COHORTE_NO_EDITABLE: [
+    'AD409',
+    'FECHA_INICIO_COHORTE_NO_EDITABLE',
+  ],
   TRANSICION_COHORTE_INVALIDA: ['AD409', 'TRANSICION_COHORTE_INVALIDA'],
   PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA: [
     'AD409',
@@ -83,6 +89,31 @@ export class PrismaCohortesRepository implements CohortesRepository {
     `,
     );
     return fila ?? null;
+  }
+
+  async buscarOtraCohorteDelCronograma(
+    tx: Prisma.TransactionClient,
+    idCronograma: string,
+    idCohorte?: string,
+  ) {
+    // El índice uq_cohorte_cronograma_vigente cierra la carrera entre dos altas.
+    const excluir = idCohorte
+      ? Prisma.sql`AND id_cohorte <> ${idCohorte}::uuid`
+      : Prisma.empty;
+    try {
+      const [fila] = await tx.$queryRaw<
+        Pick<Cohorte, 'id_cohorte' | 'nombre_cohorte'>[]
+      >`
+        SELECT id_cohorte::text, nombre_cohorte
+        FROM administrativo.cohortes
+        WHERE id_cronograma = ${idCronograma}::uuid
+          AND fecha_eliminacion IS NULL ${excluir}
+        LIMIT 1
+      `;
+      return fila ?? null;
+    } catch (error) {
+      throw new CohorteException('ERROR_PERSISTENCIA_COHORTE', error);
+    }
   }
 
   async crear(
