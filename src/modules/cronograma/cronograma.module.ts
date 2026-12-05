@@ -40,6 +40,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
   ],
 
   exports: [
+    ModuloInternoAuthGuard,
     S3_CLIENT,
     InicializarCronogramaUsuarioUseCase,
     AutorizarConsumoEventoContenidoService,
