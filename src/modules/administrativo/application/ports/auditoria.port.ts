@@ -5,6 +5,7 @@ import type { EntradaBitacora } from '../../domain/results/entrada-bitacora';
 export abstract class BitacoraRepository {
   abstract enTransaccion<T>(
     operacion: (tx: Prisma.TransactionClient) => Promise<T>,
+    aislamiento?: Prisma.TransactionIsolationLevel,
   ): Promise<T>;
   abstract insertar(
     tx: Prisma.TransactionClient,
