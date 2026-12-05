@@ -370,8 +370,8 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
         expect(body).toMatchObject({
           codigo: 'FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA',
           mensaje:
-            'Las fechas no coinciden con el cronograma «Cronograma RF-124», que dura 13 días de la primera a la última unidad: si el programa inicia el 2099-03-01, debe terminar el 2099-03-14.',
-          detalles: { fecha_fin_esperada: '2099-03-14', duracion_dias: 13 },
+            'Las fechas no coinciden con el cronograma «Cronograma RF-124», que dura 14 días, de la primera a la última unidad (ambas incluidas): si el programa inicia el 2099-03-01, debe terminar el 2099-03-14.',
+          detalles: { fecha_fin_esperada: '2099-03-14', duracion_dias: 14 },
         }),
       );
     const creada = (

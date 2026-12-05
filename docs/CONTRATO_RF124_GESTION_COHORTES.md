@@ -87,7 +87,7 @@ Regla de la HU [«El cronograma se asocia a la cohorte»](CONTRATO_HU_CRONOGRAMA
 | 409 | `CRONOGRAMA_YA_ASIGNADO_A_COHORTE` | El cronograma «X» ya pertenece a la cohorte «Y». |
 | 422 | `CRONOGRAMA_BASE_NO_ASIGNABLE` | El cronograma «X» es el cronograma base de los estudiantes sin cohorte y no se puede asignar a una cohorte. |
 | 422 | `CRONOGRAMA_NO_ACTIVO` | El cronograma «X» no está activo: … |
-| 422 | `FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA` | Las fechas no coinciden con el cronograma «X», que dura N días de la primera a la última unidad: si el programa inicia el A, debe terminar el B. |
+| 422 | `FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA` | Las fechas no coinciden con el cronograma «X», que dura N días, de la primera a la última unidad (ambas incluidas): si el programa inicia el A, debe terminar el B. |
 | 409 | `FECHA_INICIO_COHORTE_NO_EDITABLE` | La cohorte «Y» empezó el A: su fecha de inicio solo se podía cambiar antes de que empezara el programa. |
 
 - **Respaldo en PostgreSQL.** Migración `20261205120000_cronograma_por_cohorte`: índice `uq_cohorte_cronograma_vigente` y triggers con los SQLSTATE `AD422` y `AD409`. `ERRORES_SQL` de `prisma-cohortes.repository.ts` traduce esos rechazos a los mismos códigos. Cuando dos altas compiten por el mismo cronograma, la segunda no pasa la validación previa y recibe el mensaje genérico del catálogo.

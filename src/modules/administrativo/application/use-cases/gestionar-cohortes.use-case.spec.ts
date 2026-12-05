@@ -203,10 +203,10 @@ describe('GestionarCohortesUseCase: un cronograma por cohorte', () => {
         statusCode: 422,
         codigo: 'FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA',
         mensaje:
-          'Las fechas no coinciden con el cronograma «Programa 12 semanas», que dura 84 días de la primera a la última unidad: si el programa inicia el 2099-02-01, debe terminar el 2099-04-26.',
+          'Las fechas no coinciden con el cronograma «Programa 12 semanas», que dura 85 días, de la primera a la última unidad (ambas incluidas): si el programa inicia el 2099-02-01, debe terminar el 2099-04-26.',
         detalles: {
           nombre_cronograma: 'Programa 12 semanas',
-          duracion_dias: 84,
+          duracion_dias: 85,
           fecha_inicio_programa: '2099-02-01',
           fecha_fin_esperada: '2099-04-26',
         },
