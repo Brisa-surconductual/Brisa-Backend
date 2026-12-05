@@ -10,6 +10,10 @@ import { UnidadTemporal } from "../../../domain/entities/unidad-temporal.entity"
 import { ConsistenciaFechasVO } from "../../../domain/value-objects/cosistencia-fechas.vo";
 import { ValidarSolapamientoTemporalService } from "../../service/validar-solapamiento-temporal.service";
 import { ReordenarUnidadTemporalService } from "../../service/reordenar-unidad-temporal.service";
+import { CronogramaRepository } from "../../../domain/repositories/cronograma.repository";
+import { EstadoCronograma } from "../../../domain/enums/estado-cronograma.enum";
+import { UnidadesTemporalesNoContinuasException } from "../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception";
+import { buscarRupturaContinuidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
 
 @Injectable()
 export class ActualizarUnidadTemporalUseCase {
@@ -17,6 +21,7 @@ export class ActualizarUnidadTemporalUseCase {
         private readonly unidadTemporalRepository: UnidadTemporalRepository,
         private readonly validarSolapamientoTemporalService: ValidarSolapamientoTemporalService,
         private readonly reordenarUnidadTemporalService: ReordenarUnidadTemporalService,
+        private readonly cronogramaRepository: CronogramaRepository,
     ) {}
 
     async execute(dto: ActualizarUnidadTemporalDtoRequest): Promise<ActualizarUnidadTemporalDtoResponse> {
@@ -61,6 +66,21 @@ export class ActualizarUnidadTemporalUseCase {
                 fechasConsistentes.fecha_inicio,
                 fechasConsistentes.fecha_fin,
             );
+        }
+
+        // En un cronograma activo, la edición no puede dejar días sin unidad:
+        // cada unidad empieza el día siguiente al fin de la anterior.
+        if (fechasCambiaron) {
+            const cronograma = await this.cronogramaRepository.buscarPorId(unidadTemporal.id_cronograma);
+            if (cronograma?.estado === EstadoCronograma.ACTIVO) {
+                const ruptura = buscarRupturaContinuidad([
+                    ...hermanas.map((u) => ({ nombre: String(u.nombre), fechaInicio: u.fecha_inicio, fechaFin: u.fecha_fin })),
+                    { nombre: String(nombreFinal), fechaInicio: fechasConsistentes.fecha_inicio, fechaFin: fechasConsistentes.fecha_fin },
+                ]);
+                if (ruptura) {
+                    throw new UnidadesTemporalesNoContinuasException(ruptura);
+                }
+            }
         }
 
         // Construir la unidad ya actualizada (orden temporal, se recalcula abajo)

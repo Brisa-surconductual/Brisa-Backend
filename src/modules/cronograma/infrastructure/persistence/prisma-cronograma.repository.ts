@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { Cronograma } from '../../domain/entities/cronograma.entity';
-import { CronogramaRepository } from '../../domain/repositories/cronograma.repository';
+import {
+  CronogramaRepository,
+  type RangoPlantilla,
+} from '../../domain/repositories/cronograma.repository';
 import { CronogramaMapper } from '../mappers/cronograma.mapper';
 import { CronogramaSinUnidadesTemporalesException } from '../../domain/exeption/cronograma/cronograma-sin-unidades-temporales.exeption';
 import { CronogramaSinContenidoProgramadoException } from '../../domain/exeption/cronograma/cronograma-sin-contenido-programado.exeption';
@@ -14,6 +17,27 @@ export class PrismaCronogramaRepository implements CronogramaRepository {
     const cronogramas = await this.prisma.cronogramas.findMany();
     return cronogramas.map((cronograma) =>
       CronogramaMapper.toDomain(cronograma),
+    );
+  }
+
+  async obtenerRangosPlantilla(
+    idsCronograma: readonly string[],
+  ): Promise<ReadonlyMap<string, RangoPlantilla>> {
+    if (idsCronograma.length === 0) return new Map();
+    const rangos = await this.prisma.unidades_temporales.groupBy({
+      by: ['id_cronograma'],
+      where: { id_cronograma: { in: [...idsCronograma] } },
+      _min: { fecha_inicio: true },
+      _max: { fecha_fin: true },
+    });
+    // Columnas DATE: Prisma las entrega a medianoche UTC.
+    const dia = (fecha: Date | null) => fecha?.toISOString().slice(0, 10);
+    return new Map(
+      rangos.flatMap(({ id_cronograma, _min, _max }) => {
+        const inicio = dia(_min.fecha_inicio);
+        const fin = dia(_max.fecha_fin);
+        return inicio && fin ? [[id_cronograma, { inicio, fin }] as const] : [];
+      }),
     );
   }
 

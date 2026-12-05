@@ -9,6 +9,8 @@ import { ChatApplicationProviders } from './application/chat.providers';
 import { PerfilClinicoVigentePort } from './application/ports/perfil-clinico-vigente.port';
 import { VariablesEtiquetadasPort } from './application/ports/variables-etiquetadas.port';
 import { TrazabilidadPort } from './application/ports/trazabilidad-sesion.port';
+import { EventosDiarioChatPort } from './application/ports/eventos-diario-chat.port';
+import { PrismaEventosDiarioChatAdapter } from './infrastructure/persistence/prisma-eventos-diario-chat.adapter';
 import { ChatInfrastructureProviders } from './infrastructure/chat.providers';
 import { ChatPresentationProviders } from './presentation/chat.providers';
 import { ErrorConversacionalFilter } from './presentation/filters/error-conversacional.filter';
@@ -22,6 +24,10 @@ import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/
     ...ChatApplicationProviders,
     ...ChatInfrastructureProviders,
     RolesGuard,
+    {
+      provide: EventosDiarioChatPort,
+      useClass: PrismaEventosDiarioChatAdapter,
+    },
     { provide: APP_FILTER, useClass: ErrorConversacionalFilter },
   ],
   exports: [
@@ -29,6 +35,7 @@ import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/
     PerfilClinicoVigentePort,
     VariablesEtiquetadasPort,
     TrazabilidadPort,
+    EventosDiarioChatPort,
   ],
 })
 export class ChatModule {}

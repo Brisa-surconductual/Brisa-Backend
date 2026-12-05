@@ -10,10 +10,12 @@ export interface RangoCronogramaUsuario {
 
 /**
  * Rango efectivo del cronograma de un participante (RF-22B): parte de su fecha
- * de inicio y conserva la duración total de la plantilla (del primer inicio al
- * último fin de las unidades temporales). Sin unidades o con una duración
- * negativa no hay rango.
+ * de inicio y conserva la duración total de la plantilla, del primer inicio al
+ * final del último día de las unidades temporales (`fechaFin` es inclusivo).
+ * Sin unidades o con una duración negativa no hay rango.
  */
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
+
 export function calcularRangoCronogramaUsuario(
   fechaInicioUsuario: Date,
   unidades: readonly IntervaloUnidadTemporal[],
@@ -28,11 +30,11 @@ export function calcularRangoCronogramaUsuario(
   const finPlantilla = Math.max(
     ...unidades.map((unidad) => unidad.fechaFin.getTime()),
   );
-  const duracion = finPlantilla - inicioPlantilla;
-
-  if (duracion < 0) {
+  if (finPlantilla < inicioPlantilla) {
     return null;
   }
+
+  const duracion = finPlantilla + MS_POR_DIA - inicioPlantilla;
 
   return {
     fechaInicio: fechaInicioUsuario,

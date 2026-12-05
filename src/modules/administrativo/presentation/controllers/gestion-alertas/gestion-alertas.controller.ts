@@ -31,6 +31,7 @@ import { ListarAlertasPendientesUseCase } from '../../../application/use-cases/g
 import { MarcarAlertaAtendidaUseCase } from '../../../application/use-cases/gestion-alertas/marcar-alerta-atendida.use-case';
 import { contextoAuditoria } from '../../http/contexto-auditoria';
 import { responderSinContenido } from '../../http/responder-sin-contenido';
+import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 /**
  * Gestión de alertas para evitar la fatiga de alertas:
@@ -40,6 +41,8 @@ import { responderSinContenido } from '../../http/responder-sin-contenido';
  * Solo exige el rol: la bandeja muestra seudónimo y tipo de alerta, y marcarla
  * no expone datos individuales (sin permiso individual de RF-04).
  */
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)
