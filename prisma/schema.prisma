@@ -981,6 +981,7 @@ model eventos_entrada {
   usuarios       usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_evento_entrada_usuario")
 
   @@index([id_evento], map: "ix_eventos_entrada_pendientes", where: raw("(procesado_en IS NULL)"))
+  @@index([id_usuario, id_evento], map: "ix_eventos_entrada_rf50_usuario_pendiente", where: raw("(procesado_en IS NULL)"))
   @@schema("diario")
 }
 
@@ -1432,6 +1433,7 @@ enum tipo_evento_auditoria_enum {
   DISCREPANCIA_CONTEO
   EXPOSICION_SEGUIMIENTO
   SUPRESION_EJECUTADA
+  CALCULO_METRICAS_ACTIVIDAD
 
   @@schema("diario")
 }
