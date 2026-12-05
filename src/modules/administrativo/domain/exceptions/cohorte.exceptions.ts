@@ -13,6 +13,48 @@ export class FechasCohorteInvalidasException extends AdministrativoDomainExcepti
   }
 }
 
+/**
+ * El programa de la cohorte ya empezó: mover su fecha de inicio haría saltar
+ * de unidad a todos sus participantes.
+ */
+export class FechaInicioCohorteNoEditableException extends AdministrativoDomainException {
+  readonly tipo = 'CONFLICTO';
+
+  constructor(nombreCohorte: string, fechaInicio: string) {
+    super(
+      `La cohorte «${nombreCohorte}» empezó el ${fechaInicio}: su fecha de inicio solo se podía cambiar antes de que empezara el programa.`,
+      'FECHA_INICIO_COHORTE_NO_EDITABLE',
+      { nombre_cohorte: nombreCohorte, fecha_inicio_programa: fechaInicio },
+    );
+  }
+}
+
+/**
+ * Los participantes recorren la plantilla del cronograma desde la fecha de
+ * inicio de la cohorte: el programa debe durar lo mismo que la plantilla.
+ */
+export class FechasCohorteNoCoincidenCronogramaException extends AdministrativoDomainException {
+  readonly tipo = 'NO_PROCESABLE';
+
+  constructor(
+    nombreCronograma: string,
+    duracionDias: number,
+    fechaInicio: string,
+    fechaFinEsperada: string,
+  ) {
+    super(
+      `Las fechas no coinciden con el cronograma «${nombreCronograma}», que dura ${duracionDias} días de la primera a la última unidad: si el programa inicia el ${fechaInicio}, debe terminar el ${fechaFinEsperada}.`,
+      'FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA',
+      {
+        nombre_cronograma: nombreCronograma,
+        duracion_dias: duracionDias,
+        fecha_inicio_programa: fechaInicio,
+        fecha_fin_esperada: fechaFinEsperada,
+      },
+    );
+  }
+}
+
 /** RF-124: el cambio de estado solicitado no sigue el ciclo de vida de la cohorte. */
 export class TransicionCohorteInvalidaException extends AdministrativoDomainException {
   readonly tipo = 'CONFLICTO';
