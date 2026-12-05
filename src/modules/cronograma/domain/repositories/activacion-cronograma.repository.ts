@@ -4,6 +4,7 @@ export interface EstructuraActivacionCronograma {
   cronograma: Cronograma;
   unidades: {
     id_unidad_temporal: string;
+    nombre_unidad: string;
     orden_unidad: number;
     fecha_inicio: Date;
     fecha_fin: Date;

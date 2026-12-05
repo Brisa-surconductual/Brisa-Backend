@@ -113,7 +113,7 @@ describe('RF-124 reglas de la cohorte', () => {
       ).toThrow(
         new FechasCohorteNoCoincidenCronogramaException(
           'Cuatro semanas',
-          28,
+          29,
           '2027-03-01',
           '2027-03-29',
         ),

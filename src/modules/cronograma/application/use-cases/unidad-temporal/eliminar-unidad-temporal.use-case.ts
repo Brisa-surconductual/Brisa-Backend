@@ -9,6 +9,10 @@ import {ContenidoCronogramaRepository} from "../../../domain/repositories/conten
 import {unidadTemporalConContenidoException} from "../../../domain/exeption/contenido-cronograma/unidad-temporal-con-contenido.exeption";
 import {unidadTemporalFinalizadaException} from "../../../domain/exeption/unidades-temporales/unidad-temporal-finalizada.expetion";
 import {ReordenarUnidadTemporalService} from "../../service/reordenar-unidad-temporal.service";
+import { CronogramaRepository } from "../../../domain/repositories/cronograma.repository";
+import { EstadoCronograma } from "../../../domain/enums/estado-cronograma.enum";
+import { UnidadesTemporalesNoContinuasException } from "../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception";
+import { buscarRupturaContinuidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
 
 
 @Injectable()
@@ -17,7 +21,8 @@ export class EliminarUnidadTemporalUseCase {
     constructor(
         private readonly unidadTemporalRepository: UnidadTemporalRepository,
         private readonly reordenarUnidadTemporalService: ReordenarUnidadTemporalService,
-        private readonly contenidoCronogramaRepository: ContenidoCronogramaRepository
+        private readonly contenidoCronogramaRepository: ContenidoCronogramaRepository,
+        private readonly cronogramaRepository: CronogramaRepository,
     ) {}
 
     async execute(dto: EliminarUnidadTemporalDtoRequest): Promise<EliminarUnidadTemporalDtoResponse> {
@@ -51,6 +56,18 @@ export class EliminarUnidadTemporalUseCase {
         const hermanas = unidadesTemporales.filter(
             (u) => u.id_unidad_Temporal !== unidadTemporal.id_unidad_Temporal,
         )
+
+        // En un cronograma activo no se puede borrar una unidad intermedia:
+        // dejaría días sin unidad entre la anterior y la siguiente.
+        const cronograma = await this.cronogramaRepository.buscarPorId(unidadTemporal.id_cronograma);
+        if (cronograma?.estado === EstadoCronograma.ACTIVO) {
+            const ruptura = buscarRupturaContinuidad(
+                hermanas.map((u) => ({ nombre: String(u.nombre), fechaInicio: u.fecha_inicio, fechaFin: u.fecha_fin })),
+            );
+            if (ruptura) {
+                throw new UnidadesTemporalesNoContinuasException(ruptura);
+            }
+        }
 
         const reordenamientoHermanas = this.reordenarUnidadTemporalService.recalcularOrden(hermanas);
 

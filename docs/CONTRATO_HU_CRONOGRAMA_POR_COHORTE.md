@@ -74,7 +74,7 @@ Cada rechazo lleva su `codigo` y un `mensaje` con los nombres concretos. Los dat
 | 409 | `CRONOGRAMA_YA_ASIGNADO_A_COHORTE` | El cronograma «Programa 12 semanas» ya pertenece a la cohorte «Cohorte 2027-I». | `id_cronograma`, `nombre_cronograma`, `id_cohorte`, `nombre_cohorte` |
 | 422 | `CRONOGRAMA_BASE_NO_ASIGNABLE` | El cronograma «Base Brisa» es el cronograma base de los estudiantes sin cohorte y no se puede asignar a una cohorte. | `id_cronograma`, `nombre_cronograma` |
 | 422 | `CRONOGRAMA_NO_ACTIVO` | El cronograma «Programa 12 semanas» no está activo: la cohorte debe asociarse a un cronograma psicoeducativo activo. | `id_cronograma`, `nombre_cronograma` |
-| 422 | `FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA` | Las fechas no coinciden con el cronograma «Programa 12 semanas», que dura 84 días de la primera a la última unidad: si el programa inicia el 2027-02-01, debe terminar el 2027-04-26. | `nombre_cronograma`, `duracion_dias`, `fecha_inicio_programa`, `fecha_fin_esperada` |
+| 422 | `FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA` | Las fechas no coinciden con el cronograma «Programa 12 semanas», que dura 85 días, de la primera a la última unidad (ambas incluidas): si el programa inicia el 2027-02-01, debe terminar el 2027-04-26. | `nombre_cronograma`, `duracion_dias`, `fecha_inicio_programa`, `fecha_fin_esperada` |
 | 409 | `FECHA_INICIO_COHORTE_NO_EDITABLE` | La cohorte «Cohorte 2027-I» empezó el 2027-02-01: su fecha de inicio solo se podía cambiar antes de que empezara el programa. | `nombre_cohorte`, `fecha_inicio_programa` |
 | 409 | `CRONOGRAMA_BASE_NO_DISPONIBLE` | No hay un cronograma base activo al que devolver al participante. (RF-125, al retirar) | — |
 
@@ -82,7 +82,7 @@ Si dos administradores compiten por el mismo cronograma, la validación previa n
 
 ## Configuración y validación
 
-- **Duración.** `fecha_fin_programa − fecha_inicio_programa` debe ser igual a `max(unidades.fecha_fin) − min(unidades.fecha_inicio)` de la plantilla, en días calendario. Se valida al crear, y al editar solo si cambian `fecha_inicio_programa`, `fecha_fin_programa` o `id_cronograma`: las cohortes anteriores a la regla conservan sus fechas mientras no se toquen. Un cronograma sin unidades no se puede activar, así que en la práctica siempre hay plantilla. Si no la hay, la regla no aplica.
+- **Duración.** `fecha_fin_programa − fecha_inicio_programa` debe ser igual a `max(unidades.fecha_fin) − min(unidades.fecha_inicio)` de la plantilla, en días calendario. Desde el 2026-12-05 `fecha_fin` de la unidad y `fecha_fin_programa` son ambos el último día (inclusivo), así que la regla no cambia (ver [unidades continuas](CONTRATO_HU_UNIDADES_TEMPORALES_CONTINUAS.md)). Se valida al crear, y al editar solo si cambian `fecha_inicio_programa`, `fecha_fin_programa` o `id_cronograma`: las cohortes anteriores a la regla conservan sus fechas mientras no se toquen. Un cronograma sin unidades no se puede activar, así que en la práctica siempre hay plantilla. Si no la hay, la regla no aplica.
 - **Fecha de inicio.** Solo se puede cambiar si el programa aún no empieza (`fecha_inicio_programa > hoy` en hora de Colombia). Mientras se puede, el cambio se propaga a `fecha_inicio_usuario` de los participantes `ACTIVO`.
 - **Orden de las validaciones** del cronograma: no existe (404) → es el base (422) → no está activo (422) → pertenece a otra cohorte (409) → duración (422).
 - **Defensa en la base de datos.** Migración `20261205120000_cronograma_por_cohorte`:
