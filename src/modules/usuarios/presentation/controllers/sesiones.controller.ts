@@ -21,6 +21,7 @@ import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
 import {ActualizarConsentimientoUseCase} from '../../application/use-cases/actualizar-consentimeinto.use-case'
 import { ActualizacionConsentimientoDtoRequest } from '../../application/dto/actualizar-consentimiento.dto-request';
 import { ActualizacionConsentimientoDtoResponse } from '../../application/dto/actualizar-consentimiento.dto-response';
+import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 @Controller('/usuarios')
 export class SesionesController {
@@ -70,6 +71,8 @@ export class SesionesController {
     return resultado;
   }
 
+  // Latido de la sesión: es técnico, no una acción del usuario (RF-123).
+  @SinAuditoriaGeneral()
   @Post('/sesion/actividad')
   @HttpCode(HttpStatus.OK)
   @AlcancesSesion(AlcanceSesion.LIMITADA, AlcanceSesion.COMPLETA)

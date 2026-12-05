@@ -12,6 +12,7 @@ import { UnidadTemporalNoEncontradaException } from '../../../domain/exeption/un
 import { ContenidoUnicaUnidadTemporalException } from '../../../domain/exeption/contenido/contenido-unica-unidad-temporal.exeption';
 import { ReordenarContenidoTemporalService } from '../../service/reordenar-contenido-temporal.service';
 import { DisponibilidadFueraDeRangoException } from '../../../domain/exeption/utils/disponibilidad-fuera-de-rango.exeption';
+import { finDelUltimoDia } from '../../../domain/policies/continuidad-unidades-temporales.policy';
 
 @Injectable()
 export class AsociarContenidoUnidadTemporalUseCase {
@@ -89,7 +90,7 @@ export class AsociarContenidoUnidadTemporalUseCase {
 
     if (
       consistenciaFechas.fecha_inicio < unidadTemporal.fecha_inicio ||
-      consistenciaFechas.fecha_fin > unidadTemporal.fecha_fin
+      consistenciaFechas.fecha_fin > finDelUltimoDia(unidadTemporal.fecha_fin)
     ) {
       throw new DisponibilidadFueraDeRangoException();
     }

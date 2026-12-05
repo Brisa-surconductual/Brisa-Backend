@@ -57,6 +57,17 @@ Ejemplo de `ParticipanteCohorte`.
 - El lote es atómico. Si se encuentra un conflicto de asignación, se devuelve ese 409 con `detalles.codigo_participante` y se revierte el lote. Comparte el bloqueo por estudiante con el retiro y la reactivación de una cohorte. El retiro registra la fecha y cambia la membresía a `INACTIVO`. Una reasignación reutiliza la fila y conserva el historial de estados.
 - RF-123 registra las consultas y las operaciones de gestión. La auditoría individual de asignación y retiro se guarda en la misma transacción que la membresía y su historial.
 
+## Cambio 2026-12-05: cronograma por cohorte
+
+Regla de la HU [«El cronograma se asocia a la cohorte»](CONTRATO_HU_CRONOGRAMA_POR_COHORTE.md). La forma de las respuestas no cambia.
+
+- **Al quedar `ACTIVO`.** Cuando una membresía pasa a `ACTIVO` (asignación directa, promoción desde pendiente o reactivación), el `cronogramas_usuario` del participante toma el cronograma de la cohorte y `fecha_inicio_usuario = fecha_inicio_programa`, a medianoche de Colombia. Ocurre en la misma transacción que la membresía: si algo falla, no queda ni la membresía ni el cambio de cronograma.
+- **Al retirar.** Con el retiro, o con cualquier salida de `ACTIVO`, el participante vuelve al cronograma base con `fecha_inicio_usuario = now()`. Si no hay base activo, la operación se rechaza con 409 `CRONOGRAMA_BASE_NO_DISPONIBLE` y se revierte.
+- **Cambios en la cohorte.** Si cambian la fecha de inicio o el cronograma de la cohorte, o si se la elimina lógicamente, los participantes `ACTIVO` se realinean.
+- **Pausas.** Las pausas administrativas que dejan de tener sentido con el nuevo inicio pasan a `ANULADA`. El detalle está en el contrato de la HU.
+- **Una sola regla.** La sincronización vive en `administrativo.fn_alinear_cronograma_participante`, invocada por triggers. Usa el mismo bloqueo por estudiante que la asignación y el retiro.
+- **Sin asignación manual.** Ya no hay asignación manual de cronograma: `PATCH /cronograma/usuarios/:id_usuario/asignar-cronograma` responde 409 `ASIGNACION_POR_COHORTE`.
+
 ## Trazabilidad
 
 - RF-125, hoja MO8 - Administrativo de `Especificacion Requerimientos (1).xlsx`, y contrato POST de la HU. Dependencias directas de acceso y auditoría en RF-122 y RF-123, y de cohorte en [RF-124](CONTRATO_RF124_GESTION_COHORTES.md).

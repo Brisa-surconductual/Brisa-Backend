@@ -3,7 +3,16 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { BitacoraRepository } from '../../application/ports/auditoria.port';
 import type { RegistroAuditoria } from '../../domain/entities/auditoria/registro-auditoria.entity';
-import type { EntradaBitacora } from '../../domain/results/entrada-bitacora';
+import {
+  actorBitacora,
+  type EntradaBitacora,
+} from '../../domain/results/entrada-bitacora';
+
+type FilaBitacora = Omit<EntradaBitacora, 'actor'> & {
+  actor_rol: string | null;
+  actor_correo: string | null;
+  actor_codigo: string | null;
+};
 
 @Injectable()
 export class PrismaBitacoraRepository implements BitacoraRepository {
@@ -41,7 +50,7 @@ export class PrismaBitacoraRepository implements BitacoraRepository {
     `;
   }
 
-  listar(
+  async listar(
     tx: Prisma.TransactionClient,
     cursor: string | null,
     limite: number,
@@ -50,17 +59,34 @@ export class PrismaBitacoraRepository implements BitacoraRepository {
       cursor === null
         ? Prisma.empty
         : Prisma.sql`
-      WHERE (marca_temporal, id_auditoria) < (
+      WHERE (b.marca_temporal, b.id_auditoria) < (
         SELECT marca_temporal, id_auditoria FROM administrativo.bitacora_auditoria
         WHERE id_auditoria = ${cursor}::uuid
       )`;
-    return tx.$queryRaw<EntradaBitacora[]>`
-      SELECT id_auditoria, accion::text AS accion, recurso_afectado, id_recurso,
-             direccion_ip, marca_temporal, estado_accion::text AS estado_accion
-      FROM administrativo.bitacora_auditoria
+    // El actor sale en la misma consulta. El seudónimo se lee sin
+    // fn_obtener_codigo_participante, que lo crearía: una consulta no escribe.
+    const filas = await tx.$queryRaw<FilaBitacora[]>`
+      SELECT b.id_auditoria, b.accion::text AS accion, b.recurso_afectado, b.id_recurso,
+             b.direccion_ip, b.marca_temporal, b.estado_accion::text AS estado_accion,
+             u.rol::text AS actor_rol, u.correo_electronico AS actor_correo,
+             s.codigo_participante AS actor_codigo
+      FROM administrativo.bitacora_auditoria b
+      LEFT JOIN usuario.usuarios u ON u.id_usuario = b.id_usuario_administrativo
+      LEFT JOIN administrativo.seudonimos_participante s
+             ON s.id_usuario = u.id_usuario AND u.rol = 'ESTUDIANTE'
       ${desde}
-      ORDER BY marca_temporal DESC, id_auditoria DESC
+      ORDER BY b.marca_temporal DESC, b.id_auditoria DESC
       LIMIT ${limite}
     `;
+    return filas.map(
+      ({ actor_rol, actor_correo, actor_codigo, ...entrada }) => ({
+        ...entrada,
+        actor: actorBitacora({
+          rol: actor_rol,
+          correo: actor_correo,
+          codigo: actor_codigo,
+        }),
+      }),
+    );
   }
 }
