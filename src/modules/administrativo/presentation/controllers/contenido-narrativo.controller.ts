@@ -44,12 +44,15 @@ import {
   AccionSinCuerpoDto,
   validarGestionContenido,
 } from '../http/validar-gestion-contenido';
+import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 const validarNivel = new ParseIntPipe({
   exceptionFactory: () =>
     new GestionContenidoException('REGLA_NIVEL_INCOMPLETA'),
 });
 
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/narrativa')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)

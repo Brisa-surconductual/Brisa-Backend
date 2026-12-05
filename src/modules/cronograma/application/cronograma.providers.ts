@@ -27,6 +27,7 @@ import { CalcularUbicacionTemporalUsuarioUseCase } from './use-cases/cronograma/
 import { ConsultarContenidoVigenteUsuarioUseCase } from './use-cases/contenido/consultar-contenido-vigente-usuario.use-case';
 import { ConsultarPausasAdministrativasUsuarioUseCase } from './use-cases/pausa-administrativa/consultar-pausas-administrativas-usuario.use-case';
 import { AnularPausaAdministrativaUseCase } from './use-cases/pausa-administrativa/anular-pausa-administrativa.use-case';
+import { ConsultarCronogramaAsignadoParticipanteUseCase } from './use-cases/pausa-administrativa/consultar-cronograma-asignado-participante.use-case';
 import { ConsultarInformacionTemporalUsuarioUseCase } from './use-cases/cronograma/consultar-informacion-temporal-usuario.use-case';
 import { ConsultarUbicacionesTemporalesParticipantesUseCase } from './use-cases/cronograma/consultar-ubicaciones-temporales-participantes.use-case';
 import { CatologoContenitosUseCase } from './use-cases/contenido/catalogo-contenitos.use-case';
@@ -43,7 +44,6 @@ import {
   EliminarRecursoContenidoUseCase,
   ListarRecursosContenidoUseCase,
 } from './use-cases/recurso-contenido/gestionar-recurso-contenido.use-cases';
-import { AsignarCronogramaUsuarioUseCase } from './use-cases/cronograma/asignar-cronograma.use-case';
 
 export const CronogramaApplicationProviders = [
   ActivarCronogramaUseCase,
@@ -81,6 +81,7 @@ export const CronogramaApplicationProviders = [
   },
   ConsultarPausasAdministrativasUsuarioUseCase,
   AnularPausaAdministrativaUseCase,
+  ConsultarCronogramaAsignadoParticipanteUseCase,
   ConsultarInformacionTemporalUsuarioUseCase,
   ConsultarUbicacionesTemporalesParticipantesUseCase,
   ValidarConsistenciaCronogramaService,
@@ -94,5 +95,4 @@ export const CronogramaApplicationProviders = [
   ListarRecursosContenidoUseCase,
   ActualizarRecursoContenidoUseCase,
   EliminarRecursoContenidoUseCase,
-  AsignarCronogramaUsuarioUseCase,
 ];

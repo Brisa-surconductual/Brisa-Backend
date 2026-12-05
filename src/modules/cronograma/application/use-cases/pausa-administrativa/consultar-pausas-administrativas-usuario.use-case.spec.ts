@@ -7,11 +7,12 @@ import { ConsultarPausasAdministrativasUsuarioUseCase } from './consultar-pausas
 describe('ConsultarPausasAdministrativasUsuarioUseCase (RF-22B)', () => {
   const idUsuario = '00000000-0000-4000-8000-000000000001';
   const repository: jest.Mocked<PausaAdministrativaRepository> = {
-    buscarContextoCronogramaActivo: jest.fn(),
-    existeSolapamiento: jest.fn(),
+    buscarCronogramaAsignado: jest.fn(),
+    buscarPausaSolapada: jest.fn(),
     crear: jest.fn(),
     listarPorUsuario: jest.fn(),
     anular: jest.fn(),
+    listarPausasAdministrativas: jest.fn(),
   };
   const useCase = new ConsultarPausasAdministrativasUsuarioUseCase(repository);
 

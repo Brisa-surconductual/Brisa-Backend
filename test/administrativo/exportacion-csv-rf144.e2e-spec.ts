@@ -55,7 +55,6 @@ conPostgres('Exportación CSV RF-144 en PostgreSQL', () => {
   let prisma: PrismaService;
   let admin: Actor;
   let estudiante: Actor;
-  const cronograma = randomUUID();
   const anterior = process.env.DATABASE_URL;
   const conductual = jest.fn<Promise<ResultadoFuenteAgregada>, [string]>();
   const notificaciones = jest.fn<Promise<ResultadoFuenteAgregada>, [string]>();
@@ -64,8 +63,19 @@ conPostgres('Exportación CSV RF-144 en PostgreSQL', () => {
   const descargar = (id: string, actor = admin) =>
     request(servidor()).get(ruta(id)).set('Cookie', actor.cookie);
 
+  /** Un cronograma pertenece a lo sumo a una cohorte vigente: uno por cohorte. */
+  async function crearCronograma() {
+    const id = randomUUID();
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${id}::uuid, ${'Cronograma RF-144 ' + id}, 'ACTIVO', now())
+    `;
+    return id;
+  }
+
   async function crearCohorte(estado: 'ACTIVA' | 'BORRADOR' = 'ACTIVA') {
     const id = randomUUID();
+    const cronograma = await crearCronograma();
     const nombre = 'Cohorte "Psicología", ' + id;
     await prisma.$executeRaw`
       INSERT INTO administrativo.cohortes (
@@ -124,10 +134,6 @@ conPostgres('Exportación CSV RF-144 en PostgreSQL', () => {
     prisma = app.get(PrismaService);
     admin = await crearActorConSesion(app, prisma, 'ADMINISTRATIVO', 'RF-144');
     estudiante = await crearActorConSesion(app, prisma, 'ESTUDIANTE', 'RF-144');
-    await prisma.$executeRaw`
-      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
-      VALUES (${cronograma}::uuid, ${'Cronograma RF-144 ' + cronograma}, 'ACTIVO', now())
-    `;
   });
 
   beforeEach(() => {

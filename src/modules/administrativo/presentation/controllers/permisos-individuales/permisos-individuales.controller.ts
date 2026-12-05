@@ -31,11 +31,14 @@ import { OtorgarPermisoIndividualUseCase } from '../../../application/use-cases/
 import { RevocarPermisoIndividualUseCase } from '../../../application/use-cases/permisos-individuales/revocar-permiso-individual.use-case';
 import { SolicitudInvalidaPermisosFilter } from '../../filters/solicitud-invalida-permisos.filter';
 import { contextoAuditoria } from '../../http/contexto-auditoria';
+import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
 /**
  * RF-04: gestión de permisos explícitos de acceso individual. Exclusivo de
  * COORDINADOR_PSI, para que un ADMINISTRATIVO no pueda concederlos sin supervisión.
  */
+// Sus escrituras ya se auditan con detalle en los casos de uso (RF-123).
+@SinAuditoriaGeneral()
 @Controller('admin/permisos-individuales')
 @Roles(Rol.COORDINADOR_PSI)
 @AlcancesSesion(AlcanceSesion.COMPLETA)

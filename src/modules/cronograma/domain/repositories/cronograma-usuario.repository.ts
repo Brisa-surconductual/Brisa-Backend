@@ -6,5 +6,6 @@ export abstract class CronogramaUsuarioRepository {
   ): Promise<CronogramaUsuario | null>;
 
   abstract crear(cronogramaUsuario: CronogramaUsuario): Promise<void>;
-  abstract  actualizar (cronogramaUsuario: CronogramaUsuario): Promise<void>;
+  // Sin `actualizar`: el cronograma de un estudiante solo cambia con su cohorte
+  // (administrativo.fn_alinear_cronograma_participante).
 }

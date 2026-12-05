@@ -1,4 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards, } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { CreacionUnidadTemporalUseCase } from '../application/use-cases/unidad-temporal/crear-unidad-temporal.use-case';
 import { UnidadTemporalDtoRequest } from '../application/dto/contenidoUnidadTemporal/crear-unidad-temporal.dto-request';
 import { UnidadTemporalDtoResponse } from '../application/dto/contenidoUnidadTemporal/crear-unidad-temporal.dto-response';
@@ -70,10 +85,8 @@ import { ObtenerUnidadesTemporalesUseCase } from '../application/use-cases/unida
 import { ObtenerUnidadesTemporalesDtoResponse } from '../application/dto/unidadTemporal/obtener-unidades-temporales.dto-response';
 import { ConsultarPausasAdministraivasUseCase } from '../application/use-cases/pausa-administrativa/consultar-pausas-administraivas.use-case';
 import { ConsultarPausasAdministrativasUsuarioDtoResponse } from '../application/dto/pausaAdministrativa/conusltar-pausas-administarivas.dto-response';
-import {AsignarCronogramaUsuarioUseCase} from '../application/use-cases/cronograma/asignar-cronograma.use-case';
-import {AsignarCronogramaDtoRequest} from '../application/dto/cronograma/asignar-cronograma.dto-request';
-import {AsignarCronogramaDtoResponse} from '../application/dto/cronograma/asignar-cronograma.dto-response';
-
+import { ConsultarCronogramaAsignadoParticipanteUseCase } from '../application/use-cases/pausa-administrativa/consultar-cronograma-asignado-participante.use-case';
+import { CronogramaAsignadoParticipanteDtoResponse } from '../application/dto/pausaAdministrativa/cronograma-asignado-participante.dto-response';
 
 @Controller('/cronograma')
 export class CronogramaController {
@@ -103,7 +116,7 @@ export class CronogramaController {
     private readonly obtenerCronogramasUseCase: ObtenerCronogramasUseCase,
     private readonly ObtenerUnidadesTemporalesUseCase: ObtenerUnidadesTemporalesUseCase,
     private readonly consultarPausasAdministraivasUseCase: ConsultarPausasAdministraivasUseCase,
-    private readonly asignarCronogramaUsuarioUseCase: AsignarCronogramaUsuarioUseCase,
+    private readonly consultarCronogramaAsignadoParticipanteUseCase: ConsultarCronogramaAsignadoParticipanteUseCase,
   ) {}
 
   @Post('/crear/unidad-temporal')
@@ -254,6 +267,19 @@ export class CronogramaController {
     return this.eliminarAsociacionContenidoUnidadTemporalUseCase.execute(dto);
   }
 
+  @Get('/usuarios/:id_usuario/cronograma-asignado')
+  @Header('Cache-Control', 'no-store')
+  @AlcancesSesion(AlcanceSesion.COMPLETA)
+  @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
+  @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard)
+  async consultarCronogramaAsignado(
+    @Param('id_usuario', new ParseUUIDPipe()) idUsuario: string,
+  ): Promise<CronogramaAsignadoParticipanteDtoResponse> {
+    return this.consultarCronogramaAsignadoParticipanteUseCase.execute(
+      idUsuario,
+    );
+  }
+
   @Post('/usuarios/:id_usuario/pausas-administrativas')
   @AlcancesSesion(AlcanceSesion.COMPLETA)
   @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
@@ -356,10 +382,15 @@ export class CronogramaController {
   @Patch('/usuarios/:id_usuario/asignar-cronograma')
   @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard, CsrfSessionGuard)
-  async asignarCronogramaAUsuario(
-    @Param('id_usuario', new ParseUUIDPipe()) idUsuario: string,
-    @Body() dto: AsignarCronogramaDtoRequest,
-  ): Promise<AsignarCronogramaDtoResponse> {
-    return this.asignarCronogramaUsuarioUseCase.execute(idUsuario, dto);
+  asignarCronogramaAUsuario(): never {
+    // Retirada: el cronograma de un estudiante es el de su cohorte y solo cambia
+    // al asignarlo o retirarlo de una (RF-125). Se conserva la ruta para que los
+    // clientes anteriores reciban un rechazo explícito y no un 404.
+    throw new ConflictException({
+      statusCode: HttpStatus.CONFLICT,
+      codigo: 'ASIGNACION_POR_COHORTE',
+      mensaje:
+        'El cronograma de un estudiante ya no se asigna de forma individual: asígnelo a una cohorte desde la gestión de cohortes y el estudiante seguirá el cronograma de esa cohorte.',
+    });
   }
 }

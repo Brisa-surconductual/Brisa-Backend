@@ -981,6 +981,7 @@ model eventos_entrada {
   usuarios       usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_evento_entrada_usuario")
 
   @@index([id_evento], map: "ix_eventos_entrada_pendientes", where: raw("(procesado_en IS NULL)"))
+  @@index([id_usuario, id_evento], map: "ix_eventos_entrada_rf50_usuario_pendiente", where: raw("(procesado_en IS NULL)"))
   @@schema("diario")
 }
 
@@ -1065,19 +1066,20 @@ model solicitudes_supresion {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model sugerencias_registro {
-  id_sugerencia          String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_usuario             String                 @unique(map: "uq_sugerencia_pendiente_usuario", where: raw("(estado = 'MOSTRADA'::diario.estado_sugerencia_enum)")) @db.Uuid
-  evento_activacion      evento_activacion_enum
-  categoria              categoria_palabra_enum
-  clave_ocurrencia       String                 @db.VarChar
-  estado                 estado_sugerencia_enum @default(MOSTRADA)
-  palabras_seleccionadas String[]
-  id_entrada_resultante  String?                @db.Uuid
-  fecha_mostrada         DateTime               @default(now()) @db.Timestamptz(6)
-  fecha_respuesta        DateTime?              @db.Timestamptz(6)
-  palabras_mostradas     Json
-  entradas               entradas?              @relation(fields: [id_entrada_resultante], references: [id_entrada], onDelete: NoAction, onUpdate: NoAction, map: "fk_sugerencia_entrada")
-  usuarios               usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_sugerencia_usuario")
+  id_sugerencia               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario                  String                 @unique(map: "uq_sugerencia_pendiente_usuario", where: raw("(estado = 'MOSTRADA'::diario.estado_sugerencia_enum)")) @db.Uuid
+  evento_activacion           evento_activacion_enum
+  categoria                   categoria_palabra_enum
+  clave_ocurrencia            String                 @db.VarChar
+  estado                      estado_sugerencia_enum @default(MOSTRADA)
+  palabras_seleccionadas      String[]
+  id_entrada_resultante       String?                @db.Uuid
+  fecha_mostrada              DateTime               @default(now()) @db.Timestamptz(6)
+  fecha_respuesta             DateTime?              @db.Timestamptz(6)
+  palabras_mostradas          Json
+  ocurrencias_evaluadas_hasta DateTime?              @db.Timestamptz(6)
+  entradas                    entradas?              @relation(fields: [id_entrada_resultante], references: [id_entrada], onDelete: NoAction, onUpdate: NoAction, map: "fk_sugerencia_entrada")
+  usuarios                    usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_sugerencia_usuario")
 
   @@unique([id_usuario, evento_activacion, clave_ocurrencia], map: "uq_sugerencia_ocurrencia")
   @@index([id_usuario, fecha_mostrada(sort: Desc)], map: "ix_sugerencias_usuario")
@@ -1431,6 +1433,7 @@ enum tipo_evento_auditoria_enum {
   DISCREPANCIA_CONTEO
   EXPOSICION_SEGUIMIENTO
   SUPRESION_EJECUTADA
+  CALCULO_METRICAS_ACTIVIDAD
 
   @@schema("diario")
 }
