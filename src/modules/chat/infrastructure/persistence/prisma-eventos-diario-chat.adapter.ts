@@ -9,9 +9,20 @@ import {
 export class PrismaEventosDiarioChatAdapter implements EventosDiarioChatPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  ultimoConsumoReportado(): Promise<OcurrenciaDiarioChat | null> {
-    // El puerto queda disponible para la señal explícita de consumo de M-03.
-    return Promise.resolve(null);
+  async ultimoConsumoReportado(
+    idUsuario: string,
+    hasta: Date,
+  ): Promise<OcurrenciaDiarioChat | null> {
+    // La fecha del servidor permite detectar también respuestas que llegaron tarde.
+    const [consumo] = await this.prisma.$queryRaw<OcurrenciaDiarioChat[]>`
+      SELECT id_interaccion AS clave, fecha_registro AS fecha
+      FROM chat.v_consumos_reportados_diario
+      WHERE id_usuario = ${idUsuario}::uuid
+        AND fecha_registro <= ${hasta}::timestamptz
+      ORDER BY fecha_registro DESC, id_interaccion DESC
+      LIMIT 1
+    `;
+    return consumo ?? null;
   }
 
   async ultimaSesionCompletada(

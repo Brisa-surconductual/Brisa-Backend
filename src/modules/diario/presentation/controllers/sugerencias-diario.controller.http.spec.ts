@@ -11,6 +11,7 @@ import { SessionTokenHasher } from '../../../usuarios/application/ports/session-
 import { EstadoCuenta } from '../../../usuarios/domain/enums/estado-cuenta';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
 import { SesionRepository } from '../../../usuarios/domain/repositories/sesion.repository';
+import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-auth.guard';
 import { UsuarioRepository } from '../../../usuarios/domain/repositories/user.repository';
 import { EvaluarSugerenciasDiarioUseCase } from '../../application/use-cases/evaluar-sugerencias-diario.use-case';
 import { ResponderSugerenciaDiarioUseCase } from '../../application/use-cases/responder-sugerencia-diario.use-case';
@@ -40,6 +41,7 @@ const nube: NubeSugeridaDiario = {
   evento_activacion: 'CONSUMO_REPORTADO',
   categoria: 'MANEJO_RECAIDAS_AUTOCOMPASION',
   palabras,
+  palabras_detalle: palabras.map((palabra) => ({ palabra, peso: 3 })),
   max_seleccion: 3,
 };
 const ocurrencia = {
@@ -79,6 +81,7 @@ describe('Sugerencias del Diario', () => {
       providers: [
         EvaluarSugerenciasDiarioUseCase,
         ResponderSugerenciaDiarioUseCase,
+        SessionAuthGuard,
         {
           provide: SugerenciasDiarioRepository,
           useValue: { tieneConsentimiento, evaluar, responder },

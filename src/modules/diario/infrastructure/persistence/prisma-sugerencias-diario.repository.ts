@@ -10,8 +10,8 @@ import {
   type SugerenciaRespondidaDiario,
 } from '../../domain/results/sugerencia-diario';
 
-type FilaNube = Omit<NubeSugeridaDiario, 'palabras'> & {
-  palabras: { palabra: string }[];
+type FilaNube = Omit<NubeSugeridaDiario, 'palabras' | 'palabras_detalle'> & {
+  palabras: { palabra: string; peso?: number | null }[];
 };
 type FilaEvaluada =
   | (FilaNube & { motivo_omision: null })
@@ -63,6 +63,7 @@ export class PrismaSugerenciasDiarioRepository implements SugerenciasDiarioRepos
         `;
         if (fila.motivo_omision === null) return this.aNube(fila);
         if (fila.motivo_omision === 'OCURRENCIA_YA_RESPONDIDA') continue;
+        if (fila.motivo_omision === 'SIN_CONSENTIMIENTO') return null;
         if (
           ['BANCO_NO_VIGENTE', 'BANCO_INSUFICIENTE', 'SIN_MAPEO'].includes(
             fila.motivo_omision,
@@ -72,7 +73,7 @@ export class PrismaSugerenciasDiarioRepository implements SugerenciasDiarioRepos
             `Nube de Diario omitida (${candidata.evento}): ${fila.motivo_omision}.`,
           );
         }
-        return null;
+        break;
       }
 
       const [pendiente] = await tx.$queryRaw<FilaNube[]>`
@@ -148,6 +149,16 @@ export class PrismaSugerenciasDiarioRepository implements SugerenciasDiarioRepos
       evento_activacion: fila.evento_activacion,
       categoria: fila.categoria,
       palabras: fila.palabras.map(({ palabra }) => palabra),
+      palabras_detalle: fila.palabras.map(({ palabra, peso }) => ({
+        palabra,
+        peso:
+          typeof peso === 'number' &&
+          Number.isInteger(peso) &&
+          peso >= 1 &&
+          peso <= 5
+            ? peso
+            : null,
+      })),
       max_seleccion: Math.min(fila.max_seleccion, 3),
     };
   }
