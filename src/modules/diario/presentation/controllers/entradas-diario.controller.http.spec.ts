@@ -11,8 +11,8 @@ import { EstadoCuenta } from '../../../usuarios/domain/enums/estado-cuenta';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
 import { SesionRepository } from '../../../usuarios/domain/repositories/sesion.repository';
 import { UsuarioRepository } from '../../../usuarios/domain/repositories/user.repository';
+import { HistorialDiarioException } from '../../application/exceptions/historial-diario.exception';
 import { ListarHistorialDiarioUseCase } from '../../application/use-cases/listar-historial-diario.use-case';
-import { ConsultaHistorialInvalidaError } from '../../domain/exceptions/consulta-historial-invalida.error';
 import { AuditoriaDiarioRepository } from '../../domain/repositories/auditoria-diario.repository';
 import { HistorialDiarioRepository } from '../../domain/repositories/historial-diario.repository';
 import { EntradasDiarioController } from './entradas-diario.controller';
@@ -35,18 +35,38 @@ const sinFiltros = {
   codigo_estado: null,
   nivel_deseo_consumo: null,
 };
+const consultaInvalida = {
+  status: 400,
+  codigo: 'DIARIO_CONSULTA_INVALIDA',
+  mensaje: 'Los parámetros de consulta no son válidos.',
+};
+const filtroInvalido = {
+  status: 400,
+  codigo: 'DIARIO_FILTRO_INVALIDO',
+  mensaje:
+    'El valor del filtro seleccionado no es válido. Por favor, verifique las opciones disponibles.',
+};
+const accesoNoPermitido = {
+  status: 403,
+  codigo: 'DIARIO_ACCESO_NO_PERMITIDO',
+  mensaje: 'No tiene permisos para acceder a las entradas de otro usuario.',
+};
 
 jest.setTimeout(30_000);
 
-describe('GET /diario/entradas', () => {
+describe('GET /diario/entradas (RF-47 / RF-48)', () => {
   let app: INestApplication<Server>;
 
+  const tieneConsentimiento = jest.fn<Promise<boolean>, [string]>();
   const listar = jest.fn<
     ReturnType<HistorialDiarioRepository['listar']>,
     Parameters<HistorialDiarioRepository['listar']>
   >();
   const obtenerTamanoPagina = jest.fn<Promise<number>, []>();
-  const registrarIntentoAccesoAjeno = jest.fn<Promise<void>, [string]>();
+  const registrarIntentoAccesoAjeno = jest.fn<
+    Promise<void>,
+    [string, string | null]
+  >();
 
   const obtener = (sufijo = '', cookie = 'sid=estudiante') =>
     request(app.getHttpServer())
@@ -60,7 +80,7 @@ describe('GET /diario/entradas', () => {
         ListarHistorialDiarioUseCase,
         {
           provide: HistorialDiarioRepository,
-          useValue: { listar, obtenerTamanoPagina },
+          useValue: { tieneConsentimiento, listar, obtenerTamanoPagina },
         },
         {
           provide: AuditoriaDiarioRepository,
@@ -85,7 +105,6 @@ describe('GET /diario/entradas', () => {
             buscarPorId: (id: string) => ({
               rol: id === estudiante ? Rol.ESTUDIANTE : Rol.ADMINISTRATIVO,
               estadoCuenta: EstadoCuenta.ACTIVA,
-              consentimeintoAceptado: false,
             }),
           },
         },
@@ -109,7 +128,8 @@ describe('GET /diario/entradas', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    tieneConsentimiento.mockResolvedValue(true);
     listar.mockResolvedValue({ items: [entrada], total: 1 });
     obtenerTamanoPagina.mockResolvedValue(20);
     registrarIntentoAccesoAjeno.mockResolvedValue(undefined);
@@ -119,92 +139,199 @@ describe('GET /diario/entradas', () => {
     await app?.close();
   });
 
-  it('permite al titular con sesión limitada y sin consentimiento leer con el tamaño por defecto', async () => {
+  it('devuelve la página 1 con el tamaño configurado y los metadatos de paginación', async () => {
     await obtener()
       .expect(200)
       .expect('Cache-Control', 'no-store')
-      .expect({ items: [entrada], total: 1, offset: 0, limit: 20 });
+      .expect({
+        items: [entrada],
+        total: 1,
+        offset: 0,
+        limit: 20,
+        pagina: 1,
+        total_paginas: 1,
+        tiene_pagina_anterior: false,
+        tiene_pagina_siguiente: false,
+      });
 
+    expect(tieneConsentimiento).toHaveBeenCalledWith(estudiante);
     expect(listar).toHaveBeenCalledWith(estudiante, 1, 20, sinFiltros);
   });
 
-  it('envía filtros y convierte offset en página sin alterar las fechas', async () => {
-    listar.mockResolvedValue({ items: [], total: 1 });
-    await obtener(
-      '?offset=100&limit=100&fecha_inicio=2026-11-28&fecha_fin=2026-11-28&codigo_estado=ANSIOSO&nivel_deseo_consumo=3',
-    )
-      .expect(200)
-      .expect({ items: [], total: 1, offset: 100, limit: 100 });
+  it.each(['?pagina=2', '?offset=20'])(
+    'pide la misma página con pagina u offset (%s)',
+    async (consulta) => {
+      listar.mockResolvedValue({ items: [entrada], total: 41 });
 
-    expect(listar).toHaveBeenCalledWith(estudiante, 2, 100, {
+      await obtener(consulta)
+        .expect(200)
+        .expect({
+          items: [entrada],
+          total: 41,
+          offset: 20,
+          limit: 20,
+          pagina: 2,
+          total_paginas: 3,
+          tiene_pagina_anterior: true,
+          tiene_pagina_siguiente: true,
+        });
+      expect(listar).toHaveBeenCalledWith(estudiante, 2, 20, sinFiltros);
+    },
+  );
+
+  it('envía los filtros sin alterar las fechas', async () => {
+    await obtener(
+      '?fecha_inicio=2026-11-28&fecha_fin=2026-11-28&codigo_estado=ANSIOSO&nivel_deseo_consumo=3',
+    ).expect(200);
+
+    expect(listar).toHaveBeenCalledWith(estudiante, 1, 20, {
       fecha_inicio: '2026-11-28',
       fecha_fin: '2026-11-28',
       codigo_estado: 'ANSIOSO',
       nivel_deseo_consumo: 3,
     });
-    expect(obtenerTamanoPagina).not.toHaveBeenCalled();
   });
 
-  it('devuelve 200 cuando el titular no tiene entradas', async () => {
+  it('responde 200 vacío y cero páginas si el titular no tiene entradas', async () => {
     listar.mockResolvedValue({ items: [], total: 0 });
+
     await obtener().expect(200).expect({
       items: [],
       total: 0,
       offset: 0,
       limit: 20,
+      pagina: 1,
+      total_paginas: 0,
+      tiene_pagina_anterior: false,
+      tiene_pagina_siguiente: false,
+    });
+  });
+
+  it('responde 200 vacío con los metadatos reales si la página está fuera de rango', async () => {
+    listar.mockResolvedValue({ items: [], total: 21 });
+
+    await obtener('?pagina=5').expect(200).expect({
+      items: [],
+      total: 21,
+      offset: 80,
+      limit: 20,
+      pagina: 5,
+      total_paginas: 2,
+      tiene_pagina_anterior: true,
+      tiene_pagina_siguiente: false,
     });
   });
 
   it.each([
+    'limit=20',
+    'pagina=1&offset=0',
+    'pagina=0',
+    'pagina=-1',
+    'pagina=1.5',
+    'pagina=1&pagina=2',
     'offset=-1',
     'offset=21',
-    'offset=2147483647&limit=1',
-    'limit=0',
-    'limit=101',
-    'limit=2.5',
-    'limit=20&limit=40',
-    'fecha_inicio=2026-02-30',
-    'fecha_inicio=2026-11-29&fecha_fin=2026-11-28',
-    'nivel_deseo_consumo=0',
-    'nivel_deseo_consumo=6',
-    'codigo_estado=%20',
-  ])('rechaza parámetros inválidos (%s)', async (query) => {
-    await obtener('?' + query)
+    'offset=0&offset=20',
+    'pagina=2147483648',
+  ])('rechaza la página mal formada (%s)', async (consulta) => {
+    await obtener('?' + consulta)
       .expect(400)
-      .expect({
-        status: 400,
-        codigo: 'DIARIO_CONSULTA_INVALIDA',
-        mensaje: 'Los parámetros de consulta no son válidos.',
-      });
-
+      .expect(consultaInvalida);
     expect(listar).not.toHaveBeenCalled();
   });
 
-  it('mapea un código emocional no reconocido al error del contrato', async () => {
-    listar.mockRejectedValueOnce(new ConsultaHistorialInvalidaError());
-    await obtener('?codigo_estado=INEXISTENTE').expect(400).expect({
-      status: 400,
-      codigo: 'DIARIO_CONSULTA_INVALIDA',
-      mensaje: 'Los parámetros de consulta no son válidos.',
+  it.each([
+    'fecha_inicio=2026-02-30',
+    'fecha_fin=26-11-28',
+    'nivel_deseo_consumo=0',
+    'nivel_deseo_consumo=6',
+    'codigo_estado=%20',
+  ])(
+    'rechaza el filtro inválido con el texto de RF-47 (%s)',
+    async (consulta) => {
+      await obtener('?' + consulta)
+        .expect(400)
+        .expect(filtroInvalido);
+      expect(listar).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rechaza un rango de fechas invertido con el texto de RF-47', async () => {
+    await obtener('?fecha_inicio=2026-11-29&fecha_fin=2026-11-28')
+      .expect(400)
+      .expect({
+        status: 400,
+        codigo: 'DIARIO_RANGO_FECHAS_INVALIDO',
+        mensaje:
+          'El rango de fechas es inválido. La fecha de inicio debe ser igual o anterior a la fecha de fin.',
+      });
+    expect(listar).not.toHaveBeenCalled();
+  });
+
+  it('mapea un estado emocional inexistente rechazado por la base', async () => {
+    listar.mockRejectedValue(
+      new HistorialDiarioException('DIARIO_FILTRO_INVALIDO'),
+    );
+
+    await obtener('?codigo_estado=INEXISTENTE')
+      .expect(400)
+      .expect(filtroInvalido);
+  });
+
+  it('exige consentimiento vigente y no consulta las entradas sin él', async () => {
+    tieneConsentimiento.mockResolvedValue(false);
+
+    await obtener().expect(403).expect({
+      status: 403,
+      codigo: 'DIARIO_CONSENTIMIENTO_NO_VIGENTE',
+      mensaje: 'Debe aceptar el consentimiento informado para usar el diario.',
     });
+    expect(obtenerTamanoPagina).not.toHaveBeenCalled();
+    expect(listar).not.toHaveBeenCalled();
+  });
+
+  it('responde 500 con el texto de RF-47 si falla la persistencia', async () => {
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    try {
+      listar.mockRejectedValue(
+        new HistorialDiarioException('DIARIO_HISTORIAL_NO_DISPONIBLE', {
+          cause: new Error('sin conexión'),
+        }),
+      );
+
+      await obtener().expect(500).expect({
+        status: 500,
+        codigo: 'DIARIO_HISTORIAL_NO_DISPONIBLE',
+        mensaje:
+          'No fue posible cargar el historial del diario en este momento. Intente nuevamente más tarde.',
+      });
+      expect(logError).toHaveBeenCalled();
+    } finally {
+      logError.mockRestore();
+    }
   });
 
   it.each([
-    'id_usuario=' + otroEstudiante,
-    'id_usuario=' + estudiante + '&id_usuario=' + otroEstudiante,
+    ['otro UUID', 'id_usuario=' + otroEstudiante, otroEstudiante],
+    [
+      'el propio y otro',
+      'id_usuario=' + estudiante + '&id_usuario=' + otroEstudiante,
+      null,
+    ],
+    ['un texto que no es UUID', 'id_usuario=cualquier-cosa', null],
   ])(
-    'deniega y audita los intentos explícitos de leer otro historial (%s)',
-    async (query) => {
-      await obtener('?' + query)
+    'deniega y audita el intento de leer otro historial (%s)',
+    async (_caso, consulta, objetivo) => {
+      await obtener('?' + consulta)
         .expect(403)
-        .expect({
-          status: 403,
-          codigo: 'DIARIO_ACCESO_NO_PERMITIDO',
-          mensaje:
-            'No tienes permiso para consultar el historial de otro usuario.',
-        });
+        .expect(accesoNoPermitido);
 
-      expect(registrarIntentoAccesoAjeno).toHaveBeenCalledWith(estudiante);
+      expect(registrarIntentoAccesoAjeno).toHaveBeenCalledWith(
+        estudiante,
+        objetivo,
+      );
       expect(listar).not.toHaveBeenCalled();
     },
   );
@@ -217,7 +344,9 @@ describe('GET /diario/entradas', () => {
       new Error('sin conexión'),
     );
     try {
-      await obtener('?id_usuario=' + otroEstudiante).expect(403);
+      await obtener('?id_usuario=' + otroEstudiante)
+        .expect(403)
+        .expect(accesoNoPermitido);
       expect(logError).toHaveBeenCalledWith(
         expect.stringContaining(estudiante),
       );

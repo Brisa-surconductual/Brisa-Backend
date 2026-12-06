@@ -15,9 +15,17 @@ export interface EntradaHistorialDiario {
   fecha_hora_registro: string;
 }
 
+/**
+ * RF-47. `offset` y `limit` se conservan porque el frontend ya los consume;
+ * `limit` es el tamaño de página efectivo (configuración, no lo elige el usuario).
+ */
 export interface HistorialDiario {
   items: EntradaHistorialDiario[];
   total: number;
   offset: number;
   limit: number;
+  pagina: number;
+  total_paginas: number;
+  tiene_pagina_anterior: boolean;
+  tiene_pagina_siguiente: boolean;
 }
