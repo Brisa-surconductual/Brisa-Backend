@@ -18,6 +18,7 @@ import { Roles } from '../../../../shared/presentation/decorators/roles.decorato
 import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
 import { CsrfSessionGuard } from '../../../usuarios/presentation/guards/csrf-session.guard';
+import { SessionAuthSinActividadGuard } from '../../../usuarios/presentation/guards/session-auth-sin-actividad.guard';
 import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-auth.guard';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { EvaluarSugerenciasDiarioUseCase } from '../../application/use-cases/evaluar-sugerencias-diario.use-case';
@@ -26,7 +27,6 @@ import { SugerenciaDiarioError } from '../../domain/results/sugerencia-diario';
 import { leerOrigen, leerRespuesta } from '../http/sugerencias-diario.request';
 
 @Controller('diario/sugerencias')
-@UseGuards(SessionAuthGuard, RolesGuard, CsrfSessionGuard)
 @Roles(Rol.ESTUDIANTE)
 export class SugerenciasDiarioController {
   constructor(
@@ -35,6 +35,7 @@ export class SugerenciasDiarioController {
   ) {}
 
   @Post('evaluar')
+  @UseGuards(SessionAuthSinActividadGuard, RolesGuard, CsrfSessionGuard)
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   async evaluar(
@@ -51,6 +52,7 @@ export class SugerenciasDiarioController {
   }
 
   @Patch(':id_sugerencia')
+  @UseGuards(SessionAuthGuard, RolesGuard, CsrfSessionGuard)
   @Header('Cache-Control', 'no-store')
   async responder(
     @Req() request: AuthenticatedSessionRequest,
