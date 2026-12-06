@@ -1,26 +1,22 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
-import {
-  type DatosDiarioSeguimiento,
-  type DatosDiarioSeguimientoRepository,
-  type EntradaSeguimientoDiario,
-  type MetricasSeguimientoDiario,
-  type SolicitudSeguimientoDiario,
+import type {
+  ContextoAuditoriaSeguimiento,
+  DatosDiarioSeguimientoRepository,
+  DatosLeidosDiario,
+  EstadoTitularSeguimiento,
+  LecturaSeguimientoDiario,
+  MetricasLeidasDiario,
+  ResultadoAuditoriaSeguimiento,
 } from '../../domain/repositories/datos-diario-seguimiento.repository';
+import type {
+  ActividadDiariaSeguimiento,
+  EntradaSeguimientoDiario,
+} from '../../domain/results/datos-diario-seguimiento';
 import { listarMetricasSemanalesDiario } from './listar-metricas-semanales-diario';
 
-type LecturaMetricas = Pick<
-  DatosDiarioSeguimiento,
-  | 'metricas'
-  | 'metricas_semanales'
-  | 'metricas_vigentes'
-  | 'entradas_sin_reflejo_en_metricas'
->;
+type Db = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>;
 
 @Injectable()
 export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguimientoRepository {
@@ -30,134 +26,149 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async consultar(
-    solicitud: SolicitudSeguimientoDiario & { idUsuario: string },
-  ): Promise<DatosDiarioSeguimiento | null> {
-    try {
-      return await this.prisma.$transaction(
-        (tx) => this.consultarDatos(tx, solicitud),
-        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-      );
-    } catch {
-      try {
-        await this.auditar(this.prisma, solicitud, 'FALLIDA', {
-          motivo: 'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
-        });
-      } catch {
-        this.logger.error(
-          'No se pudo auditar el fallo de exposición del diario.',
-        );
-      }
-      throw new ServiceUnavailableException({
-        status: 503,
-        codigo: 'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
-        mensaje: 'Los datos del diario no están disponibles temporalmente.',
-      });
-    }
+  async buscarModuloActivo(codigo: string): Promise<string | null> {
+    const [fila] = await this.prisma.$queryRaw<{ id_modulo: string }[]>`
+      SELECT id_modulo FROM cronograma.modulos_sistema
+      WHERE codigo_modulo = ${codigo} AND activo
+    `;
+    return fila?.id_modulo ?? null;
+  }
+
+  async verificarTitular(idUsuario: string): Promise<EstadoTitularSeguimiento> {
+    const [fila] = await this.prisma.$queryRaw<
+      { estudiante: boolean; vigente: boolean }[]
+    >`
+      SELECT u.rol::text = 'ESTUDIANTE' AS estudiante,
+             diario.consentimiento_vigente(u.id_usuario) AS vigente
+      FROM usuario.usuarios u
+      WHERE u.id_usuario = ${idUsuario}::uuid
+    `;
+    if (!fila?.estudiante) return 'NO_ENCONTRADO';
+    return fila.vigente ? 'VIGENTE' : 'CONSENTIMIENTO_NO_VIGENTE';
+  }
+
+  leer(lectura: LecturaSeguimientoDiario): Promise<DatosLeidosDiario | null> {
+    return this.prisma.$transaction((tx) => this.leerEn(tx, lectura), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
   }
 
   async auditarRechazo(
-    solicitud: SolicitudSeguimientoDiario,
-    motivo: 'MODULO_NO_AUTORIZADO' | 'DIARIO_CONSULTA_INVALIDA',
+    contexto: ContextoAuditoriaSeguimiento,
+    resultado: 'DENEGADA' | 'FALLIDA',
+    motivo: string,
   ): Promise<void> {
     try {
-      await this.auditar(this.prisma, solicitud, 'DENEGADA', { motivo });
+      await this.auditar(this.prisma, contexto, resultado, { motivo });
     } catch {
       this.logger.error(
-        'No se pudo auditar una solicitud de exposición rechazada.',
+        `No se pudo auditar una solicitud de exposición ${resultado.toLowerCase()} del diario.`,
       );
     }
   }
 
-  private async consultarDatos(
+  private async leerEn(
     tx: Prisma.TransactionClient,
-    solicitud: SolicitudSeguimientoDiario & { idUsuario: string },
-  ): Promise<DatosDiarioSeguimiento | null> {
-    const { idUsuario, periodo } = solicitud;
+    { idUsuario, periodo, categorias, auditoria }: LecturaSeguimientoDiario,
+  ): Promise<DatosLeidosDiario | null> {
+    // Se repite dentro de la transacción: el consentimiento pudo revocarse.
     const [permiso] = await tx.$queryRaw<{ autorizado: boolean }[]>`
       SELECT diario.consentimiento_vigente(${idUsuario}::uuid) AS autorizado
     `;
-    if (!permiso.autorizado) {
-      await this.auditar(tx, solicitud, 'DENEGADA', {
-        motivo: 'DIARIO_CONSENTIMIENTO_NO_VIGENTE',
-      });
-      return null;
-    }
+    if (!permiso.autorizado) return null;
 
     const [rango] = await tx.$queryRaw<
       { inicio: string; fin: string; ajustado: boolean }[]
     >`
-      SELECT to_char(COALESCE(greatest(${periodo.fecha_inicio}::date, (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date),
+      SELECT to_char(COALESCE(greatest(${periodo.inicio}::date, (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date),
                      (u.fecha_registro AT TIME ZONE 'America/Bogota')::date), 'YYYY-MM-DD') AS inicio,
-        to_char(COALESCE(${periodo.fecha_fin}::date,
+        to_char(COALESCE(${periodo.fin}::date,
                      (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date), 'YYYY-MM-DD') AS fin,
-        COALESCE(${periodo.fecha_inicio}::date < (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date, false) AS ajustado
+        COALESCE(${periodo.inicio}::date < (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date, false) AS ajustado
       FROM usuario.usuarios u
       LEFT JOIN cronograma.cronogramas_usuario a ON a.id_usuario = u.id_usuario
       WHERE u.id_usuario = ${idUsuario}::uuid
     `;
-    const entradas =
-      rango.inicio <= rango.fin
-        ? await tx.$queryRaw<
-            (Omit<EntradaSeguimientoDiario, 'fecha_hora_registro'> & {
-              fecha_hora_registro: Date;
-            })[]
-          >`
-          SELECT id_entrada, codigo_estado, nivel_deseo_consumo, deseo_no_seguro, fecha_hora_registro
-          FROM diario.datos_para_seguimiento(${idUsuario}::uuid, ${rango.inicio}::date, ${rango.fin}::date)
-          ORDER BY fecha_hora_registro, id_entrada
-        `
-        : [];
-    const indice = await tx.$queryRaw<
-      DatosDiarioSeguimiento['indice_actividad_binaria']
-    >`
-      SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, actividad
-      FROM diario.indice_actividad_binaria(${idUsuario}::uuid, ${rango.inicio}::date, ${rango.fin}::date)
-      ORDER BY fecha
-    `;
-    const metricas = await this.leerMetricas(tx, idUsuario, rango);
+    const hayPeriodo = rango.inicio <= rango.fin;
+
+    const entradas = categorias.includes('DATOS_ESTRUCTURADOS')
+      ? hayPeriodo
+        ? await this.entradas(tx, idUsuario, rango)
+        : []
+      : null;
+
+    let indice: ActividadDiariaSeguimiento[] | null = null;
+    let metricas: DatosLeidosDiario['metricas'] = null;
+    if (categorias.includes('METRICAS_ACTIVIDAD')) {
+      indice = await tx.$queryRaw<ActividadDiariaSeguimiento[]>`
+        SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, actividad::integer AS actividad
+        FROM diario.indice_actividad_binaria(${idUsuario}::uuid, ${rango.inicio}::date, ${rango.fin}::date)
+        ORDER BY fecha
+      `;
+      metricas = await this.metricas(tx, idUsuario);
+    }
 
     await this.auditar(
       tx,
-      solicitud,
-      metricas.metricas === null ? 'PARCIAL' : 'EXITOSA',
+      auditoria,
+      metricas === 'NO_DISPONIBLES' ? 'PARCIAL' : 'EXITOSA',
       {
-        periodo_efectivo: { fecha_inicio: rango.inicio, fecha_fin: rango.fin },
-        categorias_retornadas:
-          metricas.metricas === null
-            ? ['DATOS_ESTRUCTURADOS']
-            : ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
-        numero_entradas_retornadas: entradas.length,
+        periodo_efectivo: { inicio: rango.inicio, fin: rango.fin },
+        categorias_retornadas: categorias,
+        numero_entradas_retornadas: entradas?.length ?? 0,
+        ...(metricas === 'NO_DISPONIBLES' && {
+          motivo: 'METRICAS_NO_DISPONIBLES',
+        }),
       },
     );
 
     return {
-      version: 'M02_DIARIO_v1.0',
-      entradas: entradas.map((fila) => ({
-        ...fila,
-        fecha_hora_registro: fila.fecha_hora_registro.toISOString(),
-      })),
-      indice_actividad_binaria: indice,
-      ...metricas,
-      ...(rango.ajustado && {
-        periodo_ajustado: true,
-        periodo_inicio_efectivo: rango.inicio,
-      }),
+      periodo: {
+        inicio_efectivo: rango.inicio,
+        fin_efectivo: rango.fin,
+        ajustado: rango.ajustado,
+      },
+      entradas,
+      indice,
+      metricas,
     };
   }
 
-  private async leerMetricas(
+  // Sin acceso a contenido_texto: la función SQL solo expone campos estructurados.
+  private async entradas(
     tx: Prisma.TransactionClient,
     idUsuario: string,
     rango: { inicio: string; fin: string },
-  ): Promise<LecturaMetricas> {
+  ): Promise<EntradaSeguimientoDiario[]> {
+    const filas = await tx.$queryRaw<
+      (Omit<EntradaSeguimientoDiario, 'fecha_hora_registro'> & {
+        fecha_hora_registro: Date;
+      })[]
+    >`
+      SELECT id_entrada, codigo_estado AS estado_emocional, nivel_deseo_consumo,
+             deseo_no_seguro, fecha_hora_registro
+      FROM diario.datos_para_seguimiento(${idUsuario}::uuid, ${rango.inicio}::date, ${rango.fin}::date)
+      ORDER BY fecha_hora_registro, id_entrada
+    `;
+    return filas.map((fila) => ({
+      id_entrada: fila.id_entrada,
+      estado_emocional: fila.estado_emocional,
+      nivel_deseo_consumo: fila.nivel_deseo_consumo,
+      deseo_no_seguro: fila.deseo_no_seguro,
+      fecha_hora_registro: fila.fecha_hora_registro.toISOString(),
+    }));
+  }
+
+  /** Un fallo del repositorio de métricas no invalida las entradas (RF-51). */
+  private async metricas(
+    tx: Prisma.TransactionClient,
+    idUsuario: string,
+  ): Promise<MetricasLeidasDiario | 'NO_DISPONIBLES'> {
     await tx.$executeRaw`SAVEPOINT metricas_seguimiento`;
     try {
       const [fila] = await tx.$queryRaw<
-        (Omit<MetricasSeguimientoDiario, 'marca_temporal_calculo'> & {
+        (Omit<MetricasLeidasDiario, 'marca_temporal_calculo' | 'semanales'> & {
           marca_temporal_calculo: Date | null;
-          metricas_vigentes: boolean;
-          entradas_sin_reflejo_en_metricas: number;
         })[]
       >`
         SELECT COALESCE(m.total_dias_activos, 0) AS total_dias_activos,
@@ -168,55 +179,39 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
         FROM diario.estado_vigencia_metricas(${idUsuario}::uuid) v
         LEFT JOIN diario.metricas_actividad_usuario m ON m.id_usuario = ${idUsuario}::uuid
       `;
-      const semanales =
-        rango.inicio <= rango.fin
-          ? await listarMetricasSemanalesDiario(tx, idUsuario, rango)
-          : [];
-      const {
-        metricas_vigentes,
-        entradas_sin_reflejo_en_metricas,
-        ...actividad
-      } = fila;
-      const resultado = {
-        metricas: {
-          ...actividad,
-          marca_temporal_calculo:
-            actividad.marca_temporal_calculo?.toISOString() ?? null,
-        },
-        metricas_semanales: semanales,
-        metricas_vigentes,
-        entradas_sin_reflejo_en_metricas,
-      };
+      const semanales = await listarMetricasSemanalesDiario(tx, idUsuario);
       await tx.$executeRaw`RELEASE SAVEPOINT metricas_seguimiento`;
-      return resultado;
+      return {
+        ...fila,
+        marca_temporal_calculo:
+          fila.marca_temporal_calculo?.toISOString() ?? null,
+        semanales,
+      };
     } catch {
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT metricas_seguimiento`;
       await tx.$executeRaw`RELEASE SAVEPOINT metricas_seguimiento`;
       this.logger.warn('No se pudieron leer las métricas para Seguimiento.');
-      return {
-        metricas: null,
-        metricas_semanales: [],
-        metricas_vigentes: false,
-        entradas_sin_reflejo_en_metricas: null,
-      };
+      return 'NO_DISPONIBLES';
     }
   }
 
   private async auditar(
-    db: Pick<Prisma.TransactionClient, '$executeRaw'>,
-    solicitud: SolicitudSeguimientoDiario,
-    resultado: 'EXITOSA' | 'PARCIAL' | 'DENEGADA' | 'FALLIDA',
+    db: Db,
+    contexto: ContextoAuditoriaSeguimiento,
+    resultado: ResultadoAuditoriaSeguimiento,
     detalle: Record<string, unknown>,
   ): Promise<void> {
     const datos = JSON.stringify({
-      id_modulo_solicitante: solicitud.idModulo,
-      periodo_solicitado: solicitud.periodo,
+      id_modulo_solicitante: contexto.idModulo,
+      periodo_solicitado: contexto.periodoSolicitado,
+      categorias_solicitadas: contexto.categoriasSolicitadas,
+      marca_temporal_exposicion: contexto.marcaTemporalExposicion.toISOString(),
       resultado,
       ...detalle,
     });
     await db.$executeRaw`
       INSERT INTO diario.auditoria_entradas (tipo_evento, id_usuario, detalle)
-      VALUES ('EXPOSICION_SEGUIMIENTO', ${solicitud.idUsuario}::uuid, ${datos}::jsonb)
+      VALUES ('EXPOSICION_SEGUIMIENTO', ${contexto.idUsuario}::uuid, ${datos}::jsonb)
     `;
   }
 }
