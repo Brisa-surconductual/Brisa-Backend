@@ -10,6 +10,8 @@ import { DiarioModule } from './modules/diario/diario.module';
 import { DiarioMetricasModule } from './modules/diario/diario-metricas.module';
 import { DiarioRegistroModule } from './modules/diario/diario-registro.module';
 import { DiarioSugerenciasModule } from './modules/diario/diario-sugerencias.module';
+// TEMPORAL: feedback de los demos, fuera del monolito modular.
+import { DemoFeedbackModule } from './demo-feedback/demo-feedback.module';
 import { HealthController } from './shared/presentation/controllers/health.controller';
 
 @Module({
@@ -26,6 +28,7 @@ import { HealthController } from './shared/presentation/controllers/health.contr
     DiarioMetricasModule,
     DiarioRegistroModule,
     DiarioSugerenciasModule,
+    DemoFeedbackModule,
   ],
 })
 export class AppModule {}
