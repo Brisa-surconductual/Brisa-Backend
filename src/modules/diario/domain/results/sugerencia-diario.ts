@@ -13,11 +13,17 @@ export interface OcurrenciaSugerenciaDiario {
   fecha: Date;
 }
 
+export interface PalabraSugeridaDiario {
+  palabra: string;
+  peso: number | null;
+}
+
 export interface NubeSugeridaDiario {
   id_sugerencia: string;
   evento_activacion: EventoSugerenciaDiario;
   categoria: string;
   palabras: string[];
+  palabras_detalle: PalabraSugeridaDiario[];
   max_seleccion: number;
 }
 
