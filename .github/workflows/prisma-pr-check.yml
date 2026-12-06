@@ -73,6 +73,6 @@ jobs:
         run: |
           cp prisma/schema.prisma /tmp/schema.generated.prisma
           # Misma lista de esquemas que prisma-generate-schema.yml
-          sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "usuario"]/' /tmp/schema.generated.prisma
+          sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "seguimiento", "usuario"]/' /tmp/schema.generated.prisma
           npx prisma db pull --schema /tmp/schema.generated.prisma
           npx prisma validate --schema /tmp/schema.generated.prisma
