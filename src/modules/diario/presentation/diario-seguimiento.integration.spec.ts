@@ -6,7 +6,7 @@ import { Test } from '@nestjs/testing';
 import { Client } from 'pg';
 import request from 'supertest';
 import { DiarioMetricasModule } from '../diario-metricas.module';
-import type { DatosDiarioSeguimiento } from '../domain/repositories/datos-diario-seguimiento.repository';
+import type { DatosDiarioSeguimiento } from '../domain/results/datos-diario-seguimiento';
 
 const url = process.env.DIARIO_SEGUIMIENTO_TEST_DATABASE_URL;
 const conPostgres = url ? describe : describe.skip;
@@ -146,7 +146,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
 
   function get(
     id: string,
-    query = '?fecha_inicio=2026-11-26&fecha_fin=2026-11-28',
+    query = '?periodo_inicio=2026-11-26&periodo_fin=2026-11-28',
   ) {
     return request(app.getHttpServer() as Server).get(
       `/internal/diario/usuarios/${id}/seguimiento${query}`,
@@ -157,6 +157,18 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     return get(id, query)
       .set('X-Module-Code', 'SEGUIM')
       .set('Authorization', `Bearer ${claveSeguim}`);
+  }
+
+  async function auditorias(id: string) {
+    const filas = await sql.query<{ detalle: Record<string, unknown> }>(
+      `
+      SELECT detalle FROM diario.auditoria_entradas
+      WHERE id_usuario = $1 AND tipo_evento = 'EXPOSICION_SEGUIMIENTO'
+      ORDER BY id_auditoria
+    `,
+      [id],
+    );
+    return filas.rows.map((fila) => fila.detalle);
   }
 
   it('devuelve entradas ordenadas y aisladas, con huecos y deseo no seguro, sin texto', async () => {
@@ -170,60 +182,89 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
 
     expect(respuesta.headers['cache-control']).toBe('no-store');
     expect(datos).toEqual({
-      version: 'M02_DIARIO_v1.0',
-      entradas: [
-        {
-          id_entrada: anterior,
-          codigo_estado: 'NEUTRO',
-          nivel_deseo_consumo: 3,
-          deseo_no_seguro: false,
-          fecha_hora_registro: '2026-11-28T04:30:00.000Z',
-        },
-        {
-          id_entrada: reciente,
-          codigo_estado: 'NEUTRO',
-          nivel_deseo_consumo: null,
-          deseo_no_seguro: true,
-          fecha_hora_registro: '2026-11-28T05:10:00.000Z',
-        },
-      ],
-      indice_actividad_binaria: [
-        { fecha: '2026-11-26', actividad: 0 },
-        { fecha: '2026-11-27', actividad: 1 },
-        { fecha: '2026-11-28', actividad: 1 },
-      ],
-      metricas: {
+      id_usuario: id,
+      periodo: {
+        inicio_efectivo: '2026-11-26',
+        fin_efectivo: '2026-11-28',
+        ajustado: false,
+      },
+      marca_temporal_exposicion: expect.any(String) as string,
+      integridad: { modulo_origen: 'M-02', version: 'M02_DIARIO_v1.0' },
+      categorias_retornadas: ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
+      datos_estructurados: {
+        datos_disponibles: true,
+        total_entradas_retornadas: 2,
+        entradas: [
+          {
+            id_entrada: anterior,
+            estado_emocional: 'NEUTRO',
+            nivel_deseo_consumo: 3,
+            deseo_no_seguro: false,
+            fecha_hora_registro: '2026-11-28T04:30:00.000Z',
+          },
+          {
+            id_entrada: reciente,
+            estado_emocional: 'NEUTRO',
+            nivel_deseo_consumo: null,
+            deseo_no_seguro: true,
+            fecha_hora_registro: '2026-11-28T05:10:00.000Z',
+          },
+        ],
+      },
+      metricas_actividad: {
+        estado: 'SIN_CALCULO_PREVIO',
+        datos_disponibles: false,
+        mensaje: expect.any(String) as string,
+        metricas_vigentes: false,
+        entradas_sin_reflejo_en_metricas: 2,
+        marca_temporal_calculo: null,
+        calculo_completo: false,
         total_dias_activos: 0,
         racha_activa: 0,
         racha_maxima_historica: 0,
-        marca_temporal_calculo: null,
-        calculo_completo: false,
+        unidad_temporal_referencia: null,
+        metricas_semanales: [],
+        indice_actividad_binaria: [
+          { fecha: '2026-11-26', actividad: 0 },
+          { fecha: '2026-11-27', actividad: 1 },
+          { fecha: '2026-11-28', actividad: 1 },
+        ],
       },
-      metricas_semanales: [],
-      metricas_vigentes: false,
-      entradas_sin_reflejo_en_metricas: 2,
     });
     const json = JSON.stringify(datos);
     expect(json).not.toContain('contenido_texto');
     expect(json).not.toContain('Texto sintético');
     expect(json).not.toContain(ajena);
-    const auditoria = await sql.query<{ detalle: Record<string, unknown> }>(
-      `
-      SELECT detalle FROM diario.auditoria_entradas
-      WHERE id_usuario = $1 AND tipo_evento = 'EXPOSICION_SEGUIMIENTO'
-    `,
-      [id],
-    );
-    expect(auditoria.rows[0].detalle).toMatchObject({
+    const [detalle] = await auditorias(id);
+    expect(detalle).toMatchObject({
       id_modulo_solicitante: idModulo,
       resultado: 'EXITOSA',
       periodo_solicitado: {
-        fecha_inicio: '2026-11-26',
-        fecha_fin: '2026-11-28',
+        periodo_inicio: '2026-11-26',
+        periodo_fin: '2026-11-28',
       },
+      categorias_solicitadas: ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
       categorias_retornadas: ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
       numero_entradas_retornadas: 2,
+      marca_temporal_exposicion: datos.marca_temporal_exposicion,
     });
+  });
+
+  it('entrega solo la categoría pedida', async () => {
+    const id = await usuario();
+    await entrada(id, '2026-11-27T15:30:00-05:00', 2);
+    const soloDatos = await consultar(
+      id,
+      '?periodo_inicio=2026-11-26&periodo_fin=2026-11-28&categorias_solicitadas=DATOS_ESTRUCTURADOS',
+    ).expect(200);
+    expect(soloDatos.body).toHaveProperty('datos_estructurados');
+    expect(soloDatos.body).not.toHaveProperty('metricas_actividad');
+    const soloMetricas = await consultar(
+      id,
+      '?periodo_inicio=2026-11-26&periodo_fin=2026-11-28&categorias_solicitadas=METRICAS_ACTIVIDAD',
+    ).expect(200);
+    expect(soloMetricas.body).not.toHaveProperty('datos_estructurados');
+    expect(soloMetricas.body).toHaveProperty('metricas_actividad');
   });
 
   it('entrega la fotografía calculada y reporta entradas posteriores al cálculo sin recalcular', async () => {
@@ -236,18 +277,28 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     ]);
     const vigente = await consultar(id).expect(200);
     expect(vigente.body).toMatchObject({
-      metricas_vigentes: true,
-      entradas_sin_reflejo_en_metricas: 0,
-      metricas: { marca_temporal_calculo: marca, total_dias_activos: 1 },
+      metricas_actividad: {
+        estado: 'CALCULADAS',
+        datos_disponibles: true,
+        metricas_vigentes: true,
+        entradas_sin_reflejo_en_metricas: 0,
+        marca_temporal_calculo: marca,
+        total_dias_activos: 1,
+      },
     });
 
     await entrada(id, '2026-11-29T10:00:00-05:00', 4);
     const pendiente = await consultar(id).expect(200);
     expect(pendiente.body).toMatchObject({
-      entradas: [expect.objectContaining({ nivel_deseo_consumo: 2 })],
-      metricas_vigentes: false,
-      entradas_sin_reflejo_en_metricas: 1,
-      metricas: { marca_temporal_calculo: marca, total_dias_activos: 1 },
+      datos_estructurados: {
+        entradas: [expect.objectContaining({ nivel_deseo_consumo: 2 })],
+      },
+      metricas_actividad: {
+        metricas_vigentes: false,
+        entradas_sin_reflejo_en_metricas: 1,
+        marca_temporal_calculo: marca,
+        total_dias_activos: 1,
+      },
     });
   });
 
@@ -261,20 +312,19 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     await consultar(id).expect(403, {
       status: 403,
       codigo: 'DIARIO_CONSENTIMIENTO_NO_VIGENTE',
-      mensaje: 'El participante no tiene consentimiento vigente.',
+      mensaje:
+        'Los datos del usuario no pueden ser expuestos. El consentimiento de tratamiento de datos no se encuentra vigente.',
     });
-    const auditoria = await sql.query<{ detalle: Record<string, unknown> }>(
-      `
-      SELECT detalle FROM diario.auditoria_entradas
-      WHERE id_usuario = $1 AND tipo_evento = 'EXPOSICION_SEGUIMIENTO'
-    `,
-      [id],
-    );
-    expect(auditoria.rows[0].detalle).toMatchObject({
+    expect((await auditorias(id))[0]).toMatchObject({
       resultado: 'DENEGADA',
       motivo: 'DIARIO_CONSENTIMIENTO_NO_VIGENTE',
     });
-    await consultar(randomUUID()).expect(403);
+    const inexistente = randomUUID();
+    await consultar(inexistente).expect(404);
+    expect((await auditorias(inexistente))[0]).toMatchObject({
+      resultado: 'DENEGADA',
+      motivo: 'DIARIO_USUARIO_NO_ENCONTRADO',
+    });
   });
 
   it('requiere credencial válida de SEGUIM y parámetros para un único usuario', async () => {
@@ -293,14 +343,26 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
         mensaje: 'El módulo no está autorizado para consultar el diario.',
       });
     await consultar(id, '?id_usuario=' + randomUUID()).expect(400);
-    await consultar(id, '?fecha_inicio=2026-11-30&fecha_fin=2026-11-29').expect(
-      400,
-    );
-    await consultar(id, '?fecha_inicio=2026-02-30').expect(400);
+    const invertido = await consultar(
+      id,
+      '?periodo_inicio=2026-11-30&periodo_fin=2026-11-29',
+    ).expect(400);
+    expect(invertido.body).toMatchObject({ codigo: 'DIARIO_PERIODO_INVALIDO' });
+    await consultar(id, '?periodo_inicio=2026-02-30').expect(400);
     await consultar(
       id,
-      '?fecha_inicio=2026-11-28&fecha_inicio=2026-11-28',
+      '?periodo_inicio=2026-11-28&periodo_inicio=2026-11-28',
     ).expect(400);
+    await consultar(id, '?categorias_solicitadas=TEXTO').expect(400);
+    await consultar(id, '?unidad_temporal_referencia=' + randomUUID()).expect(
+      400,
+      {
+        status: 400,
+        codigo: 'DIARIO_UNIDAD_TEMPORAL_INVALIDA',
+        mensaje:
+          'La unidad temporal de referencia no pertenece al cronograma del usuario.',
+      },
+    );
     await consultar(id + ',' + randomUUID()).expect(400);
   });
 
@@ -338,25 +400,36 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     const id = await usuario();
     await asignarPrograma(id, '2026-11-27T05:00:00Z');
     const respuesta = await consultar(id).expect(200);
-    expect(respuesta.body).toMatchObject({
-      periodo_ajustado: true,
-      periodo_inicio_efectivo: '2026-11-27',
-      entradas: [],
-      indice_actividad_binaria: [
-        { fecha: '2026-11-27', actividad: 0 },
-        { fecha: '2026-11-28', actividad: 0 },
-      ],
-      entradas_sin_reflejo_en_metricas: 0,
+    const datos = respuesta.body as DatosDiarioSeguimiento;
+    expect(datos).toMatchObject({
+      periodo: {
+        inicio_efectivo: '2026-11-27',
+        fin_efectivo: '2026-11-28',
+        ajustado: true,
+      },
+      datos_estructurados: {
+        datos_disponibles: false,
+        total_entradas_retornadas: 0,
+        entradas: [],
+      },
+      metricas_actividad: {
+        entradas_sin_reflejo_en_metricas: 0,
+        indice_actividad_binaria: [
+          { fecha: '2026-11-27', actividad: 0 },
+          { fecha: '2026-11-28', actividad: 0 },
+        ],
+      },
     });
-    const porDefecto = await consultar(id, '?fecha_fin=2026-11-28').expect(200);
-    expect(
-      (porDefecto.body as DatosDiarioSeguimiento).indice_actividad_binaria,
-    ).toEqual(
-      (respuesta.body as DatosDiarioSeguimiento).indice_actividad_binaria,
+    const porDefecto = await consultar(id, '?periodo_fin=2026-11-28').expect(
+      200,
     );
+    expect(
+      (porDefecto.body as DatosDiarioSeguimiento).metricas_actividad
+        ?.indice_actividad_binaria,
+    ).toEqual(datos.metricas_actividad?.indice_actividad_binaria);
   });
 
-  it('exhibe las métricas semanales de RF-50 que coinciden con el periodo', async () => {
+  it('expone la unidad de referencia y las métricas semanales de RF-50 del periodo', async () => {
     const id = await usuario();
     const unidad = await asignarPrograma(id, '2026-11-23T05:00:00Z');
 
@@ -373,28 +446,35 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
       ]),
       marca,
     ]);
-    const respuesta = await consultar(id).expect(200);
-    expect(
-      (respuesta.body as DatosDiarioSeguimiento).metricas_semanales,
-    ).toEqual([
-      {
-        id_unidad_temporal: unidad,
-        fecha_inicio_efectiva: '2026-11-23',
-        fecha_fin_efectiva: '2026-11-29',
-        dias_unidad: 7,
-        frecuencia_uso_semanal: 1,
-        porcentaje_cumplimiento_minimo: 100,
-        porcentaje_cumplimiento_optimo: 14.3,
-        marca_temporal_calculo: marca,
-      },
-    ]);
+    const semana = {
+      id_unidad_temporal: unidad,
+      fecha_inicio_efectiva: '2026-11-23',
+      fecha_fin_efectiva: '2026-11-29',
+      dias_unidad: 7,
+      frecuencia_uso_semanal: 1,
+      porcentaje_cumplimiento_minimo: 100,
+      porcentaje_cumplimiento_optimo: 14.3,
+      marca_temporal_calculo: marca,
+    };
+    const respuesta = await consultar(
+      id,
+      `?periodo_inicio=2026-11-26&periodo_fin=2026-11-28&unidad_temporal_referencia=${unidad}`,
+    ).expect(200);
+    const metricas = (respuesta.body as DatosDiarioSeguimiento)
+      .metricas_actividad;
+    expect(metricas?.metricas_semanales).toEqual([semana]);
+    expect(metricas?.unidad_temporal_referencia).toEqual({
+      ...semana,
+      calculada: true,
+    });
     const fuera = await consultar(
       id,
-      '?fecha_inicio=2026-11-30&fecha_fin=2026-11-30',
+      '?periodo_inicio=2026-11-30&periodo_fin=2026-11-30',
     ).expect(200);
-    expect((fuera.body as DatosDiarioSeguimiento).metricas_semanales).toEqual(
-      [],
-    );
+    expect(
+      (fuera.body as DatosDiarioSeguimiento).metricas_actividad
+        ?.metricas_semanales,
+    ).toEqual([]);
   });
 
   it('mantiene las entradas cuando las métricas fallan y registra la lectura parcial', async () => {
@@ -406,19 +486,21 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     try {
       const resultado = await consultar(id).expect(200);
       expect(resultado.body).toMatchObject({
-        entradas: [expect.objectContaining({ nivel_deseo_consumo: 1 })],
-        metricas: null,
-        metricas_semanales: [],
-        metricas_vigentes: false,
-        entradas_sin_reflejo_en_metricas: null,
+        datos_estructurados: {
+          entradas: [expect.objectContaining({ nivel_deseo_consumo: 1 })],
+        },
+        metricas_actividad: {
+          estado: 'NO_DISPONIBLES',
+          datos_disponibles: false,
+          mensaje:
+            'Las métricas de actividad del diario no están disponibles temporalmente. Los datos estructurados por entrada están disponibles.',
+          total_dias_activos: null,
+          metricas_semanales: [],
+          metricas_vigentes: false,
+          entradas_sin_reflejo_en_metricas: null,
+        },
       });
-      const auditoria = await sql.query<{ resultado: string }>(
-        `
-        SELECT detalle->>'resultado' AS resultado FROM diario.auditoria_entradas WHERE id_usuario = $1
-      `,
-        [id],
-      );
-      expect(auditoria.rows[0].resultado).toBe('PARCIAL');
+      expect((await auditorias(id))[0]).toMatchObject({ resultado: 'PARCIAL' });
     } finally {
       await sql.query(
         'ALTER FUNCTION diario.rf51_vigencia_fixture(uuid) RENAME TO estado_vigencia_metricas',
@@ -435,15 +517,10 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
       await consultar(id).expect(503, {
         status: 503,
         codigo: 'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
-        mensaje: 'Los datos del diario no están disponibles temporalmente.',
+        mensaje:
+          'El repositorio de entradas del diario no está disponible temporalmente. Reintente la consulta en unos momentos.',
       });
-      const auditoria = await sql.query<{ resultado: string }>(
-        `
-        SELECT detalle->>'resultado' AS resultado FROM diario.auditoria_entradas WHERE id_usuario = $1
-      `,
-        [id],
-      );
-      expect(auditoria.rows[0].resultado).toBe('FALLIDA');
+      expect((await auditorias(id))[0]).toMatchObject({ resultado: 'FALLIDA' });
     } finally {
       await sql.query(
         'ALTER FUNCTION diario.rf51_datos_fixture(uuid, date, date) RENAME TO datos_para_seguimiento',
