@@ -1,12 +1,11 @@
 import {
-  BadRequestException,
   Controller,
-  ForbiddenException,
   Get,
   Header,
   Logger,
   Query,
   Req,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../../../../shared/presentation/decorators/roles.decorator';
@@ -14,15 +13,19 @@ import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
 import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-auth.guard';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
+import { HistorialDiarioException } from '../../application/exceptions/historial-diario.exception';
 import { ListarHistorialDiarioUseCase } from '../../application/use-cases/listar-historial-diario.use-case';
-import { ConsultaHistorialInvalidaError } from '../../domain/exceptions/consulta-historial-invalida.error';
 import { AuditoriaDiarioRepository } from '../../domain/repositories/auditoria-diario.repository';
 import type { HistorialDiario } from '../../domain/results/historial-diario';
+import { HistorialDiarioFilter } from '../filters/historial-diario.filter';
 import { leerConsultaHistorial } from '../http/historial-diario.query';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Controller('diario/entradas')
 @UseGuards(SessionAuthGuard, RolesGuard)
 @Roles(Rol.ESTUDIANTE)
+@UseFilters(HistorialDiarioFilter)
 export class EntradasDiarioController {
   private readonly logger = new Logger(EntradasDiarioController.name);
 
@@ -37,6 +40,7 @@ export class EntradasDiarioController {
     @Req() request: AuthenticatedSessionRequest,
     @Query() query: Record<string, unknown>,
   ): Promise<HistorialDiario> {
+    // RF-48: el titular siempre sale de la sesión; pedir otro id se audita.
     const idUsuario = request.autenticacion.sesion.id_usuario;
     const intento = query.id_usuario;
     if (
@@ -44,33 +48,22 @@ export class EntradasDiarioController {
       (typeof intento !== 'string' ||
         intento.toLowerCase() !== idUsuario.toLowerCase())
     ) {
-      await this.auditoria.registrarIntentoAccesoAjeno(idUsuario).catch(() => {
-        this.logger.error(
-          `No se pudo auditar el acceso denegado al historial del diario. Actor: ${idUsuario}`,
-        );
-      });
-      throw new ForbiddenException({
-        status: 403,
-        codigo: 'DIARIO_ACCESO_NO_PERMITIDO',
-        mensaje:
-          'No tienes permiso para consultar el historial de otro usuario.',
-      });
+      const objetivo =
+        typeof intento === 'string' && UUID.test(intento) ? intento : null;
+      // El 403 se mantiene aunque falle la bitácora; el fallo queda en el log.
+      await this.auditoria
+        .registrarIntentoAccesoAjeno(idUsuario, objetivo)
+        .catch(() => {
+          this.logger.error(
+            `No se pudo auditar el acceso denegado al historial del diario. Actor: ${idUsuario}`,
+          );
+        });
+      throw new HistorialDiarioException('DIARIO_ACCESO_NO_PERMITIDO');
     }
 
-    try {
-      return await this.listarHistorial.execute(
-        idUsuario,
-        leerConsultaHistorial(query),
-      );
-    } catch (error) {
-      if (error instanceof ConsultaHistorialInvalidaError) {
-        throw new BadRequestException({
-          status: 400,
-          codigo: 'DIARIO_CONSULTA_INVALIDA',
-          mensaje: error.message,
-        });
-      }
-      throw error;
-    }
+    return this.listarHistorial.execute(
+      idUsuario,
+      leerConsultaHistorial(query),
+    );
   }
 }
