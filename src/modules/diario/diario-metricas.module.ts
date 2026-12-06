@@ -12,6 +12,8 @@ import { ConsultarDatosDiarioSeguimientoUseCase } from './application/use-cases/
 import { DatosDiarioSeguimientoRepository } from './domain/repositories/datos-diario-seguimiento.repository';
 import { PrismaDatosDiarioSeguimientoRepository } from './infrastructure/persistence/prisma-datos-diario-seguimiento.repository';
 import { DiarioSeguimientoController } from './presentation/diario-seguimiento.controller';
+import { DatosDiarioSeguimientoPort } from './application/ports/datos-diario-seguimiento.port';
+import { DatosDiarioSeguimientoInternoAdapter } from './infrastructure/integration/datos-diario-seguimiento-interno.adapter';
 
 @Module({
   controllers: [DiarioSeguimientoController],
@@ -22,6 +24,11 @@ import { DiarioSeguimientoController } from './presentation/diario-seguimiento.c
     {
       provide: DatosDiarioSeguimientoRepository,
       useClass: PrismaDatosDiarioSeguimientoRepository,
+    },
+    // RF-51: contrato en proceso para M-05 (Seguimiento).
+    {
+      provide: DatosDiarioSeguimientoPort,
+      useClass: DatosDiarioSeguimientoInternoAdapter,
     },
     ProcesarMetricasDiarioUseCase,
     {
@@ -34,6 +41,6 @@ import { DiarioSeguimientoController } from './presentation/diario-seguimiento.c
     },
     BullMqMetricasActividadDiarioWorker,
   ],
-  exports: [MetricasActividadDiarioPort],
+  exports: [MetricasActividadDiarioPort, DatosDiarioSeguimientoPort],
 })
 export class DiarioMetricasModule {}
