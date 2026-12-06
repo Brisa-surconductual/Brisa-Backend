@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
-import { ConsultaHistorialInvalidaError } from '../../domain/exceptions/consulta-historial-invalida.error';
+import { HistorialDiarioException } from '../../application/exceptions/historial-diario.exception';
 import { HistorialDiarioRepository } from '../../domain/repositories/historial-diario.repository';
 import type {
   EntradaHistorialDiario,
@@ -24,11 +24,26 @@ type FilaHistorial = FilaEntrada | { id_entrada: null; total: bigint };
 export class PrismaHistorialDiarioRepository implements HistorialDiarioRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async tieneConsentimiento(idUsuario: string): Promise<boolean> {
+    try {
+      const [fila] = await this.prisma.$queryRaw<{ vigente: boolean }[]>`
+        SELECT diario.consentimiento_vigente(${idUsuario}::uuid) AS vigente
+      `;
+      return fila?.vigente === true;
+    } catch (error) {
+      throw traducir(error);
+    }
+  }
+
   async obtenerTamanoPagina(): Promise<number> {
-    const [config] = await this.prisma.$queryRaw<{ tamano: number }[]>`
-      SELECT diario.parametro_entero('tamano_pagina') AS tamano
-    `;
-    return config.tamano;
+    try {
+      const [config] = await this.prisma.$queryRaw<{ tamano: number }[]>`
+        SELECT diario.parametro_entero('tamano_pagina') AS tamano
+      `;
+      return config.tamano;
+    } catch (error) {
+      throw traducir(error);
+    }
   }
 
   async listar(
@@ -67,8 +82,7 @@ export class PrismaHistorialDiarioRepository implements HistorialDiarioRepositor
         ORDER BY pagina.fecha_hora_registro DESC, pagina.id_entrada DESC
       `;
     } catch (error) {
-      if (esConsultaInvalida(error)) throw new ConsultaHistorialInvalidaError();
-      throw error;
+      throw traducir(error);
     }
 
     const items = filas
@@ -89,15 +103,27 @@ export class PrismaHistorialDiarioRepository implements HistorialDiarioRepositor
   }
 }
 
-function esConsultaInvalida(error: unknown): boolean {
+// DR002: estado emocional inexistente; DR010: parámetros rechazados por la
+// función. Cualquier otro fallo es técnico y conserva su causa.
+function traducir(error: unknown): HistorialDiarioException {
+  let codigo: unknown;
   if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== 'P2010'
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2010'
   ) {
-    return false;
+    const adaptador = error.meta?.driverAdapterError as
+      { cause?: { originalCode?: unknown } } | undefined;
+    codigo = adaptador?.cause?.originalCode ?? error.meta?.code;
   }
-  const adaptador = error.meta?.driverAdapterError as
-    { cause?: { originalCode?: unknown } } | undefined;
-  const codigo = adaptador?.cause?.originalCode ?? error.meta?.code;
-  return codigo === 'DR010' || codigo === 'DR002';
+  if (codigo === 'DR002')
+    return new HistorialDiarioException('DIARIO_FILTRO_INVALIDO', {
+      cause: error,
+    });
+  if (codigo === 'DR010')
+    return new HistorialDiarioException('DIARIO_CONSULTA_INVALIDA', {
+      cause: error,
+    });
+  return new HistorialDiarioException('DIARIO_HISTORIAL_NO_DISPONIBLE', {
+    cause: error,
+  });
 }
