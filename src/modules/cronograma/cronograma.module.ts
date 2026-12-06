@@ -17,6 +17,8 @@ import { CronogramaPort } from './application/ports/cronograma.port';
 import { PrismaCronogramaCohorteAdapter } from './infrastructure/persistence/prisma-cronograma-cohorte.adapter';
 import { UnidadVigenteDiarioPort } from './application/ports/unidad-vigente-diario.port';
 import { PrismaUnidadVigenteDiarioAdapter } from './infrastructure/persistence/prisma-unidad-vigente-diario.adapter';
+import { GuiasDiarioPort } from './application/ports/guias-diario.port';
+import { PrismaGuiasDiarioAdapter } from './infrastructure/persistence/prisma-guias-diario.adapter';
 import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
 
 @Module({
@@ -37,6 +39,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
       provide: UnidadVigenteDiarioPort,
       useClass: PrismaUnidadVigenteDiarioAdapter,
     },
+    { provide: GuiasDiarioPort, useClass: PrismaGuiasDiarioAdapter },
   ],
 
   exports: [
@@ -50,6 +53,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
     CronogramaPort,
     CronogramaUbicacionPort,
     UnidadVigenteDiarioPort,
+    GuiasDiarioPort,
   ],
 })
 export class CronogramaModule {}
