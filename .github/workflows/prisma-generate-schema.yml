@@ -80,7 +80,7 @@ jobs:
       # nunca editando schema.prisma a mano.
       - name: Set introspected schemas
         run: |
-          sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "usuario"]/' prisma/schema.prisma
+          sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "seguimiento", "usuario"]/' prisma/schema.prisma
           grep -n -E '^\s*schemas\s*=' prisma/schema.prisma
 
       - name: Introspect DB into schema.prisma
