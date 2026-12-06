@@ -71,6 +71,7 @@ const METODOS: Metodo[] = ['post', 'put', 'patch', 'delete'];
 
 const RUTAS_DE_PARTICIPANTE = [
   ['/diario/entradas', 'DIARIO'],
+  ['/diario/sugerencias/evaluar', 'DIARIO'],
   [`/chat/sesiones/${RECURSO_CHAT}/respuestas`, 'CHAT_SESION'],
   ['/seguimiento/participantes', 'SEGUIMIENTO'],
   ['/gamificacion/progreso', 'GAMIFICACION'],
