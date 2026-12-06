@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["chat", "cronograma", "diario", "usuario"]
+  schemas  = ["chat", "cronograma", "diario", "seguimiento", "usuario"]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -104,17 +104,17 @@ model solicitudes_recuperacion {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model usuarios {
-  id_usuario                                                                        String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  correo_electronico                                                                String                       @unique(map: "uq_usuarios_correo") @db.VarChar(255)
+  id_usuario                                                                        String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  correo_electronico                                                                String                        @unique(map: "uq_usuarios_correo") @db.VarChar(255)
   contrasena_hash                                                                   String
-  rol                                                                               rol_enum                     @default(ESTUDIANTE)
-  estado_registro                                                                   estado_registro_enum         @default(PENDIENTE_CONSENTIMIENTO)
-  estado_cuenta                                                                     estado_cuenta_enum           @default(ACTIVA)
-  fecha_registro                                                                    DateTime                     @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion                                                               DateTime                     @default(now()) @db.Timestamptz(6)
+  rol                                                                               rol_enum                      @default(ESTUDIANTE)
+  estado_registro                                                                   estado_registro_enum          @default(PENDIENTE_CONSENTIMIENTO)
+  estado_cuenta                                                                     estado_cuenta_enum            @default(ACTIVA)
+  fecha_registro                                                                    DateTime                      @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                                               DateTime                      @default(now()) @db.Timestamptz(6)
   consentimiento_aceptado                                                           Boolean?
   registro_consumo_aceptado                                                         Boolean?
-  id_consentimiento                                                                 String?                      @db.Uuid
+  id_consentimiento                                                                 String?                       @db.Uuid
   auditoria_arboles                                                                 auditoria_arboles[]
   eventos_sincronizacion                                                            eventos_sincronizacion[]
   exportaciones                                                                     exportaciones[]
@@ -129,22 +129,48 @@ model usuarios {
   sincronizaciones                                                                  sincronizaciones[]
   taxonomia_variables                                                               taxonomia_variables[]
   taxonomia_versiones                                                               taxonomia_versiones[]
-  tipo_terapia_tipo_terapia_administrador_responsableTousuarios                     tipo_terapia[]               @relation("tipo_terapia_administrador_responsableTousuarios")
-  tipo_terapia_tipo_terapia_id_usuarioTousuarios                                    tipo_terapia?                @relation("tipo_terapia_id_usuarioTousuarios")
+  tipo_terapia_tipo_terapia_administrador_responsableTousuarios                     tipo_terapia[]                @relation("tipo_terapia_administrador_responsableTousuarios")
+  tipo_terapia_tipo_terapia_id_usuarioTousuarios                                    tipo_terapia?                 @relation("tipo_terapia_id_usuarioTousuarios")
   variables_etiquetadas                                                             variables_etiquetadas[]
   cronogramas_usuario                                                               cronogramas_usuario?
-  pausas_administrativas_pausas_administrativas_id_usuarioTousuarios                pausas_administrativas[]     @relation("pausas_administrativas_id_usuarioTousuarios")
-  pausas_administrativas_pausas_administrativas_id_usuario_administrativoTousuarios pausas_administrativas[]     @relation("pausas_administrativas_id_usuario_administrativoTousuarios")
+  pausas_administrativas_pausas_administrativas_id_usuarioTousuarios                pausas_administrativas[]      @relation("pausas_administrativas_id_usuarioTousuarios")
+  pausas_administrativas_pausas_administrativas_id_usuario_administrativoTousuarios pausas_administrativas[]      @relation("pausas_administrativas_id_usuario_administrativoTousuarios")
   entradas                                                                          entradas[]
   eventos_entrada                                                                   eventos_entrada[]
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
   metricas_actividad_usuario                                                        metricas_actividad_usuario?
   sugerencias_registro                                                              sugerencias_registro?
+  adherencia_global                                                                 adherencia_global[]
+  adherencia_sesiones                                                               adherencia_sesiones[]
+  asociaciones_emocion_craving                                                      asociaciones_emocion_craving?
+  cierres_unidad                                                                    cierres_unidad[]
+  cola_recalculo                                                                    cola_recalculo?
+  craving_unidad                                                                    craving_unidad[]
+  distribuciones_emocionales                                                        distribuciones_emocionales[]
+  ejecuciones_usuario                                                               ejecuciones_usuario[]
+  entradas_diario                                                                   entradas_diario[]
+  episodios_craving                                                                 episodios_craving[]
+  estado_indicadores                                                                estado_indicadores[]
+  frecuencias_diarias                                                               frecuencias_diarias[]
+  frecuencias_unidad                                                                frecuencias_unidad[]
+  hitos_logro                                                                       hitos_logro[]
+  inactividad                                                                       inactividad?
+  parametros                                                                        seguimiento_parametros[]
+  parametros_historial                                                              parametros_historial[]
+  patrones_craving                                                                  patrones_craving?
+  puntajes_progreso                                                                 puntajes_progreso[]
+  rachas                                                                            rachas?
+  retroalimentaciones                                                               retroalimentaciones[]
+  senales_racha                                                                     senales_racha[]
+  sesiones_chat                                                                     sesiones_chat[]
+  tendencias_consumo                                                                tendencias_consumo[]
+  uso_diario                                                                        uso_diario[]
+  variables_sesion                                                                  variables_sesion[]
   linea_base                                                                        linea_base?
   linea_base_historial                                                              linea_base_historial[]
   sesiones                                                                          sesiones[]
   solicitudes_recuperacion                                                          solicitudes_recuperacion[]
-  consentimientos                                                                   consentimientos?             @relation(fields: [id_consentimiento], references: [id_consentimiento], onDelete: Restrict, onUpdate: NoAction, map: "fk_usuarios_consentimiento")
+  consentimientos                                                                   consentimientos?              @relation(fields: [id_consentimiento], references: [id_consentimiento], onDelete: Restrict, onUpdate: NoAction, map: "fk_usuarios_consentimiento")
 
   @@index([estado_registro], map: "ix_usuarios_estado_registro")
   @@index([rol], map: "ix_usuarios_rol")
@@ -358,6 +384,23 @@ model unidades_temporales {
   contenidos_cronograma      contenidos_cronograma[]
   cronogramas                cronogramas                  @relation(fields: [id_cronograma], references: [id_cronograma], onDelete: Cascade, onUpdate: NoAction, map: "fk_unidad_temporal_cronograma")
   metricas_actividad_semanal metricas_actividad_semanal[]
+  adherencia_global          adherencia_global[]
+  adherencia_sesiones        adherencia_sesiones[]
+  cierres_unidad             cierres_unidad[]
+  craving_unidad             craving_unidad[]
+  entradas_diario            entradas_diario[]
+  episodios_craving          episodios_craving[]
+  frecuencias_diarias        frecuencias_diarias[]
+  frecuencias_unidad         frecuencias_unidad[]
+  hitos_logro                hitos_logro[]
+  inactividad                inactividad[]
+  puntajes_progreso          puntajes_progreso[]
+  retroalimentaciones        retroalimentaciones[]
+  sesiones_chat              sesiones_chat[]
+  tendencias_consumo         tendencias_consumo[]
+  uso_diario                 uso_diario[]
+  variables_sesion           variables_sesion[]
+  vista_cohorte              vista_cohorte[]
 
   @@unique([id_cronograma, orden_unidad], map: "uq_unidad_temporal_orden")
   @@index([id_cronograma], map: "ix_unidades_temporales_cronograma")
@@ -477,6 +520,7 @@ model interacciones {
   sesiones                chat_sesiones          @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_interaccion_sesion")
   respuestas              respuestas[]
   variables_etiquetadas   variables_etiquetadas?
+  variables_sesion        variables_sesion[]
 
   @@unique([id_sesion, secuencia], map: "uq_interacciones_sesion_secuencia")
   @@index([id_sesion, timestamp_interaccion], map: "ix_interacciones_sesion_tiempo")
@@ -633,6 +677,7 @@ model chat_sesiones {
   usuarios                                                                                        usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesion_usuario")
   sincronizaciones                                                                                sincronizaciones[]
   variables_etiquetadas                                                                           variables_etiquetadas[]
+  sesiones_chat                                                                                   sesiones_chat?
 
   @@index([id_usuario], map: "ix_sesiones_usuario")
   @@index([id_nodo_actual, id_flujo_conversacional], map: "idx_sesiones_nodo_actual")
@@ -783,6 +828,7 @@ model taxonomia_variables {
   fecha_actualizacion      DateTime                 @default(now()) @db.Timestamptz(6)
   usuarios                 usuarios?                @relation(fields: [creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
   variables_etiquetadas    variables_etiquetadas[]
+  variables_sesion         variables_sesion[]
 
   @@schema("chat")
 }
@@ -923,6 +969,7 @@ model catalogo_estado_emocional {
   fecha_creacion     DateTime           @default(now()) @db.Timestamptz(6)
   versiones_catalogo versiones_catalogo @relation(fields: [tipo_catalogo, version_catalogo], references: [tipo_catalogo, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_estado_version")
   entradas           entradas[]
+  entradas_diario    entradas_diario[]
 
   @@id([version_catalogo, codigo_estado])
   @@unique([version_catalogo, orden], map: "uq_estado_orden")
@@ -947,6 +994,7 @@ model entradas {
   entradas_contenido        entradas_contenido?
   eventos_entrada           eventos_entrada[]
   sugerencias_registro      sugerencias_registro[]
+  entradas_diario           entradas_diario?
 
   @@index([id_usuario, fecha_local], map: "ix_entradas_dia")
   @@index([id_usuario, fecha_hora_registro(sort: Desc), id_entrada(sort: Desc)], map: "ix_entradas_historial")
@@ -1102,6 +1150,816 @@ model versiones_catalogo {
 
   @@id([tipo_catalogo, version])
   @@schema("diario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model accesos_denegados {
+  id_acceso                      BigInt   @id @default(autoincrement())
+  id_solicitante                 String?  @db.Uuid
+  rol_solicitante                String?  @db.VarChar(30)
+  codigo_participante_consultado String?  @db.VarChar(16)
+  tipo_consulta                  String   @db.VarChar(60)
+  motivo                         String?  @db.VarChar(500)
+  fecha_registro                 DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([fecha_registro(sort: Desc)], map: "ix_accesos_denegados_fecha")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model adherencia_global {
+  id_adherencia             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario                String                   @db.Uuid
+  id_unidad_temporal        String                   @db.Uuid
+  indice                    Decimal?                 @db.Decimal(4, 1)
+  causa_indice              causa_no_calculada_enum?
+  componente_chat           Decimal?                 @db.Decimal(4, 1)
+  causa_chat                causa_no_calculada_enum?
+  componente_diario         Decimal?                 @db.Decimal(4, 1)
+  causa_diario              causa_no_calculada_enum?
+  componente_gamificacion   Decimal?                 @db.Decimal(4, 1)
+  causa_gamificacion        causa_no_calculada_enum?
+  componente_notificaciones Decimal?                 @db.Decimal(4, 1)
+  causa_notificaciones      causa_no_calculada_enum?
+  pesos_efectivos           Json
+  observacion               String?                  @db.VarChar(500)
+  tipo_valor                tipo_valor_enum          @default(PROVISIONAL)
+  version_regla             String                   @db.VarChar(20)
+  parametros_usados         Json
+  referencia_datos_fuente   Json
+  timestamp_calculo         DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion       DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo            reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_adherencia_global_regla")
+  unidades_temporales       unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_adherencia_global_unidad")
+  usuarios                  usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_adherencia_global_usuario")
+
+  @@unique([id_usuario, id_unidad_temporal], map: "uq_adherencia_global_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model adherencia_sesiones {
+  id_usuario                 String                   @db.Uuid
+  id_unidad_temporal         String                   @db.Uuid
+  porcentaje                 Decimal?                 @db.Decimal(4, 1)
+  completadas                Int                      @default(0)
+  programadas                Int                      @default(0)
+  fecha_calculo              DateTime                 @db.Timestamptz(6)
+  advertencia_inconsistencia Boolean                  @default(false)
+  estado_calculo             estado_calculo_enum
+  causa                      causa_no_calculada_enum?
+  version_regla              String                   @db.VarChar(20)
+  parametros_usados          Json
+  referencia_datos_fuente    Json
+  timestamp_calculo          DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion        DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo             reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_adherencia_sesiones_regla")
+  unidades_temporales        unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_adherencia_sesiones_unidad")
+  usuarios                   usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_adherencia_sesiones_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_adherencia_sesiones")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model asociaciones_emocion_craving {
+  id_usuario              String                   @id @db.Uuid
+  promedio_por_categoria  Json                     @default("{}")
+  categoria_mayor         String[]
+  promedio_maximo         Decimal?                 @db.Decimal(3, 2)
+  minimo_utilizado        Int
+  observacion             String?                  @db.VarChar(500)
+  estado_calculo          estado_calculo_enum
+  causa                   causa_no_calculada_enum?
+  version_regla           String                   @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_asociaciones_regla")
+  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_asociaciones_usuario")
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model bitacora_recalculo {
+  id_bitacora            BigInt                @id @default(autoincrement())
+  tipo_proceso           tipo_proceso_enum
+  id_usuario             String?               @db.Uuid
+  fuente                 fuente_evento_enum?
+  id_evento_origen       String?               @db.Uuid
+  indicadores_procesados Json                  @default("[]")
+  estado                 estado_recalculo_enum
+  duracion_ms            Int                   @default(0)
+  detalle_error          String?               @db.VarChar(1000)
+  revision_tecnica       Boolean               @default(false)
+  fecha_registro         DateTime              @default(now()) @db.Timestamptz(6)
+
+  @@index([fecha_registro], map: "ix_bitacora_recalculo_revision", where: raw("revision_tecnica"))
+  @@index([id_usuario, fecha_registro(sort: Desc)], map: "ix_bitacora_recalculo_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model catalogo_indicadores {
+  indicador              indicador_enum           @id
+  rf                     String                   @unique(map: "uq_catalogo_indicadores_rf") @db.VarChar(10)
+  nombre                 String                   @db.VarChar(120)
+  catalogo_logros        catalogo_logros[]
+  dependencias_recalculo dependencias_recalculo[]
+  estado_indicadores     estado_indicadores[]
+  reglas_calculo         reglas_calculo?
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model catalogo_logros {
+  codigo_logro         String               @id @db.VarChar(10)
+  nombre               String               @db.VarChar(120)
+  condicion            String
+  indicador_base       indicador_enum
+  rf_base              String               @db.VarChar(60)
+  activo               Boolean              @default(true)
+  catalogo_indicadores catalogo_indicadores @relation(fields: [indicador_base], references: [indicador], onUpdate: NoAction, map: "fk_catalogo_logros_indicador")
+  hitos_logro          hitos_logro[]
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cierres_unidad {
+  id_usuario              String                   @db.Uuid
+  id_unidad_temporal      String                   @db.Uuid
+  orden_unidad            Int
+  fecha_cierre            DateTime                 @default(now()) @db.Timestamptz(6)
+  racha_al_cierre         Int                      @default(0)
+  id_ejecucion            String?                  @db.Uuid
+  ejecuciones_programadas ejecuciones_programadas? @relation(fields: [id_ejecucion], references: [id_ejecucion], onDelete: Restrict, onUpdate: NoAction, map: "fk_cierres_unidad_ejecucion")
+  unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_cierres_unidad_unidad")
+  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_cierres_unidad_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_cierres_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cola_recalculo {
+  id_trabajo          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario          String               @unique(map: "uq_cola_recalculo_en_espera", where: raw("(estado = ANY (ARRAY['PENDIENTE'::seguimiento.estado_trabajo_enum, 'ERROR_REINTENTO'::seguimiento.estado_trabajo_enum]))")) @db.Uuid
+  fuentes             fuente_evento_enum[]
+  ids_registro_origen String[]             @default([]) @db.Uuid
+  estado              estado_trabajo_enum  @default(PENDIENTE)
+  intentos            Int                  @default(0)
+  disponible_desde    DateTime             @default(now()) @db.Timestamptz(6)
+  reclamado_en        DateTime?            @db.Timestamptz(6)
+  ultimo_error        String?              @db.VarChar(1000)
+  fecha_creacion      DateTime             @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion DateTime             @default(now()) @db.Timestamptz(6)
+  usuarios            usuarios             @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_cola_recalculo_usuario")
+
+  @@index([disponible_desde, id_trabajo], map: "ix_cola_recalculo_disponibles", where: raw("(estado = ANY (ARRAY['PENDIENTE'::seguimiento.estado_trabajo_enum, 'ERROR_REINTENTO'::seguimiento.estado_trabajo_enum]))"))
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model craving_unidad {
+  id_usuario              String                   @db.Uuid
+  id_unidad_temporal      String                   @db.Uuid
+  promedio                Decimal?                 @db.Decimal(3, 2)
+  causa_promedio          causa_no_calculada_enum?
+  tendencia               tendencia_enum
+  variacion_porcentual    Decimal?                 @db.Decimal(7, 2)
+  causa_tendencia         causa_no_calculada_enum?
+  n_diario                Int                      @default(0)
+  n_chat                  Int                      @default(0)
+  total_registros         Int                      @default(0)
+  version_regla           String                   @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_craving_unidad_regla")
+  unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_craving_unidad_unidad")
+  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_craving_unidad_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_craving_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dependencias_recalculo {
+  indicador            indicador_enum
+  fuente_evento        fuente_evento_enum
+  orden_ejecucion      Int                  @db.SmallInt
+  catalogo_indicadores catalogo_indicadores @relation(fields: [indicador], references: [indicador], onUpdate: NoAction, map: "fk_dependencias_recalculo_indicador")
+
+  @@id([indicador, fuente_evento], map: "pk_dependencias_recalculo")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model distribuciones_emocionales {
+  id_distribucion          String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario               String                   @db.Uuid
+  periodo_agrupacion       periodo_agrupacion_enum
+  periodo_referencia       String                   @db.VarChar(40)
+  distribucion             Json
+  estado_predominante      String[]
+  causa_predominante       causa_no_calculada_enum?
+  total_entradas           Int                      @default(0)
+  total_entradas_excluidas Int                      @default(0)
+  version_regla            String                   @db.VarChar(20)
+  parametros_usados        Json
+  referencia_datos_fuente  Json
+  timestamp_calculo        DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion      DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo           reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_distribuciones_emocionales_regla")
+  usuarios                 usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_distribuciones_emocionales_usuario")
+
+  @@unique([id_usuario, periodo_agrupacion, periodo_referencia], map: "uq_distribuciones_emocionales_periodo")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ejecuciones_programadas {
+  id_ejecucion                      String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fecha_ejecucion                   DateTime              @db.Date
+  estado                            estado_ejecucion_enum @unique(map: "uq_ejecuciones_programadas_en_curso", where: raw("(estado = 'EN_CURSO'::seguimiento.estado_ejecucion_enum)")) @default(EN_CURSO)
+  fecha_inicio                      DateTime              @default(now()) @db.Timestamptz(6)
+  fecha_fin                         DateTime?             @db.Timestamptz(6)
+  usuarios_procesados               Int                   @default(0)
+  usuarios_omitidos                 Int                   @default(0)
+  usuarios_fallidos                 Int                   @default(0)
+  sesiones_abandonadas_consolidadas Int                   @default(0)
+  unidades_cerradas                 Int                   @default(0)
+  registros_retroetiquetados        Int                   @default(0)
+  fallos                            Json                  @default("[]")
+  fecha_actualizacion               DateTime              @default(now()) @db.Timestamptz(6)
+  cierres_unidad                    cierres_unidad[]
+  ejecuciones_usuario               ejecuciones_usuario[]
+
+  @@index([fecha_ejecucion(sort: Desc)], map: "ix_ejecuciones_programadas_fecha")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ejecuciones_usuario {
+  id_usuario               String                  @db.Uuid
+  fecha_ejecucion          DateTime                @db.Date
+  id_ejecucion             String                  @db.Uuid
+  resultado                estado_recalculo_enum
+  detalle_error            String?                 @db.VarChar(1000)
+  ultima_ejecucion_exitosa DateTime?               @db.Timestamptz(6)
+  fecha_registro           DateTime                @default(now()) @db.Timestamptz(6)
+  ejecuciones_programadas  ejecuciones_programadas @relation(fields: [id_ejecucion], references: [id_ejecucion], onUpdate: NoAction, map: "fk_ejecuciones_usuario_ejecucion")
+  usuarios                 usuarios                @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_ejecuciones_usuario_usuario")
+
+  @@id([id_usuario, fecha_ejecucion], map: "pk_ejecuciones_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model entradas_diario {
+  id_entrada                String                    @id @db.Uuid
+  id_usuario                String?                   @db.Uuid
+  codigo_estado             String                    @db.VarChar
+  version_catalogo_estado   Int
+  nivel_deseo_consumo       Int?                      @db.SmallInt
+  deseo_no_seguro           Boolean                   @default(false)
+  fecha_hora_registro       DateTime                  @db.Timestamptz(6)
+  fecha_local               DateTime?                 @default(dbgenerated("seguimiento.fn_dia_local(fecha_hora_registro)")) @db.Date
+  franja_horaria            franja_horaria_enum?      @default(dbgenerated("seguimiento.fn_franja_horaria(fecha_hora_registro)"))
+  dia_semana                dia_semana_enum?          @default(dbgenerated("seguimiento.fn_dia_semana(fecha_hora_registro)"))
+  id_unidad_temporal        String?                   @db.Uuid
+  estado_unidad             estado_unidad_enum
+  en_pausa                  Boolean                   @default(false)
+  anonimizada               Boolean                   @default(false)
+  fecha_anonimizacion       DateTime?                 @db.Timestamptz(6)
+  fecha_consolidacion       DateTime                  @default(now()) @db.Timestamptz(6)
+  entradas                  entradas                  @relation(fields: [id_entrada], references: [id_entrada], onDelete: Cascade, onUpdate: NoAction, map: "fk_entradas_diario_entrada")
+  catalogo_estado_emocional catalogo_estado_emocional @relation(fields: [version_catalogo_estado, codigo_estado], references: [version_catalogo, codigo_estado], onUpdate: NoAction, map: "fk_entradas_diario_estado")
+  unidades_temporales       unidades_temporales?      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_entradas_diario_unidad")
+  usuarios                  usuarios?                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_entradas_diario_usuario")
+
+  @@index([fecha_hora_registro], map: "ix_entradas_diario_provisional", where: raw("(estado_unidad = 'PROVISIONAL'::seguimiento.estado_unidad_enum)"))
+  @@index([id_unidad_temporal], map: "ix_entradas_diario_unidad")
+  @@index([id_usuario, fecha_local], map: "ix_entradas_diario_usuario_dia")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model episodios_craving {
+  id_alerta               String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario              String                          @db.Uuid
+  tipo_alerta             Unsupported("tipo_alerta_enum") @default(dbgenerated("'CRAVING_ELEVADO'::administrativo.tipo_alerta_enum"))
+  origen                  origen_episodio_enum
+  id_registro_origen      String                          @unique(map: "uq_episodios_craving_origen") @db.Uuid
+  nivel                   Decimal                         @db.Decimal(3, 2)
+  nivel_original          Decimal?                        @db.Decimal(4, 2)
+  umbral                  Decimal?                        @db.Decimal(3, 2)
+  fecha_episodio          DateTime                        @db.Timestamptz(6)
+  fecha_local             DateTime?                       @default(dbgenerated("seguimiento.fn_dia_local(fecha_episodio)")) @db.Date
+  id_unidad_temporal      String?                         @db.Uuid
+  estado_unidad           estado_unidad_enum
+  version_regla           String                          @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                        @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo                  @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_episodios_craving_regla")
+  unidades_temporales     unidades_temporales?            @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_episodios_craving_unidad")
+  usuarios                usuarios                        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_episodios_craving_usuario")
+
+  @@index([id_usuario, id_unidad_temporal], map: "ix_episodios_craving_unidad")
+  @@index([id_usuario, fecha_episodio(sort: Desc)], map: "ix_episodios_craving_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model estado_indicadores {
+  id_usuario                   String                @db.Uuid
+  indicador                    indicador_enum
+  estado                       estado_indicador_enum
+  fecha_ultimo_calculo_exitoso DateTime?             @db.Timestamptz(6)
+  fecha_ultimo_intento         DateTime              @default(now()) @db.Timestamptz(6)
+  ultimo_error                 String?               @db.VarChar(1000)
+  version_regla                String?               @db.VarChar(20)
+  fecha_actualizacion          DateTime              @default(now()) @db.Timestamptz(6)
+  catalogo_indicadores         catalogo_indicadores  @relation(fields: [indicador], references: [indicador], onUpdate: NoAction, map: "fk_estado_indicadores_indicador")
+  reglas_calculo               reglas_calculo?       @relation(fields: [version_regla], references: [version_regla], onDelete: Restrict, onUpdate: NoAction, map: "fk_estado_indicadores_regla")
+  usuarios                     usuarios              @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_estado_indicadores_usuario")
+
+  @@id([id_usuario, indicador], map: "pk_estado_indicadores")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model frecuencias_diarias {
+  id_usuario              String                       @db.Uuid
+  fecha_dia_local         DateTime                     @db.Date
+  valor                   Int
+  tipo_reporte            tipo_reporte_frecuencia_enum
+  id_sesion_origen        String                       @db.Uuid
+  id_interaccion_origen   String                       @db.Uuid
+  multiples_reportes      Boolean                      @default(false)
+  id_unidad_temporal      String?                      @db.Uuid
+  estado_unidad           estado_unidad_enum
+  version_regla           String                       @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                     @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                     @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo               @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_frecuencias_diarias_regla")
+  sesiones_chat           sesiones_chat                @relation(fields: [id_sesion_origen], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_frecuencias_diarias_sesion")
+  unidades_temporales     unidades_temporales?         @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_frecuencias_diarias_unidad")
+  usuarios                usuarios                     @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_frecuencias_diarias_usuario")
+
+  @@id([id_usuario, fecha_dia_local], map: "pk_frecuencias_diarias")
+  @@index([id_usuario, id_unidad_temporal], map: "ix_frecuencias_diarias_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model frecuencias_unidad {
+  id_usuario                    String                   @db.Uuid
+  id_unidad_temporal            String                   @db.Uuid
+  promedio                      Decimal?                 @db.Decimal(6, 2)
+  dias_con_reporte              Int                      @default(0)
+  dias_sin_reporte              Int                      @default(0)
+  registros_excluidos_por_rango Int                      @default(0)
+  estado_calculo                estado_calculo_enum
+  causa                         causa_no_calculada_enum?
+  version_regla                 String                   @db.VarChar(20)
+  parametros_usados             Json
+  referencia_datos_fuente       Json
+  timestamp_calculo             DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion           DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo                reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_frecuencias_unidad_regla")
+  unidades_temporales           unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_frecuencias_unidad_unidad")
+  usuarios                      usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_frecuencias_unidad_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_frecuencias_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model hitos_logro {
+  id_hito                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario              String               @db.Uuid
+  codigo_logro            String               @db.VarChar(10)
+  fecha_cumplimiento      DateTime             @db.Timestamptz(6)
+  condicion_snapshot      String
+  indicador_base          indicador_enum
+  valor_alcanzado         Decimal?             @db.Decimal
+  id_unidad_temporal      String?              @db.Uuid
+  version_regla           String               @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime             @db.Timestamptz(6)
+  catalogo_logros         catalogo_logros      @relation(fields: [codigo_logro], references: [codigo_logro], onUpdate: NoAction, map: "fk_hitos_logro_logro")
+  reglas_calculo          reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_hitos_logro_regla")
+  unidades_temporales     unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_hitos_logro_unidad")
+  usuarios                usuarios             @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_hitos_logro_usuario")
+
+  @@unique([id_usuario, codigo_logro], map: "uq_hitos_logro_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model inactividad {
+  id_alerta                String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario               String                          @unique(map: "uq_inactividad_activa", where: raw("(estado_senal = 'ACTIVA'::seguimiento.estado_senal_enum)")) @db.Uuid
+  tipo_alerta              Unsupported("tipo_alerta_enum") @default(dbgenerated("'INACTIVIDAD'::administrativo.tipo_alerta_enum"))
+  estado_senal             estado_senal_enum               @default(ACTIVA)
+  dias_inactivo            Int
+  fecha_ultima_interaccion DateTime                        @db.Date
+  fecha_deteccion          DateTime                        @default(now()) @db.Timestamptz(6)
+  fecha_ultima_evaluacion  DateTime                        @db.Date
+  fecha_resolucion         DateTime?                       @db.Timestamptz(6)
+  umbral_usado             Int
+  id_unidad_temporal       String?                         @db.Uuid
+  estado_unidad            estado_unidad_enum
+  version_regla            String                          @db.VarChar(20)
+  parametros_usados        Json
+  referencia_datos_fuente  Json
+  timestamp_calculo        DateTime                        @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion      DateTime                        @default(now()) @db.Timestamptz(6)
+  reglas_calculo           reglas_calculo                  @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_inactividad_regla")
+  unidades_temporales      unidades_temporales?            @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_inactividad_unidad")
+  usuarios                 usuarios                        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_inactividad_usuario")
+
+  @@index([id_usuario, fecha_deteccion(sort: Desc)], map: "ix_inactividad_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model niveles_progreso {
+  id_usuario              String                   @db.Uuid
+  id_unidad_temporal      String                   @db.Uuid
+  nivel                   nivel_progreso_enum
+  causa                   causa_no_calculada_enum?
+  puntaje                 Decimal?                 @db.Decimal(5, 2)
+  rangos_aplicados        Json
+  version_regla           String                   @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  puntajes_progreso       puntajes_progreso        @relation(fields: [id_usuario, id_unidad_temporal], references: [id_usuario, id_unidad_temporal], onDelete: Cascade, onUpdate: NoAction, map: "fk_niveles_progreso_puntaje")
+  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_niveles_progreso_regla")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_niveles_progreso")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model seguimiento_parametros {
+  tipo_parametro       tipo_parametro_enum    @id
+  valor                Json
+  unidad_medida        String                 @db.VarChar(40)
+  rf_origen            String                 @db.VarChar(40)
+  version              Int                    @default(1)
+  actualizado_por      String?                @db.Uuid
+  fecha_actualizacion  DateTime               @default(now()) @db.Timestamptz(6)
+  usuarios             usuarios?              @relation(fields: [actualizado_por], references: [id_usuario], onDelete: Restrict, onUpdate: NoAction, map: "fk_parametros_actualizado_por")
+  parametros_historial parametros_historial[]
+
+  @@map("parametros")
+  @@schema("seguimiento")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model parametros_historial {
+  id_historial    BigInt                 @id @default(autoincrement())
+  tipo_parametro  tipo_parametro_enum
+  valor_anterior  Json
+  valor_nuevo     Json
+  version         Int
+  actualizado_por String                 @db.Uuid
+  fecha_cambio    DateTime               @default(now()) @db.Timestamptz(6)
+  usuarios        usuarios               @relation(fields: [actualizado_por], references: [id_usuario], onUpdate: NoAction, map: "fk_parametros_historial_actualizado_por")
+  parametros      seguimiento_parametros @relation(fields: [tipo_parametro], references: [tipo_parametro], onUpdate: NoAction, map: "fk_parametros_historial_tipo")
+
+  @@index([tipo_parametro, fecha_cambio(sort: Desc)], map: "ix_parametros_historial_tipo")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model patrones_craving {
+  id_usuario                 String                   @id @db.Uuid
+  patron_hora_pico           franja_horaria_enum[]
+  promedio_craving_hora_pico Decimal?                 @db.Decimal(3, 2)
+  patron_dia_pico            dia_semana_enum[]
+  promedio_craving_dia_pico  Decimal?                 @db.Decimal(3, 2)
+  total_entradas_validas     Int                      @default(0)
+  total_entradas_excluidas   Int                      @default(0)
+  estado_calculo             estado_calculo_enum
+  causa                      causa_no_calculada_enum?
+  version_regla              String                   @db.VarChar(20)
+  parametros_usados          Json
+  referencia_datos_fuente    Json
+  timestamp_calculo          DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion        DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo             reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_patrones_craving_regla")
+  usuarios                   usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_patrones_craving_usuario")
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plantillas_retroalimentacion {
+  nivel               nivel_progreso_enum   @unique(map: "uq_plantillas_retroalimentacion_vigente", where: raw("vigente"))
+  version             Int
+  texto               String
+  vigente             Boolean               @default(true)
+  fecha_creacion      DateTime              @default(now()) @db.Timestamptz(6)
+  retroalimentaciones retroalimentaciones[]
+
+  @@id([nivel, version], map: "pk_plantillas_retroalimentacion")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model puntajes_progreso {
+  id_usuario              String                   @db.Uuid
+  id_unidad_temporal      String                   @db.Uuid
+  puntaje                 Decimal?                 @db.Decimal(5, 2)
+  causa                   causa_no_calculada_enum?
+  valor_consumo           Decimal?                 @db.Decimal(5, 2)
+  valor_adherencia        Decimal?                 @db.Decimal(5, 2)
+  valor_emocional         Decimal?                 @db.Decimal(5, 2)
+  pesos_utilizados        Json
+  tabla_puntaje_utilizada Json
+  indicadores_incluidos   String[]                 @default([])
+  version_regla           String                   @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  niveles_progreso        niveles_progreso?
+  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_puntajes_progreso_regla")
+  unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_puntajes_progreso_unidad")
+  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_puntajes_progreso_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_puntajes_progreso")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model rachas {
+  id_usuario              String                    @id @db.Uuid
+  racha_activa            Int                       @default(0)
+  estado_racha            estado_racha_enum
+  maximo_historico_racha  Int                       @default(0)
+  fecha_ultimo_consumo    DateTime?                 @db.Date
+  fecha_ultima_ruptura    DateTime?                 @db.Date
+  causa_ultima_ruptura    causa_ruptura_racha_enum?
+  dias_ausencia_en_racha  Int                       @default(0)
+  ultimo_dia_evaluado     DateTime?                 @db.Date
+  id_registro_origen      String?                   @db.Uuid
+  version_regla           String                    @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                  @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                  @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo            @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_rachas_regla")
+  usuarios                usuarios                  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_rachas_usuario")
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model reglas_calculo {
+  version_regla                String                         @id @db.VarChar(20)
+  indicador                    indicador_enum                 @unique(map: "uq_reglas_calculo_vigente", where: raw("vigente"))
+  vigente                      Boolean                        @default(true)
+  fecha_creacion               DateTime                       @default(now()) @db.Timestamptz(6)
+  adherencia_global            adherencia_global[]
+  adherencia_sesiones          adherencia_sesiones[]
+  asociaciones_emocion_craving asociaciones_emocion_craving[]
+  craving_unidad               craving_unidad[]
+  distribuciones_emocionales   distribuciones_emocionales[]
+  episodios_craving            episodios_craving[]
+  estado_indicadores           estado_indicadores[]
+  frecuencias_diarias          frecuencias_diarias[]
+  frecuencias_unidad           frecuencias_unidad[]
+  hitos_logro                  hitos_logro[]
+  inactividad                  inactividad[]
+  niveles_progreso             niveles_progreso[]
+  patrones_craving             patrones_craving[]
+  puntajes_progreso            puntajes_progreso[]
+  rachas                       rachas[]
+  catalogo_indicadores         catalogo_indicadores           @relation(fields: [indicador], references: [indicador], onUpdate: NoAction, map: "fk_reglas_calculo_indicador")
+  retroalimentaciones          retroalimentaciones[]
+  tendencias_consumo           tendencias_consumo[]
+  uso_diario                   uso_diario[]
+  vista_cohorte                vista_cohorte[]
+
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model retroalimentaciones {
+  id_retroalimentacion         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario                   String                       @db.Uuid
+  id_unidad_temporal           String                       @db.Uuid
+  nivel                        nivel_progreso_enum
+  version_plantilla            Int
+  mensaje                      String
+  version_regla                String                       @db.VarChar(20)
+  parametros_usados            Json
+  referencia_datos_fuente      Json
+  timestamp_calculo            DateTime                     @db.Timestamptz(6)
+  plantillas_retroalimentacion plantillas_retroalimentacion @relation(fields: [nivel, version_plantilla], references: [nivel, version], onUpdate: NoAction, map: "fk_retroalimentaciones_plantilla")
+  reglas_calculo               reglas_calculo               @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_retroalimentaciones_regla")
+  unidades_temporales          unidades_temporales          @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_retroalimentaciones_unidad")
+  usuarios                     usuarios                     @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_retroalimentaciones_usuario")
+
+  @@unique([id_usuario, id_unidad_temporal], map: "uq_retroalimentaciones_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model senales_racha {
+  id_senal           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario         String    @db.Uuid
+  fecha_dia_ausencia DateTime  @db.Date
+  racha_en_pausa     Int
+  fecha_creacion     DateTime  @default(now()) @db.Timestamptz(6)
+  consumida_en       DateTime? @db.Timestamptz(6)
+  usuarios           usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_senales_racha_usuario")
+
+  @@unique([id_usuario, fecha_dia_ausencia], map: "uq_senales_racha_dia")
+  @@index([fecha_creacion], map: "ix_senales_racha_pendientes", where: raw("(consumida_en IS NULL)"))
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model sesiones_chat {
+  id_sesion           String                    @id @db.Uuid
+  id_usuario          String                    @db.Uuid
+  tipo_sesion         tipo_sesion_enum
+  estado_cierre       estado_cierre_sesion_enum
+  origen              origen_consolidacion_enum
+  modalidad           modalidad_enum
+  tipo_dependencia    tipo_dependencia_enum?
+  tipo_craving        tipo_craving_enum?
+  fecha_inicio        DateTime                  @db.Timestamptz(6)
+  fecha_fin           DateTime                  @db.Timestamptz(6)
+  total_variables     Int                       @default(0)
+  id_unidad_temporal  String?                   @db.Uuid
+  estado_unidad       estado_unidad_enum
+  en_pausa            Boolean                   @default(false)
+  fecha_creacion      DateTime                  @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion DateTime                  @default(now()) @db.Timestamptz(6)
+  frecuencias_diarias frecuencias_diarias[]
+  sesiones            chat_sesiones             @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_sesion")
+  unidades_temporales unidades_temporales?      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_sesiones_chat_unidad")
+  usuarios            usuarios                  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_usuario")
+  variables_sesion    variables_sesion[]
+
+  @@index([fecha_inicio], map: "ix_sesiones_chat_provisional", where: raw("(estado_unidad = 'PROVISIONAL'::seguimiento.estado_unidad_enum)"))
+  @@index([id_unidad_temporal], map: "ix_sesiones_chat_unidad")
+  @@index([id_usuario, fecha_inicio], map: "ix_sesiones_chat_usuario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tendencias_consumo {
+  id_tendencia            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario              String                   @db.Uuid
+  id_unidad_temporal      String                   @db.Uuid
+  tendencia               tendencia_enum
+  variacion_porcentual    Decimal?                 @db.Decimal(7, 2)
+  causa                   causa_no_calculada_enum?
+  origen_referencia       origen_referencia_enum?
+  promedio_actual         Decimal?                 @db.Decimal(6, 2)
+  promedio_referencia     Decimal?                 @db.Decimal(6, 2)
+  tipo_valor              tipo_valor_enum          @default(PROVISIONAL)
+  version_regla           String                   @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                 @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_tendencias_consumo_regla")
+  unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_tendencias_consumo_unidad")
+  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_tendencias_consumo_usuario")
+
+  @@unique([id_usuario, id_unidad_temporal], map: "uq_tendencias_consumo_unidad")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model uso_diario {
+  id_usuario              String                       @db.Uuid
+  id_unidad_temporal      String                       @db.Uuid
+  frecuencia_uso          Int                          @default(0)
+  porcentaje              Decimal?                     @db.Decimal(4, 1)
+  referencia_utilizada    referencia_cumplimiento_enum
+  marca_temporal_fuente   DateTime?                    @db.Timestamptz(6)
+  estado_calculo          estado_calculo_enum
+  causa                   causa_no_calculada_enum?
+  version_regla           String                       @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime                     @db.Timestamptz(6)
+  fecha_actualizacion     DateTime                     @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo               @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_uso_diario_regla")
+  unidades_temporales     unidades_temporales          @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_uso_diario_unidad")
+  usuarios                usuarios                     @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_uso_diario_usuario")
+
+  @@id([id_usuario, id_unidad_temporal], map: "pk_uso_diario")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model variables_sesion {
+  id_interaccion        String                 @db.Uuid
+  indice_elemento       Int                    @default(0) @db.SmallInt
+  id_sesion             String                 @db.Uuid
+  id_usuario            String                 @db.Uuid
+  codigo_variable       String                 @db.VarChar(60)
+  valor                 Json
+  valor_numerico        Decimal?               @default(dbgenerated("\nCASE\n    WHEN (jsonb_typeof(valor) = 'number'::text) THEN ((valor #>> '{}'::text[]))::numeric\n    ELSE NULL::numeric\nEND")) @db.Decimal
+  valor_normalizado     Decimal?               @default(dbgenerated("\nCASE\n    WHEN (((codigo_variable)::text = 'NIVEL_CRAVING'::text) AND (jsonb_typeof(valor) = 'number'::text)) THEN seguimiento.fn_normalizar_craving_chat(((valor #>> '{}'::text[]))::numeric)\n    ELSE NULL::numeric\nEND")) @db.Decimal(3, 2)
+  fuera_de_rango        Boolean                @default(false)
+  timestamp_interaccion DateTime               @db.Timestamptz(6)
+  fecha_creacion_origen DateTime               @db.Timestamptz(6)
+  fecha_dia_local       DateTime               @db.Date
+  fecha_corregida       Boolean                @default(false)
+  estado_etiquetado     estado_etiquetado_enum
+  id_unidad_temporal    String?                @db.Uuid
+  estado_unidad         estado_unidad_enum
+  en_pausa              Boolean                @default(false)
+  fecha_creacion        DateTime               @default(now()) @db.Timestamptz(6)
+  taxonomia_variables   taxonomia_variables    @relation(fields: [codigo_variable], references: [codigo], onUpdate: NoAction, map: "fk_variables_sesion_codigo")
+  interacciones         interacciones          @relation(fields: [id_interaccion], references: [id_interaccion], onDelete: Cascade, onUpdate: NoAction, map: "fk_variables_sesion_interaccion")
+  sesiones_chat         sesiones_chat          @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_variables_sesion_sesion")
+  unidades_temporales   unidades_temporales?   @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_variables_sesion_unidad")
+  usuarios              usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_variables_sesion_usuario")
+
+  @@id([id_interaccion, indice_elemento], map: "pk_variables_sesion")
+  @@index([id_sesion], map: "ix_variables_sesion_sesion")
+  @@index([id_unidad_temporal], map: "ix_variables_sesion_unidad")
+  @@index([id_usuario, codigo_variable, timestamp_interaccion], map: "ix_variables_sesion_usuario_codigo")
+  @@index([id_usuario, fecha_dia_local], map: "ix_variables_sesion_usuario_dia")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model vista_cohorte {
+  id_vista                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_cohorte              String               @db.Uuid
+  id_unidad_temporal      String?              @db.Uuid
+  modalidad               modalidad_enum?
+  total_participantes     Int                  @default(0)
+  distribucion_niveles    Json                 @default("{}")
+  adherencia_promedio     Decimal?             @db.Decimal(4, 1)
+  alertas_pendientes      Json                 @default("{}")
+  version_regla           String               @db.VarChar(20)
+  parametros_usados       Json
+  referencia_datos_fuente Json
+  timestamp_calculo       DateTime             @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion     DateTime             @default(now()) @db.Timestamptz(6)
+  reglas_calculo          reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
+  unidades_temporales     unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
+
+  @@unique([id_cohorte, id_unidad_temporal, modalidad], map: "uq_vista_cohorte_segmento")
+  @@schema("seguimiento")
 }
 
 enum estado_aplicacion_enum {
@@ -1450,4 +2308,271 @@ enum tipo_supresion_enum {
   SUPRESION_TOTAL
 
   @@schema("diario")
+}
+
+enum causa_no_calculada_enum {
+  DATOS_INSUFICIENTES
+  PERIODO_SIN_REFERENCIA
+  AUSENCIA_CRAVING_SIGNIFICATIVO
+  SIN_CATEGORIAS_DEFINIDAS
+  SIN_SESIONES_PROGRAMADAS
+  SIN_UNIDAD_TEMPORAL
+  INDICADORES_FUENTE_NO_DISPONIBLES
+  MODULO_DESACTIVADO
+  SIN_CAPITULO_ASIGNADO
+  FUENTE_NO_DISPONIBLE
+  OPT_OUT
+  SIN_NOTIFICACIONES_ENTREGADAS
+
+  @@schema("seguimiento")
+}
+
+enum causa_ruptura_racha_enum {
+  CONSUMO
+  AUSENCIA_PROLONGADA
+
+  @@schema("seguimiento")
+}
+
+enum dia_semana_enum {
+  LUNES
+  MARTES
+  MIERCOLES
+  JUEVES
+  VIERNES
+  SABADO
+  DOMINGO
+
+  @@schema("seguimiento")
+}
+
+enum estado_calculo_enum {
+  CALCULADA
+  NO_CALCULADA
+
+  @@schema("seguimiento")
+}
+
+enum estado_cierre_sesion_enum {
+  COMPLETADA
+  ABANDONADA
+
+  @@schema("seguimiento")
+}
+
+enum estado_ejecucion_enum {
+  EN_CURSO
+  COMPLETADA
+  FALLIDA
+
+  @@schema("seguimiento")
+}
+
+enum estado_indicador_enum {
+  ACTUALIZADO
+  CALCULANDO
+  ERROR_CALCULO
+  DESACTUALIZADO
+
+  @@schema("seguimiento")
+}
+
+enum estado_racha_enum {
+  ACTIVA
+  EN_PAUSA
+  SIN_RACHA
+
+  @@schema("seguimiento")
+}
+
+enum estado_recalculo_enum {
+  EXITOSO
+  PARCIAL
+  FALLIDO
+
+  @@schema("seguimiento")
+}
+
+enum estado_senal_enum {
+  ACTIVA
+  RESUELTA
+
+  @@schema("seguimiento")
+}
+
+enum estado_trabajo_enum {
+  PENDIENTE
+  EN_PROCESO
+  COMPLETADO
+  ERROR_REINTENTO
+
+  @@schema("seguimiento")
+}
+
+enum estado_unidad_enum {
+  ASIGNADA
+  SIN_CRONOGRAMA
+  PROVISIONAL
+  PROGRAMA_COMPLETADO
+
+  @@schema("seguimiento")
+}
+
+enum franja_horaria_enum {
+  MADRUGADA
+  MANANA
+  TARDE
+  NOCHE
+
+  @@schema("seguimiento")
+}
+
+enum fuente_evento_enum {
+  NUEVA_SESION_CHAT
+  SOS_ACTIVADO
+  NUEVA_ENTRADA_DIARIO
+  RECALCULO_PROGRAMADO
+  CIERRE_UNIDAD
+  DESCONOCIDA
+
+  @@schema("seguimiento")
+}
+
+enum indicador_enum {
+  FRECUENCIA_CONSUMO
+  TENDENCIA_CONSUMO
+  RACHA
+  PATRONES_CRAVING
+  DISTRIBUCION_EMOCIONAL
+  CRAVING_UNIDAD
+  EPISODIOS_CRAVING
+  ASOCIACION_EMOCION_CRAVING
+  ADHERENCIA_SESIONES
+  USO_DIARIO
+  ADHERENCIA_GLOBAL
+  INACTIVIDAD
+  PUNTAJE_PROGRESO
+  NIVEL_PROGRESO
+  LOGROS
+  RETROALIMENTACION
+  VISTA_COHORTE
+
+  @@schema("seguimiento")
+}
+
+enum nivel_progreso_enum {
+  INICIAL
+  EN_AVANCE
+  AVANZADO
+  CONSOLIDADO
+  NO_CLASIFICABLE
+
+  @@schema("seguimiento")
+}
+
+enum origen_consolidacion_enum {
+  CIERRE_SESION
+  SOS
+  ABANDONO
+
+  @@schema("seguimiento")
+}
+
+enum origen_episodio_enum {
+  DIARIO
+  CHAT
+  SOS
+
+  @@schema("seguimiento")
+}
+
+enum origen_referencia_enum {
+  UNIDAD_ANTERIOR
+  LINEA_BASE
+
+  @@schema("seguimiento")
+}
+
+enum periodo_agrupacion_enum {
+  DIARIO
+  SEMANAL
+  MENSUAL
+  POR_UNIDAD_CRONOGRAMA
+
+  @@schema("seguimiento")
+}
+
+enum referencia_cumplimiento_enum {
+  OPTIMO
+  MINIMO
+
+  @@schema("seguimiento")
+}
+
+enum resultado_consolidacion_enum {
+  EXITOSA
+  SIN_CAMBIOS
+  OMITIDA
+  FALLIDA
+
+  @@schema("seguimiento")
+}
+
+enum tendencia_enum {
+  REDUCCION
+  ESTABLE
+  INCREMENTO
+  NO_CALCULADA
+
+  @@schema("seguimiento")
+}
+
+enum tipo_parametro_enum {
+  CRAVING_ELEVADO
+  INACTIVIDAD
+  AUSENCIA_RUPTURA_RACHA
+  NIVEL_CRAVING_SOS
+  CLASIFICACION_PROGRESO
+  UMBRAL_TENDENCIA
+  RANGO_FRECUENCIA_DIARIA
+  MINIMO_ENTRADAS_ANALISIS
+  PESOS_ADHERENCIA
+  PESOS_PROGRESO
+  PUNTAJE_EMOCIONAL
+  REFERENCIA_CUMPLIMIENTO_DIARIO
+  HORAS_ABANDONO_SESION
+
+  @@schema("seguimiento")
+}
+
+enum tipo_proceso_enum {
+  CONSOLIDACION_CHAT
+  CONSOLIDACION_DIARIO
+  RECALCULO
+  DETECCION_ALERTA
+  PROCESO_PROGRAMADO
+  VERIFICACION_REPRODUCIBILIDAD
+
+  @@schema("seguimiento")
+}
+
+enum tipo_reporte_frecuencia_enum {
+  EXPLICITO_POSITIVO
+  EXPLICITO_CERO
+
+  @@schema("seguimiento")
+}
+
+enum tipo_sesion_enum {
+  REGULAR
+  SOS
+
+  @@schema("seguimiento")
+}
+
+enum tipo_valor_enum {
+  PROVISIONAL
+  DEFINITIVO
+
+  @@schema("seguimiento")
 }
