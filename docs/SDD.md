@@ -457,6 +457,7 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
 | [`CONTRATO_HU395_DIARIO_REGISTRO.md`](CONTRATO_HU395_DIARIO_REGISTRO.md) | HU #395 (RF-40, RF-42, RF-44, RF-45, RF-103) | v0.1 borrador, pendiente de merge PR #106 | `GET /diario/configuracion`, `GET /diario/catalogos/estados-emocionales` y `POST /diario/entradas`. Documentado desde el SHA `e5359d76`; difiere del contrato de Taiga (ver su sección de diferencias). |
+| Sin documento propio (contrato en el PR) | RF-41 (con RF-22 y RF-40) | Implementada en `feat/m02-41-guias-escritura-diario`, pendiente de PR | `GET /diario/guias`: guías = recursos `TEXTO` con destino `DIARIO` de la unidad temporal actual (puerto `GuiasDiarioPort` de cronograma), en orden de contenido y bloque, recortadas a `max_guias_visualizar`. Sin unidad o sin guías, o si falla el cronograma: 200 con `items: []` (opcionales). `tipo` siempre `PREGUNTA` hasta que el banco guarde el tipo. Sin consentimiento: 403 `DIARIO_CONSENTIMIENTO_NO_VIGENTE`. |
 
 ### 9.6 Módulo por confirmar
 

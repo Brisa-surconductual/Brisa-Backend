@@ -16,6 +16,7 @@ import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { RegistroEntradaDiarioDtoRequest } from '../../application/dto/registro-entrada-diario.dto-request';
 import { ConsultarConfiguracionDiarioUseCase } from '../../application/use-cases/consultar-configuracion-diario.use-case';
+import { ConsultarGuiasDiarioUseCase } from '../../application/use-cases/consultar-guias-diario.use-case';
 import { ConsultarEstadosEmocionalesUseCase } from '../../application/use-cases/consultar-estados-emocionales.use-case';
 import { RegistrarEntradaDiarioUseCase } from '../../application/use-cases/registrar-entrada-diario.use-case';
 import { RegistroDiarioFilter } from '../filters/registro-diario.filter';
@@ -28,6 +29,7 @@ export class RegistroDiarioController {
   constructor(
     private readonly consultarConfiguracion: ConsultarConfiguracionDiarioUseCase,
     private readonly consultarEstados: ConsultarEstadosEmocionalesUseCase,
+    private readonly consultarGuias: ConsultarGuiasDiarioUseCase,
     private readonly registrarEntrada: RegistrarEntradaDiarioUseCase,
   ) {}
 
@@ -45,6 +47,13 @@ export class RegistroDiarioController {
     return this.consultarEstados.execute(
       request.autenticacion.sesion.id_usuario,
     );
+  }
+
+  // RF-41: guías de escritura opcionales de la unidad temporal actual.
+  @Get('guias')
+  @Header('Cache-Control', 'no-store')
+  guias(@Req() request: AuthenticatedSessionRequest) {
+    return this.consultarGuias.execute(request.autenticacion.sesion.id_usuario);
   }
 
   @Post('entradas')
