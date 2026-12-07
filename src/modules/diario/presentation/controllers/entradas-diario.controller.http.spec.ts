@@ -57,7 +57,6 @@ jest.setTimeout(30_000);
 describe('GET /diario/entradas (RF-47 / RF-48)', () => {
   let app: INestApplication<Server>;
 
-  const tieneConsentimiento = jest.fn<Promise<boolean>, [string]>();
   const listar = jest.fn<
     ReturnType<HistorialDiarioRepository['listar']>,
     Parameters<HistorialDiarioRepository['listar']>
@@ -80,7 +79,7 @@ describe('GET /diario/entradas (RF-47 / RF-48)', () => {
         ListarHistorialDiarioUseCase,
         {
           provide: HistorialDiarioRepository,
-          useValue: { tieneConsentimiento, listar, obtenerTamanoPagina },
+          useValue: { listar, obtenerTamanoPagina },
         },
         {
           provide: AuditoriaDiarioRepository,
@@ -129,7 +128,6 @@ describe('GET /diario/entradas (RF-47 / RF-48)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    tieneConsentimiento.mockResolvedValue(true);
     listar.mockResolvedValue({ items: [entrada], total: 1 });
     obtenerTamanoPagina.mockResolvedValue(20);
     registrarIntentoAccesoAjeno.mockResolvedValue(undefined);
@@ -154,7 +152,6 @@ describe('GET /diario/entradas (RF-47 / RF-48)', () => {
         tiene_pagina_siguiente: false,
       });
 
-    expect(tieneConsentimiento).toHaveBeenCalledWith(estudiante);
     expect(listar).toHaveBeenCalledWith(estudiante, 1, 20, sinFiltros);
   });
 
@@ -278,16 +275,15 @@ describe('GET /diario/entradas (RF-47 / RF-48)', () => {
       .expect(filtroInvalido);
   });
 
-  it('exige consentimiento vigente y no consulta las entradas sin él', async () => {
-    tieneConsentimiento.mockResolvedValue(false);
+  it('lista el historial del titular aunque no tenga consentimiento vigente (RF-52)', async () => {
+    const respuesta = await obtener('?codigo_estado=ANSIEDAD').expect(200);
 
-    await obtener().expect(403).expect({
-      status: 403,
-      codigo: 'DIARIO_CONSENTIMIENTO_NO_VIGENTE',
-      mensaje: 'Debe aceptar el consentimiento informado para usar el diario.',
+    expect(respuesta.body).toMatchObject({ items: [entrada], total: 1 });
+    expect(listar).toHaveBeenCalledTimes(1);
+    expect(listar).toHaveBeenCalledWith(estudiante, 1, 20, {
+      ...sinFiltros,
+      codigo_estado: 'ANSIEDAD',
     });
-    expect(obtenerTamanoPagina).not.toHaveBeenCalled();
-    expect(listar).not.toHaveBeenCalled();
   });
 
   it('responde 500 con el texto de RF-47 si falla la persistencia', async () => {
