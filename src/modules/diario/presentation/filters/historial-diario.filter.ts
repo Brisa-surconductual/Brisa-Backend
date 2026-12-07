@@ -30,11 +30,6 @@ const ERRORES: Record<
     status: 400,
     mensaje: 'Los parámetros de consulta no son válidos.',
   },
-  // Mismo texto que el resto de endpoints del Diario.
-  DIARIO_CONSENTIMIENTO_NO_VIGENTE: {
-    status: 403,
-    mensaje: 'Debe aceptar el consentimiento informado para usar el diario.',
-  },
   DIARIO_ACCESO_NO_PERMITIDO: {
     status: 403,
     mensaje: 'No tiene permisos para acceder a las entradas de otro usuario.',

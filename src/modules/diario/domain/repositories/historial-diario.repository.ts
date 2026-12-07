@@ -4,8 +4,6 @@ import type {
 } from '../results/historial-diario';
 
 export abstract class HistorialDiarioRepository {
-  abstract tieneConsentimiento(idUsuario: string): Promise<boolean>;
-
   abstract obtenerTamanoPagina(): Promise<number>;
 
   abstract listar(
