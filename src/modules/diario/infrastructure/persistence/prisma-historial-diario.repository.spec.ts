@@ -26,23 +26,6 @@ describe('PrismaHistorialDiarioRepository (RF-47)', () => {
 
   beforeEach(() => jest.resetAllMocks());
 
-  it.each([true, false])(
-    'lee el consentimiento vigente del titular (%s)',
-    async (vigente) => {
-      queryRaw.mockResolvedValue([{ vigente }]);
-
-      await expect(repository.tieneConsentimiento(idUsuario)).resolves.toBe(
-        vigente,
-      );
-      const [strings, ...valores] = queryRaw.mock.calls[0] as [
-        TemplateStringsArray,
-        ...unknown[],
-      ];
-      expect(strings.join('?')).toContain('diario.consentimiento_vigente');
-      expect(valores).toEqual([idUsuario]);
-    },
-  );
-
   it('mapea las filas a entradas y conserva el total', async () => {
     queryRaw.mockResolvedValue([
       {
@@ -95,10 +78,7 @@ describe('PrismaHistorialDiarioRepository (RF-47)', () => {
     },
   );
 
-  it.each([
-    ['tieneConsentimiento', () => repository.tieneConsentimiento(idUsuario)],
-    ['obtenerTamanoPagina', () => repository.obtenerTamanoPagina()],
-  ])(
+  it.each([['obtenerTamanoPagina', () => repository.obtenerTamanoPagina()]])(
     'traduce un fallo técnico de %s a historial no disponible',
     async (_metodo, llamar) => {
       const causa = new Error('sin conexión');

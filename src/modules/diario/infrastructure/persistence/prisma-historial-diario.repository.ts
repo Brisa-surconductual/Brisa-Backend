@@ -24,17 +24,6 @@ type FilaHistorial = FilaEntrada | { id_entrada: null; total: bigint };
 export class PrismaHistorialDiarioRepository implements HistorialDiarioRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async tieneConsentimiento(idUsuario: string): Promise<boolean> {
-    try {
-      const [fila] = await this.prisma.$queryRaw<{ vigente: boolean }[]>`
-        SELECT diario.consentimiento_vigente(${idUsuario}::uuid) AS vigente
-      `;
-      return fila?.vigente === true;
-    } catch (error) {
-      throw traducir(error);
-    }
-  }
-
   async obtenerTamanoPagina(): Promise<number> {
     try {
       const [config] = await this.prisma.$queryRaw<{ tamano: number }[]>`
