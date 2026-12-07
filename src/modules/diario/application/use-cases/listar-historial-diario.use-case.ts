@@ -22,10 +22,8 @@ export class ListarHistorialDiarioUseCase {
     idUsuario: string,
     consulta: ConsultaHistorialDiario,
   ): Promise<HistorialDiario> {
-    if (!(await this.historial.tieneConsentimiento(idUsuario))) {
-      throw new HistorialDiarioException('DIARIO_CONSENTIMIENTO_NO_VIGENTE');
-    }
-
+    // RF-52: el titular lee sus propias entradas en solo lectura aunque no
+    // tenga consentimiento vigente; por eso aquí no se exige.
     const { pagina: solicitada, offset: desplazamiento, ...filtros } = consulta;
     // RF-47: el tamaño de página sale de la configuración centralizada.
     const limit = await this.historial.obtenerTamanoPagina();
