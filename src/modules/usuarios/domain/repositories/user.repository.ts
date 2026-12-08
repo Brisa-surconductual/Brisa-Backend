@@ -17,6 +17,5 @@ export abstract class UsuarioRepository {
   abstract actualizarConsentimientoYEstado(
     id_usuario: string,
     id_consentimiento: string,
-    nuevoEstadoRegistro: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
 }
