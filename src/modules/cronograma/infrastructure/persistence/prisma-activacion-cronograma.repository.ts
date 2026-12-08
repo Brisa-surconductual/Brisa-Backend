@@ -4,8 +4,10 @@ import { PrismaService } from '../../../../../prisma/prisma.service';
 import {
   ActivacionCronogramaRepository,
   EstructuraActivacionCronograma,
+  SIN_FLUJOS,
 } from '../../domain/repositories/activacion-cronograma.repository';
 import { CronogramaNoEncontradoException } from '../../domain/exeption/cronograma/cronograma-no-encontrado.exeption';
+import { flujosDeUnidades } from './prisma-flujos-de-unidad.adapter';
 import { CronogramaMapper } from '../mappers/cronograma.mapper';
 
 @Injectable()
@@ -47,9 +49,16 @@ export class PrismaActivacionCronogramaRepository extends ActivacionCronogramaRe
               },
             });
             if (!registro) throw new CronogramaNoEncontradoException();
+            const flujos = await flujosDeUnidades(
+              tx,
+              registro.unidades_temporales.map((u) => u.id_unidad_temporal),
+            );
             validar({
               cronograma: CronogramaMapper.toDomain(registro),
-              unidades: registro.unidades_temporales,
+              unidades: registro.unidades_temporales.map((unidad) => ({
+                ...unidad,
+                flujos: flujos.get(unidad.id_unidad_temporal) ?? SIN_FLUJOS,
+              })),
             });
             const ahora = new Date();
             if (registro.es_base) {

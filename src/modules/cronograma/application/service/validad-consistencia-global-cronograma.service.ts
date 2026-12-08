@@ -9,7 +9,14 @@ import { EstructuraActivacionCronograma } from '../../domain/repositories/activa
 import { CronogramaSinUnidadesTemporalesException } from '../../domain/exeption/cronograma/cronograma-sin-unidades-temporales.exeption';
 import { CronogramaSinContenidoProgramadoException } from '../../domain/exeption/cronograma/cronograma-sin-contenido-programado.exeption';
 import { UnidadesTemporalesNoContinuasException } from '../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception';
-import { buscarRupturaContinuidad } from '../../domain/policies/continuidad-unidades-temporales.policy';
+import {
+  NodosFueraDeUnidadException,
+  UnidadesSinFlujoPublicadoException,
+} from '../../domain/exeption/unidades-temporales/conversacion-de-unidad.exception';
+import {
+  buscarRupturaContinuidad,
+  diasDeUnidad,
+} from '../../domain/policies/continuidad-unidades-temporales.policy';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
@@ -106,5 +113,19 @@ export class ValidarConsistenciaCronogramaService {
       })),
     );
     if (ruptura) throw new UnidadesTemporalesNoContinuasException(ruptura);
+    // Cada unidad necesita su conversación publicada y dentro de sus días.
+    const sinFlujo = ordenadas.filter((u) => !u.flujos.publicado);
+    if (sinFlujo.length > 0)
+      throw new UnidadesSinFlujoPublicadoException(
+        sinFlujo.map((u) => u.nombre_unidad),
+      );
+    const fueraDeRango = ordenadas.filter(
+      (u) =>
+        u.flujos.ultimoDiaPublicado > diasDeUnidad(u.fecha_inicio, u.fecha_fin),
+    );
+    if (fueraDeRango.length > 0)
+      throw new NodosFueraDeUnidadException(
+        fueraDeRango.map((u) => u.nombre_unidad),
+      );
   }
 }

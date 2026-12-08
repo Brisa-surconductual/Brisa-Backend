@@ -54,3 +54,10 @@ export function buscarRupturaContinuidad(
 export function finDelUltimoDia(fechaFin: Date): Date {
   return new Date(fechaFin.getTime() + MS_POR_DIA);
 }
+
+/** Días que dura una unidad, contando el primero y el último. */
+export function diasDeUnidad(fechaInicio: Date, fechaFin: Date): number {
+  return (
+    Math.round((fechaFin.getTime() - fechaInicio.getTime()) / MS_POR_DIA) + 1
+  );
+}

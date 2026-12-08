@@ -41,6 +41,7 @@ describe('Activación transaccional del cronograma base', () => {
     ],
   };
   let tx: {
+    $queryRaw: jest.Mock;
     cronogramas: {
       findUnique: jest.Mock;
       updateMany: jest.Mock;
@@ -52,6 +53,14 @@ describe('Activación transaccional del cronograma base', () => {
   const validador = new ValidarConsistenciaCronogramaService();
   beforeEach(() => {
     tx = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          id_unidad_temporal: 'unidad',
+          publicado: true,
+          ultimo_dia: 1,
+          ultimo_dia_publicado: 1,
+        },
+      ]),
       cronogramas: {
         findUnique: jest.fn().mockResolvedValue(registro),
         updateMany: jest.fn(),

@@ -5,13 +5,10 @@ import { FlujoConversacional } from '../../../domain/entities/flujo/flujo-conver
 import { NodoConversacional } from '../../../domain/entities/flujo/nodo-conversacional.entity';
 import { EstadoFlujoConversacional } from '../../../domain/enums/estado-flujo-conversacional.enum';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
-import {
-  TipoCravingClinico,
-  TipoDependenciaClinica,
-} from '../../../domain/enums/perfil-clinico.enum';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
+import { SesionConversacionalRepository } from '../../../domain/repositories/sesion-conversacional.repository';
+import { UnidadesTemporalesChatPort } from '../../../../cronograma/application/ports/unidades-temporales-chat.port';
 import { SesionConversacional } from '../../../domain/entities/sesion/sesion-conversacional.entity';
-import { DeterminarContextoConversacionalUseCase } from './determinar-contexto-conversacional.use-case';
 import { IniciarOReanudarSesionUseCase } from './iniciar-o-reanudar-sesion.use-case';
 import { PresentarHistorialConversacionalService } from '../../services/presentar-historial-conversacional.service';
 import {
@@ -21,7 +18,6 @@ import {
 import { presentadorNodoPrueba } from '../../support/testing/presentacion-nodo.fixture';
 import {
   ArbolYaCompletadoException,
-  PerfilClinicoIncompletoException,
   SesionActivaExistenteException,
 } from '../../../domain/exceptions';
 
@@ -39,21 +35,43 @@ describe('IniciarOReanudarSesionUseCase', () => {
   const sesiones = {
     buscarPorIdYUsuario: jest.fn(),
     buscarUltimaNoCompletada: jest.fn(),
-    buscarCompletadaDelArbol: jest.fn(),
+    sesionesCompletadasPorUnidad: jest.fn(),
     guardar: jest.fn(),
   };
 
   const arboles = {
-    buscarPublicadoGrupal: jest.fn(),
-    buscarPublicadoPersonalizado: jest.fn(),
+    buscarPublicadoDeUnidad: jest.fn(),
     obtenerArbol: jest.fn(),
     buscarNodosPorIds: jest.fn(),
-    listarFlujos: jest.fn(),
   };
 
-  const determinarContexto = {
-    execute: jest.fn(),
+  const unidades = {
+    unidadesDelUsuario: jest.fn(),
   };
+  const UN_DIA = 24 * 60 * 60 * 1000;
+  const UNIDAD_1 = {
+    idUnidadTemporal: 'unidad-1',
+    nombre: 'Semana 1',
+    orden: 1,
+    fechaApertura: new Date(Date.now() - 8 * UN_DIA),
+  };
+  const UNIDAD_2 = {
+    idUnidadTemporal: 'unidad-2',
+    nombre: 'Semana 2',
+    orden: 2,
+    fechaApertura: new Date(Date.now() - UN_DIA),
+  };
+  const UNIDAD_3 = {
+    idUnidadTemporal: 'unidad-3',
+    nombre: 'Semana 3',
+    orden: 3,
+    fechaApertura: new Date(Date.now() + UN_DIA),
+  };
+  /** Cada unidad completada, con la sesión en que se completó. */
+  const completar = (...idsUnidad: string[]) =>
+    sesiones.sesionesCompletadasPorUnidad.mockResolvedValue(
+      new Map(idsUnidad.map((id) => [id, `sesion-${id}`])),
+    );
 
   const calcularUbicacion = {
     execute: jest.fn(),
@@ -74,9 +92,9 @@ describe('IniciarOReanudarSesionUseCase', () => {
   const presentador = presentadorNodoPrueba();
 
   const casoDeUso = new IniciarOReanudarSesionUseCase(
-    sesiones,
+    sesiones as unknown as SesionConversacionalRepository,
     arboles as unknown as ArbolConversacionalRepository,
-    determinarContexto as unknown as DeterminarContextoConversacionalUseCase,
+    unidades as unknown as UnidadesTemporalesChatPort,
     calcularUbicacion as unknown as CalcularUbicacionTemporalUsuarioUseCase,
     asignacionCronograma,
     {
@@ -165,7 +183,8 @@ describe('IniciarOReanudarSesionUseCase', () => {
     calcularUbicacion.execute.mockResolvedValue(ubicacion);
     arboles.buscarNodosPorIds.mockResolvedValue([nodo]);
     asignacionCronograma.existeAsignacion.mockResolvedValue(true);
-    sesiones.buscarCompletadaDelArbol.mockResolvedValue(null);
+    completar();
+    unidades.unidadesDelUsuario.mockResolvedValue([UNIDAD_1, UNIDAD_2]);
     recuperar.mockResolvedValue({
       sesion,
       nodo,
@@ -183,10 +202,7 @@ describe('IniciarOReanudarSesionUseCase', () => {
     expect(resultado.nodo_actual.id_nodo).toBe(ids.nodo);
     expect(resultado.ubicacion_temporal.nombre_unidad).toBe('Semana 1');
 
-    expect(determinarContexto.execute).not.toHaveBeenCalled();
-    expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
-    expect(arboles.buscarPublicadoPersonalizado).not.toHaveBeenCalled();
-
+    expect(unidades.unidadesDelUsuario).not.toHaveBeenCalled();
     expect(sesiones.guardar).not.toHaveBeenCalled();
   });
 
@@ -237,336 +253,6 @@ describe('IniciarOReanudarSesionUseCase', () => {
     });
   });
 
-  it('reanuda la sesión creada en paralelo cuando el guardado detecta una activa', async () => {
-    sesiones.buscarUltimaNoCompletada
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(sesion);
-
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.GRUPAL,
-      perfil: null,
-    });
-    arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-    arboles.obtenerArbol.mockResolvedValue(
-      new ArbolConversacional(flujo, [nodo], []),
-    );
-    sesiones.guardar.mockRejectedValueOnce(
-      new SesionActivaExistenteException(),
-    );
-
-    const resultado = await casoDeUso.execute(ids.usuario);
-
-    expect(resultado.reanudada).toBe(true);
-    expect(resultado.sesion.id_sesion).toBe(ids.sesion);
-  });
-
-  it('inicia una sesión nueva con el árbol GRUPAL publicado', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.GRUPAL,
-      perfil: null,
-    });
-
-    arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-
-    arboles.obtenerArbol.mockResolvedValue(
-      new ArbolConversacional(flujo, [nodo], []),
-    );
-
-    const resultado = await casoDeUso.execute(ids.usuario);
-
-    expect(resultado.reanudada).toBe(false);
-    expect(resultado.sesion.modalidad_activa).toBe(
-      ModalidadConversacional.GRUPAL,
-    );
-    expect(resultado.nodo_actual.es_terminal).toBe(true);
-    expect(resultado.sesion.ultima_secuencia).toBe(0);
-    expect(resultado.historial_reciente).toEqual({
-      items: [],
-      hay_mas: false,
-      siguiente_cursor: null,
-    });
-
-    expect(determinarContexto.execute).toHaveBeenCalledWith(ids.usuario);
-    expect(arboles.buscarPublicadoGrupal).toHaveBeenCalledTimes(1);
-    expect(arboles.obtenerArbol).toHaveBeenCalledWith(ids.flujo);
-
-    expect(sesiones.guardar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idUsuario: ids.usuario,
-        idFlujoConversacional: ids.flujo,
-        versionArbolUtilizada: 1,
-        modalidadActiva: ModalidadConversacional.GRUPAL,
-        tipoDependencia: null,
-        tipoCraving: null,
-        idNodoActual: ids.nodo,
-        estadoActual: 'ACTIVA',
-      }),
-    );
-  });
-
-  it.each([
-    [TipoDependenciaClinica.ABSTINENCIA_FISICA, TipoCravingClinico.POSITIVO],
-    [TipoDependenciaClinica.ABSTINENCIA_FISICA, TipoCravingClinico.NEGATIVO],
-    [TipoDependenciaClinica.TOLERANCIA, TipoCravingClinico.POSITIVO],
-    [TipoDependenciaClinica.TOLERANCIA, TipoCravingClinico.NEGATIVO],
-  ])(
-    'inicia una sesión PERSONALIZADA para %s y %s',
-    async (tipoDependencia, tipoCraving) => {
-      const flujoPersonalizado = new FlujoConversacional(
-        ids.flujo,
-        'Árbol personalizado',
-        ModalidadConversacional.PERSONALIZADA,
-        EstadoFlujoConversacional.PUBLICADO,
-        1,
-        ids.usuario,
-        fecha,
-        fecha,
-        tipoDependencia,
-        tipoCraving,
-      );
-
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-      determinarContexto.execute.mockResolvedValue({
-        modalidad: ModalidadConversacional.PERSONALIZADA,
-        perfil: {
-          tipo_dependencia: tipoDependencia,
-          tipo_craving: tipoCraving,
-        },
-      });
-
-      arboles.buscarPublicadoPersonalizado.mockResolvedValue(
-        flujoPersonalizado,
-      );
-
-      arboles.obtenerArbol.mockResolvedValue(
-        new ArbolConversacional(flujoPersonalizado, [nodo], []),
-      );
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.reanudada).toBe(false);
-      expect(resultado.sesion.modalidad_activa).toBe(
-        ModalidadConversacional.PERSONALIZADA,
-      );
-
-      expect(resultado.sesion.tipo_dependencia).toBe(tipoDependencia);
-      expect(resultado.sesion.tipo_craving).toBe(tipoCraving);
-
-      expect(arboles.buscarPublicadoPersonalizado).toHaveBeenCalledWith(
-        tipoDependencia,
-        tipoCraving,
-      );
-
-      expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
-
-      expect(sesiones.guardar).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idUsuario: ids.usuario,
-          idFlujoConversacional: ids.flujo,
-          versionArbolUtilizada: 1,
-          modalidadActiva: ModalidadConversacional.PERSONALIZADA,
-          tipoDependencia,
-          tipoCraving,
-          idNodoActual: ids.nodo,
-        }),
-      );
-    },
-  );
-
-  it('rechaza el inicio cuando no existe un árbol GRUPAL publicado', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.GRUPAL,
-      perfil: null,
-    });
-
-    arboles.buscarPublicadoGrupal.mockResolvedValue(null);
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 404,
-      response: {
-        codigo: 'SIN_FLUJO_PUBLICADO',
-      },
-    });
-
-    expect(sesiones.guardar).not.toHaveBeenCalled();
-    expect(arboles.obtenerArbol).not.toHaveBeenCalled();
-  });
-
-  it('rechaza el inicio PERSONALIZADO sin árbol publicado', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.PERSONALIZADA,
-      perfil: {
-        tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipo_craving: TipoCravingClinico.NEGATIVO,
-      },
-    });
-
-    arboles.buscarPublicadoPersonalizado.mockResolvedValue(null);
-
-    arboles.listarFlujos.mockResolvedValue({
-      items: [],
-      total: 0,
-    });
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 404,
-      response: {
-        codigo: 'SIN_FLUJO_PUBLICADO',
-      },
-    });
-
-    expect(arboles.buscarPublicadoPersonalizado).toHaveBeenCalledWith(
-      TipoDependenciaClinica.TOLERANCIA,
-      TipoCravingClinico.NEGATIVO,
-    );
-
-    expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
-    expect(sesiones.guardar).toHaveBeenCalledTimes(1);
-    expect(sesiones.guardar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idUsuario: ids.usuario,
-        estadoActual: 'ERROR_CONFIGURACION',
-        modalidadActiva: ModalidadConversacional.PERSONALIZADA,
-        tipoDependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipoCraving: TipoCravingClinico.NEGATIVO,
-        idFlujoConversacional: null,
-        versionArbolUtilizada: null,
-        idNodoActual: null,
-      }),
-    );
-  });
-
-  it('responde 409 cuando el árbol personalizado existe pero no está publicado', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.PERSONALIZADA,
-      perfil: {
-        tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipo_craving: TipoCravingClinico.NEGATIVO,
-      },
-    });
-
-    arboles.buscarPublicadoPersonalizado.mockResolvedValue(null);
-
-    arboles.listarFlujos.mockResolvedValue({
-      items: [],
-      total: 1,
-    });
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 409,
-      response: {
-        codigo: 'FLUJO_NO_PUBLICADO',
-      },
-    });
-
-    expect(arboles.listarFlujos).toHaveBeenCalledWith(
-      {
-        modalidad: ModalidadConversacional.PERSONALIZADA,
-        tipoDependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipoCraving: TipoCravingClinico.NEGATIVO,
-      },
-      1,
-      1,
-    );
-
-    expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
-    expect(sesiones.guardar).toHaveBeenCalledTimes(1);
-    expect(sesiones.guardar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idUsuario: ids.usuario,
-        estadoActual: 'ERROR_CONFIGURACION',
-        modalidadActiva: ModalidadConversacional.PERSONALIZADA,
-        tipoDependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipoCraving: TipoCravingClinico.NEGATIVO,
-        idFlujoConversacional: null,
-        versionArbolUtilizada: null,
-        idNodoActual: null,
-      }),
-    );
-  });
-
-  it('registra ERROR_CONFIGURACION y responde 500 si falla la consulta del árbol personalizado', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.PERSONALIZADA,
-      perfil: {
-        tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipo_craving: TipoCravingClinico.NEGATIVO,
-      },
-    });
-    arboles.buscarPublicadoPersonalizado.mockRejectedValue(
-      new Error('conexión perdida'),
-    );
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 500,
-      response: { codigo: 'ERROR_CARGA_ARBOL' },
-    });
-
-    expect(sesiones.guardar).toHaveBeenCalledWith(
-      expect.objectContaining({ estadoActual: 'ERROR_CONFIGURACION' }),
-    );
-  });
-
-  it('informa el motivo original aunque no se pueda registrar el error', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.PERSONALIZADA,
-      perfil: {
-        tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-        tipo_craving: TipoCravingClinico.NEGATIVO,
-      },
-    });
-    arboles.buscarPublicadoPersonalizado.mockResolvedValue(null);
-    arboles.listarFlujos.mockResolvedValue({ items: [], total: 0 });
-    sesiones.guardar.mockRejectedValue(new Error('base de datos caída'));
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 404,
-    });
-  });
-
-  it('no registra ERROR_CONFIGURACION cuando falta el árbol GRUPAL', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-    determinarContexto.execute.mockResolvedValue({
-      modalidad: ModalidadConversacional.GRUPAL,
-      perfil: null,
-    });
-    arboles.buscarPublicadoGrupal.mockResolvedValue(null);
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 404,
-    });
-    expect(sesiones.guardar).not.toHaveBeenCalled();
-  });
-
-  it('responde PERFIL_INCOMPLETO (409) sin crear sesión', async () => {
-    sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-
-    determinarContexto.execute.mockRejectedValue(
-      new PerfilClinicoIncompletoException(),
-    );
-
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
-      status: 409,
-      response: {
-        codigo: 'PERFIL_INCOMPLETO',
-      },
-    });
-
-    expect(sesiones.guardar).not.toHaveBeenCalled();
-    expect(arboles.buscarPublicadoPersonalizado).not.toHaveBeenCalled();
-  });
-
   it('responde SIN_CRONOGRAMA (422) sin crear sesión', async () => {
     sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
     asignacionCronograma.existeAsignacion.mockResolvedValue(false);
@@ -579,7 +265,7 @@ describe('IniciarOReanudarSesionUseCase', () => {
     });
 
     expect(calcularUbicacion.execute).not.toHaveBeenCalled();
-    expect(determinarContexto.execute).not.toHaveBeenCalled();
+    expect(unidades.unidadesDelUsuario).not.toHaveBeenCalled();
     expect(sesiones.guardar).not.toHaveBeenCalled();
   });
 
@@ -609,16 +295,13 @@ describe('IniciarOReanudarSesionUseCase', () => {
       'Error interno de Cronograma',
     );
 
-    expect(determinarContexto.execute).not.toHaveBeenCalled();
+    expect(unidades.unidadesDelUsuario).not.toHaveBeenCalled();
     expect(sesiones.guardar).not.toHaveBeenCalled();
   });
-  describe('árbol ya completado (una terapia por árbol publicado)', () => {
-    const idSesionCompletada = '00000000-0000-4000-8000-000000000010';
-    const idFlujoNuevo = '00000000-0000-4000-8000-000000000020';
-    const idPersonalizado = '00000000-0000-4000-8000-000000000030';
 
+  describe('conversación por unidad temporal', () => {
     const completada = new SesionConversacional(
-      idSesionCompletada,
+      ids.sesion,
       ids.usuario,
       ids.flujo,
       1,
@@ -631,301 +314,138 @@ describe('IniciarOReanudarSesionUseCase', () => {
       fecha,
     );
 
-    const historialCompletado = {
-      hayMas: false,
-      interacciones: [7, 8].map((secuencia) => ({
-        secuencia,
-        idInteraccion: String(secuencia),
-        timestampInteraccion: fecha,
-        idNodo: ids.nodo,
-        idNodoDestino: ids.nodo,
-        tipoEntrada: 'CONTINUAR',
-        valor: null,
-      })),
-    };
-
-    const flujoDe = (
-      idFlujo: string,
-      version: number,
-      modalidad = ModalidadConversacional.GRUPAL,
-      tipoDependencia?: TipoDependenciaClinica,
-      tipoCraving?: TipoCravingClinico,
-    ) =>
-      new FlujoConversacional(
-        idFlujo,
-        'Árbol',
-        modalidad,
-        EstadoFlujoConversacional.PUBLICADO,
-        version,
-        ids.usuario,
-        fecha,
-        fecha,
-        tipoDependencia,
-        tipoCraving,
-      );
-
-    const nodoDe = (idFlujo: string) =>
-      new NodoConversacional(
-        ids.nodo,
-        idFlujo,
-        ids.tipoNodo,
-        'MENSAJE',
-        { texto: 'Bienvenido' },
-        true,
-        1,
-        null,
-        ids.usuario,
-        fecha,
-        fecha,
-      );
-
-    /** Solo existe una sesión COMPLETADA para el árbol (flujo y versión) indicado. */
-    const completadaSoloPara = (idFlujo: string, version: number) =>
-      sesiones.buscarCompletadaDelArbol.mockImplementation(
-        (_usuario: string, flujoBuscado: string, versionBuscada: number) =>
-          Promise.resolve(
-            flujoBuscado === idFlujo && versionBuscada === version
-              ? completada
-              : null,
-          ),
-      );
-
-    const contextoGrupal = () =>
-      determinarContexto.execute.mockResolvedValue({
-        modalidad: ModalidadConversacional.GRUPAL,
-        perfil: null,
-      });
-
     beforeEach(() => {
+      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
+      unidades.unidadesDelUsuario.mockResolvedValue([
+        UNIDAD_1,
+        UNIDAD_2,
+        UNIDAD_3,
+      ]);
+      arboles.buscarPublicadoDeUnidad.mockResolvedValue(flujo);
+      arboles.obtenerArbol.mockResolvedValue(
+        new ArbolConversacional(flujo, [nodo], []),
+      );
       consultarCompletada.mockResolvedValue({
         sesion: completada,
         nodo,
-        historial: historialCompletado,
+        historial: { hayMas: false, interacciones: [] },
         recuperadaDesdeHistorial: false,
       });
     });
 
-    it('volver a entrar devuelve la terapia COMPLETADA sin crear otra sesión', async () => {
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-      completadaSoloPara(ids.flujo, 1);
-
+    it('quien va atrasado empieza por la primera unidad sin completar', async () => {
       const resultado = await casoDeUso.execute(ids.usuario);
 
-      expect(resultado.reanudada).toBe(false);
-      expect(resultado.recuperada_desde_historial).toBe(false);
-      expect(resultado.sesion.id_sesion).toBe(idSesionCompletada);
-      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
-      expect(resultado.sesion.id_flujo_conversacional).toBe(ids.flujo);
-      expect(resultado.sesion.version_arbol_utilizada).toBe(1);
-      expect(resultado.nodo_actual.id_nodo).toBe(ids.nodo);
-      expect(resultado.nodo_actual.es_terminal).toBe(true);
-      expect(resultado.sesion.ultima_secuencia).toBe(8);
-      expect(
-        resultado.historial_reciente.items.map((item) => item.secuencia),
-      ).toEqual([7, 8]);
-
-      expect(sesiones.buscarCompletadaDelArbol).toHaveBeenCalledWith(
-        ids.usuario,
-        ids.flujo,
-        1,
-      );
-      expect(consultarCompletada).toHaveBeenCalledWith(
-        idSesionCompletada,
-        ids.usuario,
-      );
-      expect(recuperar).not.toHaveBeenCalled();
-      expect(arboles.obtenerArbol).not.toHaveBeenCalled();
-      expect(sesiones.guardar).not.toHaveBeenCalled();
-    });
-
-    it('una sesión ACTIVA duplicada del árbol completado no prevalece sobre la COMPLETADA', async () => {
-      // El repositorio descarta la ACTIVA duplicada (ver repository.spec):
-      // para el caso de uso no hay pendiente y sí una completada del árbol.
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-      completadaSoloPara(ids.flujo, 1);
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.sesion.id_sesion).toBe(idSesionCompletada);
-      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
-      expect(recuperar).not.toHaveBeenCalled();
-      expect(sesiones.guardar).not.toHaveBeenCalled();
-    });
-
-    it('reanuda una sesión PAUSADA legítima sin consultar completadas', async () => {
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(
-        crearSesion('PAUSADA'),
-      );
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.reanudada).toBe(true);
-      expect(resultado.sesion.estado_actual).toBe('ACTIVA');
-      expect(sesiones.buscarCompletadaDelArbol).not.toHaveBeenCalled();
-      expect(consultarCompletada).not.toHaveBeenCalled();
-    });
-
-    it('publicar un árbol distinto permite iniciar una conversación nueva', async () => {
-      const flujoNuevo = flujoDe(idFlujoNuevo, 2);
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujoNuevo);
-      arboles.obtenerArbol.mockResolvedValue(
-        new ArbolConversacional(flujoNuevo, [nodoDe(idFlujoNuevo)], []),
-      );
-      completadaSoloPara(ids.flujo, 1);
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.reanudada).toBe(false);
-      expect(resultado.sesion.estado_actual).toBe('ACTIVA');
-      expect(resultado.sesion.id_flujo_conversacional).toBe(idFlujoNuevo);
-      expect(sesiones.buscarCompletadaDelArbol).toHaveBeenCalledWith(
-        ids.usuario,
-        idFlujoNuevo,
-        2,
-      );
-      expect(consultarCompletada).not.toHaveBeenCalled();
+      expect(arboles.buscarPublicadoDeUnidad).toHaveBeenCalledWith('unidad-1');
+      expect(resultado).toMatchObject({
+        reanudada: false,
+        siguiente_unidad: null,
+        programa_completado: false,
+      });
       expect(sesiones.guardar).toHaveBeenCalledWith(
         expect.objectContaining({
-          idFlujoConversacional: idFlujoNuevo,
-          versionArbolUtilizada: 2,
+          idFlujoConversacional: ids.flujo,
+          versionArbolUtilizada: 1,
+          modalidadActiva: ModalidadConversacional.GRUPAL,
+          tipoDependencia: null,
+          tipoCraving: null,
+          idNodoActual: ids.nodo,
           estadoActual: 'ACTIVA',
         }),
       );
     });
 
-    it('una terapia GRUPAL completada no bloquea el árbol PERSONALIZADO del perfil', async () => {
-      const personalizado = flujoDe(
-        idPersonalizado,
-        1,
-        ModalidadConversacional.PERSONALIZADA,
-        TipoDependenciaClinica.TOLERANCIA,
-        TipoCravingClinico.NEGATIVO,
-      );
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      determinarContexto.execute.mockResolvedValue({
-        modalidad: ModalidadConversacional.PERSONALIZADA,
-        perfil: {
-          tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-          tipo_craving: TipoCravingClinico.NEGATIVO,
-        },
-      });
-      arboles.buscarPublicadoPersonalizado.mockResolvedValue(personalizado);
-      arboles.obtenerArbol.mockResolvedValue(
-        new ArbolConversacional(personalizado, [nodoDe(idPersonalizado)], []),
-      );
-      completadaSoloPara(ids.flujo, 1);
+    it('completada una unidad, sigue con la siguiente ya iniciada', async () => {
+      completar('unidad-1');
 
-      const resultado = await casoDeUso.execute(ids.usuario);
+      await casoDeUso.execute(ids.usuario);
 
-      expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
-      expect(arboles.buscarPublicadoPersonalizado).toHaveBeenCalledWith(
-        TipoDependenciaClinica.TOLERANCIA,
-        TipoCravingClinico.NEGATIVO,
-      );
-      expect(sesiones.buscarCompletadaDelArbol).toHaveBeenCalledWith(
-        ids.usuario,
-        idPersonalizado,
-        1,
-      );
-      expect(resultado.sesion.estado_actual).toBe('ACTIVA');
-      expect(resultado.sesion.modalidad_activa).toBe(
-        ModalidadConversacional.PERSONALIZADA,
-      );
-      expect(resultado.sesion.tipo_dependencia).toBe(
-        TipoDependenciaClinica.TOLERANCIA,
-      );
-      expect(sesiones.guardar).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idFlujoConversacional: idPersonalizado,
-          modalidadActiva: ModalidadConversacional.PERSONALIZADA,
-          tipoDependencia: TipoDependenciaClinica.TOLERANCIA,
-          tipoCraving: TipoCravingClinico.NEGATIVO,
-        }),
-      );
+      expect(arboles.buscarPublicadoDeUnidad).toHaveBeenCalledWith('unidad-2');
     });
 
-    it('devuelve la terapia PERSONALIZADA completada del árbol del perfil', async () => {
-      const personalizado = flujoDe(
-        idPersonalizado,
-        3,
-        ModalidadConversacional.PERSONALIZADA,
-        TipoDependenciaClinica.ABSTINENCIA_FISICA,
-        TipoCravingClinico.POSITIVO,
-      );
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      determinarContexto.execute.mockResolvedValue({
-        modalidad: ModalidadConversacional.PERSONALIZADA,
-        perfil: {
-          tipo_dependencia: TipoDependenciaClinica.ABSTINENCIA_FISICA,
-          tipo_craving: TipoCravingClinico.POSITIVO,
-        },
-      });
-      arboles.buscarPublicadoPersonalizado.mockResolvedValue(personalizado);
-      completadaSoloPara(idPersonalizado, 3);
+    it('al día: devuelve la última completada y la fecha de la siguiente unidad', async () => {
+      completar('unidad-1', 'unidad-2');
 
       const resultado = await casoDeUso.execute(ids.usuario);
 
-      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
-      expect(sesiones.buscarCompletadaDelArbol).toHaveBeenCalledWith(
+      expect(consultarCompletada).toHaveBeenCalledWith(
+        'sesion-unidad-2',
         ids.usuario,
-        idPersonalizado,
-        3,
       );
+      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
+      expect(resultado.programa_completado).toBe(false);
+      expect(resultado.siguiente_unidad).toEqual({
+        id_unidad_temporal: 'unidad-3',
+        nombre_unidad: 'Semana 3',
+        orden_unidad: 3,
+        fecha_apertura: UNIDAD_3.fechaApertura.toISOString(),
+      });
       expect(sesiones.guardar).not.toHaveBeenCalled();
     });
 
-    it('una solicitud concurrente que encuentra el árbol completado al guardar devuelve la COMPLETADA', async () => {
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-      arboles.obtenerArbol.mockResolvedValue(
-        new ArbolConversacional(flujo, [nodo], []),
-      );
-      sesiones.buscarCompletadaDelArbol
+    it('con todas las unidades completas informa el programa completado', async () => {
+      completar('unidad-1', 'unidad-2', 'unidad-3');
+
+      const resultado = await casoDeUso.execute(ids.usuario);
+
+      expect(resultado.programa_completado).toBe(true);
+      expect(resultado.siguiente_unidad).toBeNull();
+    });
+
+    it('si la primera unidad no ha abierto responde UNIDAD_NO_INICIADA con su fecha', async () => {
+      unidades.unidadesDelUsuario.mockResolvedValue([UNIDAD_3]);
+
+      await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
+        codigo: 'UNIDAD_NO_INICIADA',
+        detalles: { habilita_aprox: UNIDAD_3.fechaApertura.toISOString() },
+      });
+    });
+
+    it('sin flujo publicado en la unidad responde SIN_FLUJO_PUBLICADO (404)', async () => {
+      arboles.buscarPublicadoDeUnidad.mockResolvedValue(null);
+
+      await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
+        status: 404,
+        response: { codigo: 'SIN_FLUJO_PUBLICADO' },
+      });
+      expect(sesiones.guardar).not.toHaveBeenCalled();
+    });
+
+    it('reanuda la sesión creada en paralelo cuando el guardado detecta una activa', async () => {
+      sesiones.buscarUltimaNoCompletada
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(completada);
-      sesiones.guardar.mockRejectedValueOnce(new ArbolYaCompletadoException());
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.reanudada).toBe(false);
-      expect(resultado.sesion.id_sesion).toBe(idSesionCompletada);
-      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
-      expect(sesiones.guardar).toHaveBeenCalledTimes(1);
-    });
-
-    it('una sesión que se completa durante la reanudación no crea otra del mismo árbol', async () => {
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(sesion);
-      recuperar.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-      completadaSoloPara(ids.flujo, 1);
-
-      const resultado = await casoDeUso.execute(ids.usuario);
-
-      expect(resultado.sesion.estado_actual).toBe('COMPLETADA');
-      expect(sesiones.guardar).not.toHaveBeenCalled();
-    });
-
-    it('informa ESTADO_INCONSISTENTE si el guardado rechaza el árbol pero no se encuentra la completada', async () => {
-      sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
-      contextoGrupal();
-      arboles.buscarPublicadoGrupal.mockResolvedValue(flujo);
-      arboles.obtenerArbol.mockResolvedValue(
-        new ArbolConversacional(flujo, [nodo], []),
+        .mockResolvedValueOnce(sesion);
+      sesiones.guardar.mockRejectedValueOnce(
+        new SesionActivaExistenteException(),
       );
-      sesiones.buscarCompletadaDelArbol.mockResolvedValue(null);
+
+      const resultado = await casoDeUso.execute(ids.usuario);
+
+      expect(resultado.reanudada).toBe(true);
+      expect(resultado.sesion.id_sesion).toBe(ids.sesion);
+    });
+
+    it('si la unidad se completó en paralelo, pasa a la siguiente', async () => {
+      sesiones.sesionesCompletadasPorUnidad
+        .mockResolvedValueOnce(new Map())
+        .mockResolvedValueOnce(new Map([['unidad-1', 'sesion-unidad-1']]));
       sesiones.guardar.mockRejectedValueOnce(new ArbolYaCompletadoException());
+
+      await casoDeUso.execute(ids.usuario);
+
+      expect(arboles.buscarPublicadoDeUnidad.mock.calls).toEqual([
+        ['unidad-1'],
+        ['unidad-2'],
+      ]);
+    });
+
+    it('informa ESTADO_INCONSISTENTE si el guardado la rechaza dos veces', async () => {
+      sesiones.guardar.mockRejectedValue(new ArbolYaCompletadoException());
 
       await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
         codigo: 'ESTADO_INCONSISTENTE',
       });
+      expect(sesiones.guardar).toHaveBeenCalledTimes(2);
     });
   });
 });

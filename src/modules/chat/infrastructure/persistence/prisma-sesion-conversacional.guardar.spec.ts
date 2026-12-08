@@ -22,10 +22,12 @@ describe('PrismaSesionConversacionalRepository - guardar', () => {
   >();
   const actualizarEstado = jest.fn();
   const bloquear = jest.fn();
+  const consultar = jest.fn();
   const transaccion = jest.fn();
 
   const tx = {
     $executeRaw: bloquear,
+    $queryRaw: consultar,
     chat_sesiones: {
       findUnique: buscarPorId,
       findFirst: buscarActiva,
@@ -56,6 +58,7 @@ describe('PrismaSesionConversacionalRepository - guardar', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    consultar.mockResolvedValue([{ completada: false }]);
 
     transaccion.mockImplementation(
       async (operacion: (cliente: typeof tx) => Promise<unknown>) =>
@@ -133,6 +136,17 @@ describe('PrismaSesionConversacionalRepository - guardar', () => {
     expect(crear).not.toHaveBeenCalled();
     expect(actualizarSesion).not.toHaveBeenCalled();
     expect(actualizarEstado).not.toHaveBeenCalled();
+  });
+
+  it('no crea otra sesión de una unidad ya completada con otra versión', async () => {
+    buscarPorId.mockResolvedValue(null);
+    buscarActiva.mockResolvedValue(null);
+    consultar.mockResolvedValue([{ completada: true }]);
+
+    await expect(repository.guardar(sesion)).rejects.toBeInstanceOf(
+      ArbolYaCompletadoException,
+    );
+    expect(crear).not.toHaveBeenCalled();
   });
 
   it('actualiza el estado y registra la reanudación de una sesión pausada', async () => {

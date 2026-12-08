@@ -18,13 +18,13 @@ describe('ConsultarNodoActualUseCase (RF-26)', () => {
   const sesiones = {
     buscarPorIdYUsuario: jest.fn(),
     buscarUltimaNoCompletada: jest.fn(),
-    buscarCompletadaDelArbol: jest.fn(),
+    sesionesCompletadasPorUnidad: jest.fn(),
     guardar: jest.fn(),
   };
   const arboles = {
     buscarNodo: jest.fn(),
     obtenerArbol: jest.fn(),
-    buscarPublicadoGrupal: jest.fn(),
+    buscarPublicadoDeUnidad: jest.fn(),
     buscarPublicadoPersonalizado: jest.fn(),
     guardarNodo: jest.fn(),
   };
@@ -88,7 +88,7 @@ describe('ConsultarNodoActualUseCase (RF-26)', () => {
     expect(sesiones.guardar).not.toHaveBeenCalled();
     expect(sesiones.buscarUltimaNoCompletada).not.toHaveBeenCalled();
     expect(arboles.obtenerArbol).not.toHaveBeenCalled();
-    expect(arboles.buscarPublicadoGrupal).not.toHaveBeenCalled();
+    expect(arboles.buscarPublicadoDeUnidad).not.toHaveBeenCalled();
     expect(arboles.buscarPublicadoPersonalizado).not.toHaveBeenCalled();
     expect(arboles.guardarNodo).not.toHaveBeenCalled();
   });

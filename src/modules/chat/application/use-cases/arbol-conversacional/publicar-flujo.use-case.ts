@@ -10,24 +10,26 @@ import {
   NodoCapturaPerfilInvalidoException,
 } from '../../../domain/exceptions';
 import { ArbolConversacional } from '../../../domain/entities/flujo/arbol-conversacional.entity';
-import { ModalidadSinPerfil } from '../../../domain/entities/flujo/flujo-conversacional.entity';
+import { FlujoConversacional } from '../../../domain/entities/flujo/flujo-conversacional.entity';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
 import { FlujoConversacionalDtoResponse } from '../../dto/arbol-conversacional.dto-response';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
+import { UnidadFlujoService } from '../../services/unidad-flujo.service';
 import { VariableNodoService } from '../../services/variable-nodo.service';
 
 /**
  * RF-25 / RF-25C: publica un borrador cuya estructura sea válida (un nodo
  * inicial, un nodo final, sin huérfanos, callejones ni ciclos).
- * En modalidad personalizada archiva automáticamente el publicado anterior de
- * la misma combinación de perfil; en grupal y SOS (RF-43) solo puede haber
- * un publicado por modalidad.
+ * Archiva automáticamente el publicado anterior de la misma combinación de
+ * perfil (personalizada) o de la misma unidad temporal (grupal); del SOS
+ * (RF-43) solo puede haber un publicado.
  */
 @Injectable()
 export class PublicarFlujoUseCase {
   constructor(
     private readonly repository: ArbolConversacionalRepository,
     private readonly variables: VariableNodoService,
+    private readonly unidades: UnidadFlujoService,
   ) {}
 
   execute(
@@ -71,21 +73,18 @@ export class PublicarFlujoUseCase {
           perfil.tipoDependencia,
           perfil.tipoCraving,
         );
-        // El anterior se archiva primero para respetar el índice de publicado único.
-        await this.repository.guardarFlujos(
-          anterior === null
-            ? [publicado]
-            : [anterior.archivar(ahora), publicado],
-          idActor,
+        await this.reemplazar(anterior, publicado, ahora, idActor);
+      } else if (publicado.modalidad === ModalidadConversacional.GRUPAL) {
+        const unidad = await this.unidades.validarPublicacion(arbol);
+        // El perfil clínico se captura una sola vez, al empezar el programa.
+        if (unidad.esPrimera) this.validarCapturaPerfil(arbol);
+        const anterior = await this.repository.buscarPublicadoDeUnidad(
+          unidad.idUnidadTemporal,
         );
+        await this.reemplazar(anterior, publicado, ahora, idActor);
       } else {
-        // GRUPAL y SOS: sin perfil clínico y con un único publicado.
-        const modalidad = publicado.modalidad as ModalidadSinPerfil;
-        if (modalidad === ModalidadConversacional.SOS) {
-          this.validarRestriccionesSos(arbol);
-        } else {
-          this.validarCapturaPerfil(arbol);
-        }
+        this.validarRestriccionesSos(arbol);
+        const modalidad = ModalidadConversacional.SOS;
         if ((await this.repository.buscarPublicadoUnico(modalidad)) !== null) {
           throw new FlujoPublicadoUnicoExistenteException(modalidad);
         }
@@ -93,6 +92,19 @@ export class PublicarFlujoUseCase {
       }
       return FlujoConversacionalDtoResponse.crear(publicado);
     });
+  }
+
+  /** El anterior se archiva primero para respetar el índice de publicado único. */
+  private reemplazar(
+    anterior: FlujoConversacional | null,
+    publicado: FlujoConversacional,
+    ahora: Date,
+    idActor: string,
+  ): Promise<void> {
+    return this.repository.guardarFlujos(
+      anterior === null ? [publicado] : [anterior.archivar(ahora), publicado],
+      idActor,
+    );
   }
 
   /** RF-25 / RF-27B: el árbol grupal captura cada dimensión del perfil. */

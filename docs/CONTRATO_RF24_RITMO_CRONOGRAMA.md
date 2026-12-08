@@ -63,3 +63,45 @@ Sin cambios.
 5. **Catálogo admin** (`GET /chat/admin/catalogos`). Nueva lista `contenidos` = `[{ id_contenido, nombre_contenido, tipo_contenido, programaciones: [{ id_contenido_cronograma, cronograma: { id_cronograma, nombre_cronograma, estado }, unidad: { id_unidad_temporal, orden_unidad, nombre_unidad, fecha_inicio, fecha_fin }, fecha_inicio_disponibilidad, fecha_fin_disponibilidad }] }]`. Las fechas de la unidad son de plantilla, en formato `AAAA-MM-DD`. `contenidos_cronograma` se mantiene mientras haya clientes que lo usen.
 
 Migración: `prisma/migrations/20261122030000_cronograma_contenido_por_cronograma_y_nodo_contenido`.
+
+### 2026-12-08 · Conversación del chat por unidad temporal
+
+**HU** «Conversación del chat por unidad temporal» (RF-09..16, RF-22, RF-24, RF-25, RF-26, RF-29). Backend implementado en `feat/chat-flujo-por-unidad-temporal` (pendiente de PR); front e integración pendientes. **Reemplaza** las reglas 1, 2, 4 y 6 de «Configuración y validación» y el cambio del 2026-11-22 en lo que se opongan.
+
+1. **Un flujo por unidad.** `flujo_conversacion.id_unidad_temporal` (solo GRUPAL). A lo sumo un publicado por unidad; publicar archiva el anterior **de esa unidad**. Los flujos sin unidad se conservan, pero ya no inician sesiones ni se pueden publicar. Todo estudiante recorre el flujo grupal, también en modalidad personalizada.
+2. **Día del nodo.** `nodos.dia_unidad` (1..N). Un nodo con día se habilita a las 00:00 de Colombia de ese día, corrido por las pausas (`cronograma.fn_apertura_dia_unidad_usuario`). Sin día (SOS, flujos anteriores) no espera. El contenido ya **no** bloquea. `disponibilidad` y `NODO_EN_ESPERA_CRONOGRAMA` conservan su forma.
+3. **Avance implícito.** Por día y, dentro del día, por `orden`. Las transiciones mandan sobre el orden y no pueden ir a un día anterior.
+4. **Contenidos.** Toman las fechas de su unidad (triggers); puede haber varios por unidad.
+5. **Módulos.** Chat → cronograma por `UnidadesTemporalesChatPort` (reemplaza a `ConsultaHabilitacionContenidoPort`, retirado). El cronograma lee las conversaciones por `FlujosDeUnidadPort`.
+
+**API (aditivo salvo donde se indica)**
+
+| Ruta | Cambio |
+| --- | --- |
+| `POST /chat/admin/flujos` | `id_unidad_temporal?` (solo GRUPAL). La versión es la siguiente de la unidad |
+| `GET /chat/admin/flujos` | Filtro `id_unidad_temporal`; los flujos devuelven `id_unidad_temporal` |
+| Crear y editar nodo | `dia_unidad?`; al crear, `orden` es opcional (por defecto, el siguiente). Los nodos devuelven `dia_unidad` |
+| `GET /chat/admin/catalogos` | `?id_unidad_temporal=` deja solo los contenidos que los nodos de la unidad pueden usar (≥ 1 recurso CHAT) |
+| `POST /chat/sesiones/iniciar` | Inicia la primera unidad abierta sin completar. Al día: 200 con la última sesión completada y `siguiente_unidad: { id_unidad_temporal, nombre_unidad, orden_unidad, fecha_apertura }` o `programa_completado: true` (por defecto `null` y `false`). Ya no responde `PERFIL_INCOMPLETO` ni `FLUJO_NO_PUBLICADO` |
+| `POST /cronograma` (asociar contenido a unidad) | Las fechas pasan a opcionales y se ignoran |
+| `PATCH /cronograma/actualizar-disponibilidad-contenido` | **Retirada**: 409 `DISPONIBILIDAD_POR_UNIDAD` |
+
+**Errores nuevos**
+
+| HTTP | `codigo` | Cuándo |
+| --- | --- | --- |
+| 404 | `UNIDAD_TEMPORAL_NO_ENCONTRADA` | Crear un flujo en una unidad inexistente |
+| 400 | `UNIDAD_SOLO_GRUPAL` | Unidad en un flujo personalizado |
+| 422 | `FLUJO_SIN_UNIDAD` | Publicar un grupal sin unidad, o asignar día a un nodo de un flujo sin unidad |
+| 422 | `DIA_UNIDAD_FUERA_DE_RANGO` | Día mayor que los de la unidad; `detalles.dias_unidad` |
+| 422 | `CONTENIDO_FUERA_DE_UNIDAD` | Contenido de otra unidad o sin recursos del chat |
+| 422 | `FLUJO_NO_AJUSTADO_A_UNIDAD` | Al publicar; `detalles`: `dias_unidad`, `nodos_sin_dia`, `nodos_fuera_de_rango`, `transiciones_a_dia_anterior`, `nodos_con_contenido_no_permitido` |
+| 409 | `UNIDAD_NO_INICIADA` | Iniciar el chat antes de la primera unidad; `detalles.habilita_aprox` |
+| 409 | `UNIDAD_CON_NODOS_FUERA_DE_RANGO` | Acortar una unidad por debajo del último día usado por sus flujos en borrador o publicados |
+| 409 | `UNIDAD_CON_FLUJO_PUBLICADO` | Eliminar la unidad |
+| 409 | `CONTENIDO_USADO_EN_FLUJO` | Desvincular un contenido usado por un nodo de un flujo en borrador o publicado |
+| 422 | `UNIDADES_SIN_FLUJO_PUBLICADO` / `NODOS_FUERA_DE_UNIDAD` | Activar el cronograma; el mensaje nombra las unidades |
+
+La captura de perfil (RF-27B) solo se exige al publicar el flujo de la **primera** unidad. Una unidad se completa una sola vez aunque se publique otra versión. Las sesiones pendientes de flujos anteriores se pueden terminar.
+
+Migración: `prisma/migrations/20261208180000_chat_flujo_por_unidad_temporal`.

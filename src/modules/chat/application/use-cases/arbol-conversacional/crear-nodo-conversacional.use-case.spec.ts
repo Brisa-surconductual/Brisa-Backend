@@ -1,3 +1,4 @@
+import { unidadFlujoPrueba } from '../../support/testing/unidad-flujo.fixture';
 import { variableNodoServicePrueba } from '../../support/testing/taxonomia-variables.fixture';
 import { ArbolConversacional } from '../../../domain/entities/flujo/arbol-conversacional.entity';
 import { TipoNodoConversacional } from '../../../domain/entities/catalogos/tipo-nodo.entity';
@@ -24,6 +25,7 @@ describe('CrearNodoConversacionalUseCase (RF-25)', () => {
   const useCase = new CrearNodoConversacionalUseCase(
     repository,
     variableNodoServicePrueba(),
+    unidadFlujoPrueba(),
   );
   const dto = {
     id_tipo_nodo: ids.tipo,
@@ -40,6 +42,25 @@ describe('CrearNodoConversacionalUseCase (RF-25)', () => {
     repository.buscarTipoNodo.mockResolvedValue(
       new TipoNodoConversacional(ids.tipo, 'MENSAJE'),
     );
+  });
+
+  it('sin orden, toma el siguiente al último; el día exige un flujo con unidad', async () => {
+    repository.obtenerArbol.mockResolvedValue(
+      new ArbolConversacional(flujoGrupal(), [nodo(ids.nodoA)], []),
+    );
+    const sinOrden = {
+      ...dto,
+      es_nodo_inicial: false,
+      es_nodo_final: false,
+      orden: undefined,
+    };
+
+    const respuesta = await useCase.execute(ids.flujo, sinOrden, ids.actor);
+
+    expect(respuesta.orden).toBe((nodo(ids.nodoA).orden ?? 0) + 1);
+    await expect(
+      useCase.execute(ids.flujo, { ...sinOrden, dia_unidad: 1 }, ids.actor),
+    ).rejects.toMatchObject({ codigo: 'FLUJO_SIN_UNIDAD' });
   });
 
   it('agrega el nodo al flujo en borrador', async () => {
@@ -175,6 +196,7 @@ describe('CrearNodoConversacionalUseCase (RF-25)', () => {
       const casoDeUso = new CrearNodoConversacionalUseCase(
         repository,
         variableNodoServicePrueba(),
+        unidadFlujoPrueba(),
       );
       await casoDeUso.execute(
         ids.flujo,
@@ -188,6 +210,7 @@ describe('CrearNodoConversacionalUseCase (RF-25)', () => {
       const casoDeUso = new CrearNodoConversacionalUseCase(
         repository,
         variableNodoServicePrueba(),
+        unidadFlujoPrueba(),
       );
       await expect(
         casoDeUso.execute(
@@ -203,6 +226,7 @@ describe('CrearNodoConversacionalUseCase (RF-25)', () => {
       const casoDeUso = new CrearNodoConversacionalUseCase(
         repository,
         variableNodoServicePrueba([]),
+        unidadFlujoPrueba(),
       );
       await expect(
         casoDeUso.execute(

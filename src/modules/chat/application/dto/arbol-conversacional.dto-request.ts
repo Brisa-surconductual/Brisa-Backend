@@ -27,14 +27,22 @@ export class CrearNodoConversacionalDtoRequest {
   @IsBoolean()
   es_nodo_inicial: boolean = false;
 
+  /** Por defecto, el siguiente al último nodo creado. */
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
   @IsInt()
   @Min(1)
-  orden!: number;
+  orden?: number;
 
-  /** RF-25 / RF-24: contenido del nodo; cada estudiante lo recorre según su cronograma. */
+  /** RF-25 / RF-24: contenido del nodo; debe ser de la unidad temporal del flujo. */
   @IsOptional()
   @IsUUID()
   id_contenido?: string;
+
+  /** Día de la unidad temporal (1..N) en que se habilita el nodo. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  dia_unidad?: number;
 
   /** RF-25: nodo de cierre del flujo (único; nunca también inicial). */
   @ValidateIf((_dto, value: unknown) => value !== undefined)
@@ -64,6 +72,12 @@ export class ActualizarNodoConversacionalDtoRequest {
   @IsOptional()
   @IsUUID()
   id_contenido?: string | null;
+
+  /** Día de la unidad temporal (1..N); null lo deja sin asignar en el borrador. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  dia_unidad?: number | null;
 
   @ValidateIf((_dto, value: unknown) => value !== undefined)
   @IsBoolean()
@@ -95,4 +109,8 @@ export class CrearFlujoGrupalDtoRequest {
   @IsInt()
   @Min(1)
   version: number = 1;
+
+  @IsOptional()
+  @IsUUID()
+  id_unidad_temporal?: string | null;
 }

@@ -12,7 +12,7 @@ import {
   ParticipanteNoEncontradoException,
   SesionConversacionalNoEncontradaException,
 } from '../../src/modules/chat/domain/exceptions/sesion.exceptions';
-import type { HabilitacionContenidoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-contenido-chat.repository';
+import type { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
 import { PrismaArbolConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-arbol-conversacional.repository';
 import { PrismaHistorialInteraccionesRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-historial-interacciones.repository';
 import { PrismaProcesarRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-procesar-respuesta.repository';
@@ -80,7 +80,7 @@ conPostgres('Trazabilidad de una sesión (PostgreSQL)', () => {
       new PrismaProcesarRespuestaRepository(prisma),
       new FormatoRespuestaAdapter(),
       new EstadoConversacionalService(),
-      new HabilitacionNodoService({} as HabilitacionContenidoChatRepository),
+      new HabilitacionNodoService({} as HabilitacionNodoChatRepository),
     );
 
     // A → B → fin por avance implícito (nodos sin respuesta, RF-25).

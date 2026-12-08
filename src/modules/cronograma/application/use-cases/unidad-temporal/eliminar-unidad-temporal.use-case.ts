@@ -12,6 +12,8 @@ import {ReordenarUnidadTemporalService} from "../../service/reordenar-unidad-tem
 import { CronogramaRepository } from "../../../domain/repositories/cronograma.repository";
 import { EstadoCronograma } from "../../../domain/enums/estado-cronograma.enum";
 import { UnidadesTemporalesNoContinuasException } from "../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception";
+import { FlujosDeUnidadPort } from "../../ports/flujos-de-unidad.port";
+import { UnidadConFlujoPublicadoException } from "../../../domain/exeption/unidades-temporales/conversacion-de-unidad.exception";
 import { buscarRupturaContinuidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
 
 
@@ -23,6 +25,7 @@ export class EliminarUnidadTemporalUseCase {
         private readonly reordenarUnidadTemporalService: ReordenarUnidadTemporalService,
         private readonly contenidoCronogramaRepository: ContenidoCronogramaRepository,
         private readonly cronogramaRepository: CronogramaRepository,
+        private readonly flujosDeUnidad: FlujosDeUnidadPort,
     ) {}
 
     async execute(dto: EliminarUnidadTemporalDtoRequest): Promise<EliminarUnidadTemporalDtoResponse> {
@@ -47,6 +50,11 @@ export class EliminarUnidadTemporalUseCase {
         const contenidosAsociados = await this.contenidoCronogramaRepository.existeContenidoParaUnidadTemporal(dto.idUnidadTemporal);
         if (contenidosAsociados === true) {
             throw new unidadTemporalConContenidoException();
+        }
+
+        const { publicado } = await this.flujosDeUnidad.consultar(dto.idUnidadTemporal);
+        if (publicado) {
+            throw new UnidadConFlujoPublicadoException();
         }
 
         const unidadesTemporales = await this.unidadTemporalRepository.obtenerPorCronograma(

@@ -1,14 +1,14 @@
+import { ContenidoCronograma } from '../../../domain/entities/contenido-cronograma.entity';
 import { AsociarContenidoUnidadTemporalUseCase } from './asociar-contenido-unidad-temporal.use-case';
-import { ValidarSolapamientoTemporalService } from '../../service/validar-solapamiento-temporal.service';
 import { ReordenarContenidoTemporalService } from '../../service/reordenar-contenido-temporal.service';
 import { UnidadTemporalRepository } from '../../../domain/repositories/unidad-temporal.repository';
 import { ContenidoCronogramaRepository } from '../../../domain/repositories/contenido-cronograma.repository';
 import { ContenidoRepository } from '../../../domain/repositories/contenido.repository';
-describe('Asociación y límites reales de disponibilidad', () => {
+describe('Asociación de contenidos a una unidad temporal', () => {
   const crear = jest.fn();
   const obtenerPorIdContenido = jest.fn();
+  const obtenerHermanos = jest.fn();
   const caso = new AsociarContenidoUnidadTemporalUseCase(
-    new ValidarSolapamientoTemporalService(),
     {
       obtenerPorIdUnidadTemporal: jest.fn().mockResolvedValue({
         id_cronograma: 'cronograma-a',
@@ -18,7 +18,7 @@ describe('Asociación y límites reales de disponibilidad', () => {
     } as unknown as UnidadTemporalRepository,
     {
       obtenerPorIdContenidoEnCronograma: obtenerPorIdContenido,
-      obtnerPorIdUnidadTemporal: jest.fn().mockResolvedValue([]),
+      obtnerPorIdUnidadTemporal: obtenerHermanos,
       crearConReordenamiento: crear,
     } as unknown as ContenidoCronogramaRepository,
     new ReordenarContenidoTemporalService(),
@@ -35,8 +35,9 @@ describe('Asociación y límites reales de disponibilidad', () => {
   beforeEach(() => {
     crear.mockClear();
     obtenerPorIdContenido.mockResolvedValue(null);
+    obtenerHermanos.mockResolvedValue([]);
   });
-  it('guarda una asociación válida a las 08:00 y 18:00 de Colombia', async () => {
+  it('usa las fechas de la unidad e ignora las enviadas', async () => {
     await expect(caso.execute(dto)).resolves.toMatchObject({
       mensaje: expect.stringContaining('correctamente') as string,
     });
@@ -46,24 +47,27 @@ describe('Asociación y límites reales de disponibilidad', () => {
         id_contenido: 'contenido',
         id_unidad_temporal: 'unidad',
         orden_contenido: 1,
-        fecha_inicio_disponibilidad: dto.fechaInicioDisponibilidad,
-        fecha_fin_disponibilidad: dto.fechaFinDisponibilidad,
+        fecha_inicio_disponibilidad: new Date('2026-10-20T00:00:00Z'),
+        fecha_fin_disponibilidad: new Date('2026-10-24T00:00:00Z'),
       }),
       [],
     );
   });
-  it('rechaza con 409 la disponibilidad posterior al límite sin persistir', async () => {
-    await expect(
-      caso.execute({
-        ...dto,
-        fechaFinDisponibilidad: new Date('2026-10-24T05:00:00Z'),
-      }),
-    ).rejects.toMatchObject({
-      status: 409,
-      message:
-        'La disponibilidad del contenido debe estar dentro del rango de la unidad temporal asignada.',
-    });
-    expect(crear).not.toHaveBeenCalled();
+  it('admite varios contenidos en la unidad: el nuevo va al final', async () => {
+    obtenerHermanos.mockResolvedValue([
+      ContenidoCronograma.crear(
+        'otro',
+        'unidad',
+        1,
+        new Date('2026-10-20T00:00:00Z'),
+        new Date('2026-10-24T00:00:00Z'),
+      ),
+    ]);
+    await caso.execute({ idContenido: 'contenido', idUnidadTemporal: 'unidad' });
+    expect(crear).toHaveBeenCalledWith(
+      expect.objectContaining({ orden_contenido: 2 }),
+      [expect.objectContaining({ orden_contenido: 1 })],
+    );
   });
   it('conserva el rechazo de contenido ya asociado', async () => {
     obtenerPorIdContenido.mockResolvedValue({

@@ -1,3 +1,4 @@
+import { unidadFlujoPrueba } from '../../support/testing/unidad-flujo.fixture';
 import { EstadoFlujoConversacional } from '../../../domain/enums/estado-flujo-conversacional.enum';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import { ModalidadSosRutaPropiaException } from '../../../domain/exceptions';
@@ -51,7 +52,11 @@ describe('CrearFlujoSosUseCase (RF-43)', () => {
   });
 
   it('la creación genérica rechaza la modalidad SOS', async () => {
-    const generico = new CrearFlujoConversacionalUseCase(repository, sinPerfil);
+    const generico = new CrearFlujoConversacionalUseCase(
+      repository,
+      sinPerfil,
+      unidadFlujoPrueba(),
+    );
 
     await expect(
       generico.execute(

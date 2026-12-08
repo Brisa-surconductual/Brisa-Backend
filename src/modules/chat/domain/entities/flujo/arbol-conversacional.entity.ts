@@ -30,6 +30,7 @@ import {
   NodoDiagnostico,
 } from '../../results/diagnostico-arbol';
 import { DiagnosticoCapturaPerfil } from '../../results/diagnostico-captura-perfil';
+import { DiagnosticoUnidad } from '../../results/diagnostico-unidad';
 import { DiagnosticoRestriccionesSos } from '../../results/diagnostico-restricciones-sos';
 import { ResultadoValidacionArbol } from '../../results/resultado-validacion-arbol';
 import { FlujoConversacional } from './flujo-conversacional.entity';
@@ -220,6 +221,72 @@ export class ArbolConversacional {
       nodos_con_contenido_cronograma: this.nodos
         .filter((nodo) => nodo.idContenido !== null)
         .map((nodo) => nodo.idNodo),
+    };
+  }
+
+  /**
+   * Cada nodo tiene un día dentro de la unidad, ninguna transición (tampoco la
+   * implícita) vuelve a un día anterior y los contenidos son de la unidad.
+   */
+  diagnosticarUnidad(
+    diasUnidad: number,
+    contenidosPermitidos: ReadonlySet<string>,
+  ): DiagnosticoUnidad {
+    const conDia = (nodo: NodoConversacional) => ({
+      ...this.describirNodo(nodo),
+      dia_unidad: nodo.diaUnidad as number,
+    });
+    const porId = new Map(this.nodos.map((nodo) => [nodo.idNodo, nodo]));
+    const saltos: {
+      id: string | null;
+      origen?: NodoConversacional;
+      destino?: NodoConversacional | null;
+    }[] = [
+      ...this.transiciones.map((t) => ({
+        id: t.idTransicion,
+        origen: porId.get(t.idNodoOrigen),
+        destino: porId.get(t.idNodoDestino),
+      })),
+      ...this.nodos.map((nodo) => ({
+        id: null,
+        origen: nodo,
+        destino: this.destinoImplicito(nodo),
+      })),
+    ];
+    return {
+      dias_unidad: diasUnidad,
+      nodos_sin_dia: this.nodos
+        .filter((nodo) => nodo.diaUnidad === null)
+        .map((nodo) => this.describirNodo(nodo)),
+      nodos_fuera_de_rango: this.nodos
+        .filter(
+          (nodo) =>
+            nodo.diaUnidad !== null &&
+            (nodo.diaUnidad < 1 || nodo.diaUnidad > diasUnidad),
+        )
+        .map(conDia),
+      transiciones_a_dia_anterior: saltos.flatMap(({ id, origen, destino }) =>
+        origen &&
+        destino &&
+        origen.diaUnidad !== null &&
+        destino.diaUnidad !== null &&
+        destino.diaUnidad < origen.diaUnidad
+          ? [
+              {
+                id_transicion: id,
+                origen: conDia(origen),
+                destino: conDia(destino),
+              },
+            ]
+          : [],
+      ),
+      nodos_con_contenido_no_permitido: this.nodos
+        .filter(
+          (nodo) =>
+            nodo.idContenido !== null &&
+            !contenidosPermitidos.has(nodo.idContenido),
+        )
+        .map((nodo) => this.describirNodo(nodo)),
     };
   }
 

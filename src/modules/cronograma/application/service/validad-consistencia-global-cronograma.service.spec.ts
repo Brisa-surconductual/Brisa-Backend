@@ -27,6 +27,7 @@ export function estructuraValida(): EstructuraActivacionCronograma {
         orden_unidad: 1,
         fecha_inicio: fecha,
         fecha_fin: new Date('2026-01-08T00:00:00Z'),
+        flujos: { publicado: true, ultimoDia: 1, ultimoDiaPublicado: 1 },
         contenidos_cronograma: [
           {
             contenidos: {
@@ -67,6 +68,28 @@ describe('Consistencia global antes de activar', () => {
     },
   );
   const validador = new ValidarConsistenciaCronogramaService();
+  it.each([
+    [
+      'UNIDADES_SIN_FLUJO_PUBLICADO',
+      { publicado: false, ultimoDia: 3, ultimoDiaPublicado: 0 },
+    ],
+    [
+      'NODOS_FUERA_DE_UNIDAD',
+      { publicado: true, ultimoDia: 9, ultimoDiaPublicado: 9 },
+    ],
+  ])('rechaza con %s y nombra la unidad', (codigo, flujos) => {
+    const estructura = estructuraValida();
+    estructura.unidades[0].flujos = flujos;
+    expect(() => validador.validar(estructura)).toThrow(
+      expect.objectContaining({
+        status: 422,
+        response: expect.objectContaining({
+          codigo,
+          message: expect.stringContaining('«Semana 1»') as string,
+        }) as unknown,
+      }) as Error,
+    );
+  });
   it('admite una plantilla histórica porque su inicio se desplaza por usuario', () => {
     expect(() => validador.validar(estructuraValida())).not.toThrow();
   });

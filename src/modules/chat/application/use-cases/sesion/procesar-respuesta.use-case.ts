@@ -108,7 +108,7 @@ export class ProcesarRespuestaUseCase {
           );
         this.perfil.comprobarModalidad(nodo, sesion.modalidadActiva);
         // RF-24/RF-22: el ritmo lo marca el cronograma; un nodo cuyo
-        // contenido aún no empieza para el estudiante no se puede responder.
+        // día aún no se abre para el estudiante no se puede responder.
         const disponibilidad = await this.habilitacion.evaluar(idUsuario, nodo);
         if (!disponibilidad.habilitado)
           throw new NodoEnEsperaCronogramaException(
