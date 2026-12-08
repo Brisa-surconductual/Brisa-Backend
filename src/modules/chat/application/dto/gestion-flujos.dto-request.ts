@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEnum, IsInt, Max, Min, ValidateIf } from 'class-validator';
+import { IsEnum, IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 import { EstadoFlujoConversacional } from '../../domain/enums/estado-flujo-conversacional.enum';
 import { ModalidadConversacional } from '../../domain/enums/modalidad-conversacional-enum';
 import {
@@ -29,6 +29,10 @@ export class ListarFlujosDtoRequest {
   @ValidateIf((_dto, value: unknown) => value !== undefined)
   @IsEnum(EstadoFlujoConversacional)
   estado?: EstadoFlujoConversacional;
+
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsUUID()
+  id_unidad_temporal?: string;
 
   @Transform(enteroConsulta)
   @IsInt()

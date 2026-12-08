@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UnidadTemporalRepository } from '../../../domain/repositories/unidad-temporal.repository';
-import { ConsistenciaFechasVO } from '../../../domain/value-objects/cosistencia-fechas.vo';
 import { crearContenidoCronogramaDtoRequest } from '../../dto/contenidoUnidadTemporal/crear-contenido-cronograma.dto-request';
 import { crearContenidoCronogramaDtoResponse } from '../../dto/contenidoUnidadTemporal/crear-contenido-cronograma.dto-response.dto';
-import { ValidarSolapamientoTemporalService } from '../../service/validar-solapamiento-temporal.service';
 import { ContenidoCronogramaRepository } from '../../../domain/repositories/contenido-cronograma.repository';
 import { ContenidoCronograma } from '../../../domain/entities/contenido-cronograma.entity';
 import { ContenidoRepository } from '../../../domain/repositories/contenido.repository';
@@ -11,13 +9,11 @@ import { ContenidoCronogramaContenidoNoEncontradoException } from '../../../doma
 import { UnidadTemporalNoEncontradaException } from '../../../domain/exeption/unidades-temporales/unidad-temporal-no-encotrada.exception';
 import { ContenidoUnicaUnidadTemporalException } from '../../../domain/exeption/contenido/contenido-unica-unidad-temporal.exeption';
 import { ReordenarContenidoTemporalService } from '../../service/reordenar-contenido-temporal.service';
-import { DisponibilidadFueraDeRangoException } from '../../../domain/exeption/utils/disponibilidad-fuera-de-rango.exeption';
 import { finDelUltimoDia } from '../../../domain/policies/continuidad-unidades-temporales.policy';
 
 @Injectable()
 export class AsociarContenidoUnidadTemporalUseCase {
   constructor(
-    private readonly validarSolapamientoTemporalService: ValidarSolapamientoTemporalService,
     private readonly unidadTemporalRepository: UnidadTemporalRepository,
     private readonly contenidoCronogramaRepository: ContenidoCronogramaRepository,
     private readonly reordenarContenidoTemporalService: ReordenarContenidoTemporalService,
@@ -53,10 +49,9 @@ export class AsociarContenidoUnidadTemporalUseCase {
       throw new ContenidoUnicaUnidadTemporalException();
     }
 
-    const consistenciaFechas = new ConsistenciaFechasVO(
-      contenido.fechaInicioDisponibilidad,
-      contenido.fechaFinDisponibilidad,
-    );
+    // El contenido está disponible mientras dura su unidad temporal.
+    const inicio = unidadTemporal.fecha_inicio;
+    const fin = finDelUltimoDia(unidadTemporal.fecha_fin);
 
     const contenidosExistente =
       await this.contenidoCronogramaRepository.obtnerPorIdUnidadTemporal(
@@ -66,9 +61,10 @@ export class AsociarContenidoUnidadTemporalUseCase {
     const nuevaAsociacionTentativa = ContenidoCronograma.crear(
       contenido.idContenido,
       contenido.idUnidadTemporal,
-      0,
-      consistenciaFechas.fecha_inicio,
-      consistenciaFechas.fecha_fin,
+      // Todos comparten fechas: el nuevo va al final.
+      Number.MAX_SAFE_INTEGER,
+      inicio,
+      fin,
     );
 
     const nuevoOrden = this.reordenarContenidoTemporalService.recalcularOrden([
@@ -82,25 +78,12 @@ export class AsociarContenidoUnidadTemporalUseCase {
         nuevaAsociacionTentativa.id_contenido_cronograma,
     )!.orden_contenido;
 
-    this.validarSolapamientoTemporalService.validarSolapamiento(
-      contenidosExistente,
-      consistenciaFechas.fecha_inicio,
-      consistenciaFechas.fecha_fin,
-    );
-
-    if (
-      consistenciaFechas.fecha_inicio < unidadTemporal.fecha_inicio ||
-      consistenciaFechas.fecha_fin > finDelUltimoDia(unidadTemporal.fecha_fin)
-    ) {
-      throw new DisponibilidadFueraDeRangoException();
-    }
-
     const asociacionCronogramaUnidadTemporal = ContenidoCronograma.crear(
       contenido.idContenido,
       contenido.idUnidadTemporal,
       ordenAsignado,
-      consistenciaFechas.fecha_inicio,
-      consistenciaFechas.fecha_fin,
+      inicio,
+      fin,
     );
 
     const ordenParaHermanas = nuevoOrden.filter(

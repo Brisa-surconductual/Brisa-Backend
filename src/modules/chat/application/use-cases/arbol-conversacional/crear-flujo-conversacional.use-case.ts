@@ -6,10 +6,15 @@ import { FlujoConversacionalDtoResponse } from '../../dto/arbol-conversacional.d
 import { CrearFlujoConversacionalDtoRequest } from '../../dto/chat-admin.dto-request';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
 import { CrearFlujoSinPerfilService } from '../../services/crear-flujo-sin-perfil.service';
-import { ModalidadSosRutaPropiaException } from '../../../domain/exceptions';
+import { UnidadFlujoService } from '../../services/unidad-flujo.service';
+import {
+  ModalidadSosRutaPropiaException,
+  UnidadSoloGrupalException,
+} from '../../../domain/exceptions';
 
 /**
- * RF-25 / RF-25C: crea un flujo en borrador. El grupal nace en versión 1; el
+ * RF-25 / RF-25C: crea un flujo en borrador. El grupal recibe la siguiente
+ * versión de su unidad temporal (1 si no indica unidad); el
  * personalizado recibe la siguiente versión de su combinación de perfil clínico.
  * El SOS (RF-43) se crea con CrearFlujoSosUseCase.
  */
@@ -18,6 +23,7 @@ export class CrearFlujoConversacionalUseCase {
   constructor(
     private readonly repository: ArbolConversacionalRepository,
     private readonly sinPerfil: CrearFlujoSinPerfilService,
+    private readonly unidades: UnidadFlujoService,
   ) {}
 
   execute(
@@ -37,13 +43,22 @@ export class CrearFlujoConversacionalUseCase {
             'El perfil clínico solo aplica a la modalidad PERSONALIZADA.',
           );
         }
+        const idUnidad = dto.id_unidad_temporal ?? null;
+        let version = 1;
+        if (idUnidad !== null) {
+          await this.unidades.obtener(idUnidad);
+          version =
+            (await this.repository.obtenerUltimaVersionDeUnidad(idUnidad)) + 1;
+        }
         return this.sinPerfil.crear(
           ModalidadConversacional.GRUPAL,
           nombre,
-          1,
+          version,
           idActor,
+          idUnidad,
         );
       }
+      if (dto.id_unidad_temporal != null) throw new UnidadSoloGrupalException();
 
       FlujoConversacional.validarPerfil(dto.tipo_dependencia, dto.tipo_craving);
       const version =

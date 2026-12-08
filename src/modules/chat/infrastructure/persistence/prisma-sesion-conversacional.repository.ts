@@ -24,6 +24,10 @@ const SESION_NO_COMPLETADA: Prisma.chat_sesionesWhereInput = {
   ],
 };
 
+const SIN_ERROR_CONFIGURACION: Prisma.chat_sesionesWhereInput = {
+  NOT: { estado_sesiones: { is: { estado_actual: 'ERROR_CONFIGURACION' } } },
+};
+
 const SESION_COMPLETADA: Prisma.chat_sesionesWhereInput = {
   estado_sesiones: { is: { estado_actual: 'COMPLETADA' } },
 };
@@ -39,15 +43,19 @@ const SESION_DE_TERAPIA: Prisma.chat_sesionesWhereInput = {
 /**
  * Sesión pendiente que no duplica un árbol ya completado por el mismo usuario.
  * `id_flujo` es la clave del flujo, así que identifica también su versión.
+ * Un ERROR_CONFIGURACION (árbol personalizado que no se pudo cargar) no tiene
+ * conversación que retomar: no impide iniciar la de la unidad.
  */
 export function sesionPendiente(
   idUsuario: string,
+  incluirErrores = false,
 ): Prisma.chat_sesionesWhereInput {
   return {
     id_usuario: idUsuario,
     AND: [
       SESION_DE_TERAPIA,
       SESION_NO_COMPLETADA,
+      ...(incluirErrores ? [] : [SIN_ERROR_CONFIGURACION]),
       {
         OR: [
           { id_flujo_conversacional: null },
@@ -189,22 +197,46 @@ export class PrismaSesionConversacionalRepository implements SesionConversaciona
     return SesionConversacionalMapper.toDomain(sesion);
   }
 
-  async buscarCompletadaDelArbol(
+  async sesionesCompletadasPorUnidad(
+    idUsuario: string,
+  ): Promise<ReadonlyMap<string, string>> {
+    const filas = await this.prisma.$queryRaw<
+      { id_unidad_temporal: string; id_sesion: string }[]
+    >`
+      SELECT DISTINCT ON (f.id_unidad_temporal)
+             f.id_unidad_temporal::text AS id_unidad_temporal,
+             s.id_sesion::text AS id_sesion
+        FROM chat.sesiones s
+        JOIN chat.estado_sesiones e ON e.id_sesion = s.id_sesion
+        JOIN chat.flujo_conversacion f ON f.id_flujo = s.id_flujo_conversacional
+       WHERE s.id_usuario = ${idUsuario}::uuid
+         AND e.estado_actual = 'COMPLETADA'
+         AND f.id_unidad_temporal IS NOT NULL
+       ORDER BY f.id_unidad_temporal, s.fecha_ultima_interaccion DESC`;
+    return new Map(
+      filas.map((fila) => [fila.id_unidad_temporal, fila.id_sesion]),
+    );
+  }
+
+  /** Una unidad se completa una sola vez, aunque se publique otra versión. */
+  private async unidadYaCompletada(
+    tx: Prisma.TransactionClient,
     idUsuario: string,
     idFlujo: string,
-    version: number,
-  ): Promise<SesionConversacional | null> {
-    const sesion = await this.prisma.chat_sesiones.findFirst({
-      where: sesionCompletadaDelArbol(idUsuario, idFlujo, version),
-      include: { estado_sesiones: true },
-      orderBy: [
-        { fecha_ultima_interaccion: 'desc' },
-        { fecha_inicio: 'desc' },
-        { id_sesion: 'desc' },
-      ],
-    });
-    if (sesion === null || sesion.estado_sesiones === null) return null;
-    return SesionConversacionalMapper.toDomain(sesion);
+  ): Promise<boolean> {
+    const [fila] = await tx.$queryRaw<{ completada: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1
+          FROM chat.sesiones s
+          JOIN chat.estado_sesiones e ON e.id_sesion = s.id_sesion
+          JOIN chat.flujo_conversacion f ON f.id_flujo = s.id_flujo_conversacional
+          JOIN chat.flujo_conversacion nuevo
+            ON nuevo.id_unidad_temporal = f.id_unidad_temporal
+         WHERE s.id_usuario = ${idUsuario}::uuid
+           AND e.estado_actual = 'COMPLETADA'
+           AND nuevo.id_flujo = ${idFlujo}::uuid
+      ) AS completada`;
+    return fila?.completada === true;
   }
 
   async guardar(sesion: SesionConversacional): Promise<void> {
@@ -225,7 +257,10 @@ export class PrismaSesionConversacionalRepository implements SesionConversaciona
 
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${sesion.idUsuario}))`;
         const pendiente = await tx.chat_sesiones.findFirst({
-          where: sesionPendiente(sesion.idUsuario),
+          where: sesionPendiente(
+            sesion.idUsuario,
+            sesion.tieneErrorConfiguracion,
+          ),
           select: {
             id_sesion: true,
             estado_sesiones: { select: { estado_actual: true } },
@@ -244,7 +279,15 @@ export class PrismaSesionConversacionalRepository implements SesionConversaciona
               ),
               select: { id_sesion: true },
             });
-            if (completada !== null) throw new ArbolYaCompletadoException();
+            if (
+              completada !== null ||
+              (await this.unidadYaCompletada(
+                tx,
+                sesion.idUsuario,
+                sesion.idFlujoConversacional,
+              ))
+            )
+              throw new ArbolYaCompletadoException();
           }
           await tx.chat_sesiones.create({
             data: SesionConversacionalMapper.toCreateData(sesion),

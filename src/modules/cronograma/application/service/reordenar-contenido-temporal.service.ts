@@ -13,7 +13,8 @@ export class ReordenarContenidoTemporalService {
     const ordenadas = [...asociaciones].sort(
       (a, b) =>
         a.fecha_inicio_disponibilidad.getTime() -
-        b.fecha_inicio_disponibilidad.getTime(),
+          b.fecha_inicio_disponibilidad.getTime() ||
+        a.orden_contenido - b.orden_contenido,
     );
 
     return ordenadas.map((asociacion, index) => ({

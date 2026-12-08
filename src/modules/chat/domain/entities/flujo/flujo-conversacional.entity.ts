@@ -33,6 +33,8 @@ export class FlujoConversacional {
     readonly tipoDependencia: TipoDependenciaClinica | null = null,
     readonly tipoCraving: TipoCravingClinico | null = null,
     readonly fechaArchivado: Date | null = null,
+    /** Unidad temporal de la conversación; solo en flujos grupales. */
+    readonly idUnidadTemporal: string | null = null,
   ) {}
 
   static crearGrupal(
@@ -68,6 +70,7 @@ export class FlujoConversacional {
     nombre: string,
     version: number,
     creadoPor: string,
+    idUnidadTemporal: string | null = null,
   ): FlujoConversacional {
     return new FlujoConversacional(
       randomUUID(),
@@ -78,6 +81,10 @@ export class FlujoConversacional {
       creadoPor,
       new Date(),
       null,
+      null,
+      null,
+      null,
+      idUnidadTemporal,
     );
   }
 
@@ -117,7 +124,7 @@ export class FlujoConversacional {
   }
 
   /**
-   * GRUPAL y SOS admiten un solo flujo publicado por modalidad; el
+   * SOS admite un solo flujo publicado y GRUPAL uno por unidad temporal; el
    * personalizado admite uno por combinación de perfil clínico.
    */
   get esPublicadoUnico(): boolean {
@@ -162,7 +169,7 @@ export class FlujoConversacional {
     });
   }
 
-  /** Nueva versión en borrador con el mismo nombre, modalidad y perfil. */
+  /** Nueva versión en borrador con el mismo nombre, modalidad, perfil y unidad. */
   clonarComoBorrador(version: number, creadoPor: string): FlujoConversacional {
     return new FlujoConversacional(
       randomUUID(),
@@ -175,6 +182,8 @@ export class FlujoConversacional {
       null,
       this.tipoDependencia,
       this.tipoCraving,
+      null,
+      this.idUnidadTemporal,
     );
   }
 
@@ -194,6 +203,7 @@ export class FlujoConversacional {
       this.tipoDependencia,
       this.tipoCraving,
       fechas.fechaArchivado ?? this.fechaArchivado,
+      this.idUnidadTemporal,
     );
   }
 }

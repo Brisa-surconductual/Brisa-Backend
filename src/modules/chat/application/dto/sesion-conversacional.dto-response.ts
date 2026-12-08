@@ -77,6 +77,20 @@ export class UbicacionTemporalSesionDtoResponse {
   finalizado_programa!: boolean;
 }
 
+/** Unidad que sigue y el instante en que se abre para el estudiante. */
+export class SiguienteUnidadDtoResponse {
+  id_unidad_temporal!: string;
+  nombre_unidad!: string;
+  orden_unidad!: number;
+  fecha_apertura!: string;
+}
+
+/** Avance cuando no queda ninguna unidad iniciada por completar. */
+export class AvanceProgramaDtoResponse {
+  siguiente_unidad!: SiguienteUnidadDtoResponse | null;
+  programa_completado!: boolean;
+}
+
 /** Resultado de RF-24: sesión preparada y nodo en el que queda posicionada. */
 export class InicioSesionConversacionalDtoResponse {
   reanudada!: boolean;
@@ -85,6 +99,9 @@ export class InicioSesionConversacionalDtoResponse {
   nodo_actual!: NodoActualDtoResponse;
   historial_reciente!: HistorialInteraccionesDtoResponse['data'];
   ubicacion_temporal!: UbicacionTemporalSesionDtoResponse;
+  /** Solo con la unidad al día: cuándo vuelve el estudiante. */
+  siguiente_unidad!: SiguienteUnidadDtoResponse | null;
+  programa_completado!: boolean;
 
   static crear(
     sesion: SesionConversacional,
@@ -92,6 +109,10 @@ export class InicioSesionConversacionalDtoResponse {
     historial: HistorialInteraccionesDtoResponse['data'],
     ubicacion: UbicacionTemporalUsuarioDtoResponse,
     estado: { reanudada: boolean; recuperadaDesdeHistorial: boolean },
+    avance: AvanceProgramaDtoResponse = {
+      siguiente_unidad: null,
+      programa_completado: false,
+    },
   ): InicioSesionConversacionalDtoResponse {
     return {
       reanudada: estado.reanudada,
@@ -115,6 +136,8 @@ export class InicioSesionConversacionalDtoResponse {
         nombre_unidad: ubicacion.nombre_unidad,
         finalizado_programa: ubicacion.cronograma_finalizado,
       },
+      siguiente_unidad: avance.siguiente_unidad,
+      programa_completado: avance.programa_completado,
     };
   }
 }

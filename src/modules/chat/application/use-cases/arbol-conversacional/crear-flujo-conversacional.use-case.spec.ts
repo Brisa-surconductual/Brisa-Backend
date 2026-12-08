@@ -7,6 +7,7 @@ import {
 } from '../../../domain/enums/perfil-clinico.enum';
 import { PerfilClinicoArbolInvalidoException } from '../../../domain/exceptions';
 import { PersistenciaArbolConversacionalException } from '../../exceptions/persistencia-arbol-conversacional.exception';
+import { unidadFlujoPrueba } from '../../support/testing/unidad-flujo.fixture';
 import { ids, repositorioSimulado } from '../../support/testing/arbol-fixtures';
 import { CrearFlujoSinPerfilService } from '../../services/crear-flujo-sin-perfil.service';
 import { CrearFlujoConversacionalUseCase } from './crear-flujo-conversacional.use-case';
@@ -16,7 +17,58 @@ describe('CrearFlujoConversacionalUseCase (RF-25 / RF-25C)', () => {
   const useCase = new CrearFlujoConversacionalUseCase(
     repository,
     new CrearFlujoSinPerfilService(repository),
+    unidadFlujoPrueba(),
   );
+
+  it('crea el flujo de una unidad con la siguiente versión de esa unidad', async () => {
+    repository.obtenerUltimaVersionDeUnidad.mockResolvedValue(2);
+
+    const respuesta = await useCase.execute(
+      {
+        nombre: 'Semana 1',
+        modalidad: ModalidadConversacional.GRUPAL,
+        id_unidad_temporal: 'unidad-1',
+      },
+      ids.actor,
+    );
+
+    expect(respuesta).toMatchObject({
+      version: 3,
+      id_unidad_temporal: 'unidad-1',
+    });
+  });
+
+  it('rechaza una unidad inexistente y una unidad en un flujo personalizado', async () => {
+    const sinUnidad = new CrearFlujoConversacionalUseCase(
+      repository,
+      new CrearFlujoSinPerfilService(repository),
+      unidadFlujoPrueba({ existe: false }),
+    );
+
+    await expect(
+      sinUnidad.execute(
+        {
+          nombre: 'Semana 1',
+          modalidad: ModalidadConversacional.GRUPAL,
+          id_unidad_temporal: 'otra',
+        },
+        ids.actor,
+      ),
+    ).rejects.toMatchObject({ codigo: 'UNIDAD_TEMPORAL_NO_ENCONTRADA' });
+    await expect(
+      useCase.execute(
+        {
+          nombre: 'Personalizado',
+          modalidad: ModalidadConversacional.PERSONALIZADA,
+          tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
+          tipo_craving: TipoCravingClinico.POSITIVO,
+          id_unidad_temporal: 'unidad-1',
+        },
+        ids.actor,
+      ),
+    ).rejects.toMatchObject({ codigo: 'UNIDAD_SOLO_GRUPAL' });
+    expect(repository.guardarFlujo).not.toHaveBeenCalled();
+  });
 
   beforeEach(() => jest.resetAllMocks());
 

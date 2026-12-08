@@ -6,7 +6,7 @@ import {
   NODO_DISPONIBLE,
   requiereHabilitacion,
 } from '../../domain/policies/habilitacion-nodo.policy';
-import { HabilitacionContenidoChatRepository } from '../../domain/repositories/habilitacion-contenido-chat.repository';
+import { HabilitacionNodoChatRepository } from '../../domain/repositories/habilitacion-nodo-chat.repository';
 
 /**
  * RF-24 / RF-22: decide si el estudiante ya puede responder un nodo según su
@@ -15,9 +15,7 @@ import { HabilitacionContenidoChatRepository } from '../../domain/repositories/h
  */
 @Injectable()
 export class HabilitacionNodoService {
-  constructor(
-    private readonly habilitacion: HabilitacionContenidoChatRepository,
-  ) {}
+  constructor(private readonly habilitacion: HabilitacionNodoChatRepository) {}
 
   async evaluar(
     idUsuario: string,
@@ -25,7 +23,7 @@ export class HabilitacionNodoService {
   ): Promise<DisponibilidadNodo> {
     if (!requiereHabilitacion(nodo)) return NODO_DISPONIBLE;
     return disponibilidadDesde(
-      await this.habilitacion.consultar(idUsuario, nodo.idContenido as string),
+      await this.habilitacion.consultar(idUsuario, nodo),
     );
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import { Controller, Get, Header, ParseUUIDPipe, Query } from '@nestjs/common';
 import { TipoNodoDtoResponse } from '../../../application/dto/arbol-conversacional.dto-response';
 import { CatalogosChatDtoResponse } from '../../../application/dto/chat-admin.dto-response';
 import { ConsultarCatalogosChatUseCase } from '../../../application/use-cases/arbol-conversacional/consultar-catalogos-chat.use-case';
@@ -18,8 +18,11 @@ export class CatalogosChatController {
   @Get('/admin/catalogos')
   @Header('Cache-Control', 'no-store')
   @RespuestaHttp({ envolver: true })
-  consultar(): Promise<CatalogosChatDtoResponse> {
-    return this.consultarCatalogos.execute();
+  consultar(
+    @Query('id_unidad_temporal', new ParseUUIDPipe({ optional: true }))
+    idUnidadTemporal?: string,
+  ): Promise<CatalogosChatDtoResponse> {
+    return this.consultarCatalogos.execute(idUnidadTemporal);
   }
 
   /** @deprecated Usar GET /chat/admin/catalogos. */

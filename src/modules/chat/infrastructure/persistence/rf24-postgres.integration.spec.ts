@@ -1,14 +1,13 @@
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { CalcularUbicacionTemporalUsuarioUseCase } from '../../../cronograma/application/use-cases/cronograma/calcular-ubicacion-temporal-usuario.use-case';
 import { PrismaUbicacionTemporalUsuarioRepository } from '../../../cronograma/infrastructure/persistence/prisma-ubicacion-temporal-usuario.repository';
-import { DeterminarContextoConversacionalUseCase } from '../../application/use-cases/sesion/determinar-contexto-conversacional.use-case';
+import { PrismaUnidadesTemporalesChatAdapter } from '../../../cronograma/infrastructure/persistence/prisma-unidades-temporales-chat.adapter';
 import { IniciarOReanudarSesionUseCase } from '../../application/use-cases/sesion/iniciar-o-reanudar-sesion.use-case';
 import { PresentarHistorialConversacionalService } from '../../application/services/presentar-historial-conversacional.service';
 import { RecuperarSesionConversacionalService } from '../../application/services/recuperar-sesion-conversacional.service';
 import { presentadorNodoPrueba } from '../../application/support/testing/presentacion-nodo.fixture';
 import { PrismaArbolConversacionalRepository } from './prisma-arbol-conversacional.repository';
 import { PrismaAsignacionCronogramaChatRepository } from './prisma-asignacion-cronograma-chat.repository';
-import { PrismaContextoConversacionalRepository } from './prisma-contexto-conversacional.repository';
 import { PrismaSesionConversacionalRepository } from './prisma-sesion-conversacional.repository';
 import { PrismaHistorialInteraccionesRepository } from './prisma-historial-interacciones.repository';
 import { PrismaPresentacionNodoActualRepository } from './prisma-presentacion-nodo-actual.repository';
@@ -17,6 +16,8 @@ import { PrismaRecuperarSesionConversacionalRepository } from './prisma-recupera
 const ejecutarIntegracion =
   process.env.RF24_INTEGRACION_DB === '1' ? describe : describe.skip;
 
+// El flujo del fixture debe estar publicado en la primera unidad del cronograma
+// del estudiante de integración (id_unidad_temporal).
 ejecutarIntegracion('RF-24 - Integración PostgreSQL real', () => {
   const idUsuario = '24000000-0000-4000-8000-000000000001';
   const idFlujo = '24000000-0000-4000-8000-000000000005';
@@ -85,9 +86,7 @@ ejecutarIntegracion('RF-24 - Integración PostgreSQL real', () => {
     const sesiones = new PrismaSesionConversacionalRepository(prisma);
     const arboles = new PrismaArbolConversacionalRepository(prisma);
 
-    const determinarContexto = new DeterminarContextoConversacionalUseCase(
-      new PrismaContextoConversacionalRepository(prisma),
-    );
+    const unidades = new PrismaUnidadesTemporalesChatAdapter(prisma);
 
     const calcularUbicacion = new CalcularUbicacionTemporalUsuarioUseCase(
       new PrismaUbicacionTemporalUsuarioRepository(prisma),
@@ -104,7 +103,7 @@ ejecutarIntegracion('RF-24 - Integración PostgreSQL real', () => {
     const casoDeUso = new IniciarOReanudarSesionUseCase(
       sesiones,
       arboles,
-      determinarContexto,
+      unidades,
       calcularUbicacion,
       asignacionCronograma,
       new RecuperarSesionConversacionalService(
@@ -326,9 +325,7 @@ ejecutarIntegracion('RF-24 - Integración PostgreSQL real', () => {
     const casoDeUso = new IniciarOReanudarSesionUseCase(
       new PrismaSesionConversacionalRepository(prisma),
       arboles,
-      new DeterminarContextoConversacionalUseCase(
-        new PrismaContextoConversacionalRepository(prisma),
-      ),
+      new PrismaUnidadesTemporalesChatAdapter(prisma),
       new CalcularUbicacionTemporalUsuarioUseCase(
         new PrismaUbicacionTemporalUsuarioRepository(prisma),
       ),

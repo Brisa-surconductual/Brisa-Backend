@@ -1,3 +1,4 @@
+import { UnidadFlujoService } from './services/unidad-flujo.service';
 import { ConsultarTrazabilidadSesionUseCase } from './use-cases/sesion/consultar-trazabilidad-sesion.use-case';
 import { TrazabilidadPort } from './ports/trazabilidad-sesion.port';
 import { ListarSesionesParticipanteUseCase } from './use-cases/sesion/listar-sesiones-participante.use-case';
@@ -89,6 +90,7 @@ export const ChatApplicationProviders = [
   CrearTransicionConversacionalUseCase,
   ActualizarTransicionConversacionalUseCase,
   ConsultarCatalogosChatUseCase,
+  UnidadFlujoService,
   ListarTiposNodoUseCase,
   ListarArbolesPersonalizadosUseCase,
   ConsultarPublicadoPersonalizadoUseCase,

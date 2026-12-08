@@ -10,3 +10,4 @@ export * from './sesion.exceptions';
 export * from './respuesta.exceptions';
 export * from './taxonomia.exceptions';
 export * from './sos.exceptions';
+export * from './unidad.exceptions';
