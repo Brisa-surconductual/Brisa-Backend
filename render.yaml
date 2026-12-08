@@ -25,3 +25,5 @@ services:
         sync: false
       - key: EMAIL_FROM_NAME
         value: Brisa
+      - key: DIARIO_METRICAS_REDIS_URL
+        sync: false

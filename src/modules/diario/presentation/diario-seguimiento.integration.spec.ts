@@ -336,6 +336,90 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     });
   });
 
+  /** Instante relativo a la medianoche de hoy en Colombia. */
+  async function haceDias(dias: number, hora: string): Promise<string> {
+    const {
+      rows: [{ instante }],
+    } = await sql.query<{ instante: Date }>(
+      `SELECT (date_trunc('day', clock_timestamp() AT TIME ZONE 'America/Bogota')
+         - make_interval(days => $1::int) + $2::interval) AT TIME ZONE 'America/Bogota' AS instante`,
+      [dias, hora],
+    );
+    return instante.toISOString();
+  }
+
+  async function calculos(id: string): Promise<number> {
+    const {
+      rows: [{ total }],
+    } = await sql.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM diario.auditoria_entradas
+       WHERE id_usuario = $1 AND tipo_evento = 'CALCULO_METRICAS_ACTIVIDAD'`,
+      [id],
+    );
+    return total;
+  }
+
+  /** Cinco días seguidos hasta ayer, con las métricas calculadas ayer. */
+  async function rachaHastaAyer(): Promise<{ id: string; marca: string }> {
+    const id = await usuario();
+    for (const dias of [5, 4, 3, 2]) {
+      await entrada(id, await haceDias(dias, '12:00'), 2);
+    }
+    await entrada(id, await haceDias(1, '23:59'), 2);
+    const marca = await haceDias(0, '-1 second');
+    await sql.query('SELECT diario.refrescar_metricas_actividad($1, $2)', [
+      id,
+      marca,
+    ]);
+    return { id, marca };
+  }
+
+  it('devuelve racha activa 0 sin entradas hoy, conservando la máxima y sin recalcular', async () => {
+    const { id, marca } = await rachaHastaAyer();
+    const antes = await calculos(id);
+
+    const respuesta = await consultar(id).expect(200);
+
+    expect(respuesta.body).toMatchObject({
+      metricas_actividad: {
+        racha_activa: 0,
+        racha_maxima_historica: 5,
+        total_dias_activos: 5,
+        metricas_vigentes: false,
+        marca_temporal_calculo: marca,
+      },
+    });
+    expect(await calculos(id)).toBe(antes);
+  });
+
+  it('avisa de la entrada de hoy sin procesar y entrega racha 6 tras el cálculo', async () => {
+    const { id } = await rachaHastaAyer();
+    await entrada(id, await haceDias(0, '0 seconds'), 2);
+
+    const pendiente = await consultar(id).expect(200);
+    expect(pendiente.body).toMatchObject({
+      metricas_actividad: {
+        racha_activa: 5,
+        metricas_vigentes: false,
+        entradas_sin_reflejo_en_metricas: 1,
+      },
+    });
+
+    await sql.query(
+      'SELECT diario.refrescar_metricas_actividad($1, clock_timestamp())',
+      [id],
+    );
+    const calculada = await consultar(id).expect(200);
+    expect(calculada.body).toMatchObject({
+      metricas_actividad: {
+        racha_activa: 6,
+        racha_maxima_historica: 6,
+        metricas_vigentes: true,
+        entradas_sin_reflejo_en_metricas: 0,
+      },
+    });
+  });
+
   it('deniega y audita la revocación aunque haya entradas previas', async () => {
     const id = await usuario();
     await entrada(id, '2026-11-27T20:00:00-05:00', 3);
