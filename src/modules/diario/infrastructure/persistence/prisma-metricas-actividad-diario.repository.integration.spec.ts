@@ -47,6 +47,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
     consentimiento = documento.rows[0].id_consentimiento;
     await sql.query(`
       CREATE TABLE IF NOT EXISTS public.rf50_fallos_fixture (id_usuario uuid PRIMARY KEY);
+      GRANT SELECT ON public.rf50_fallos_fixture TO dev_backend;
       CREATE OR REPLACE FUNCTION public.rf50_fallar_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         IF EXISTS (SELECT 1 FROM public.rf50_fallos_fixture WHERE id_usuario = NEW.id_usuario) THEN
@@ -511,6 +512,88 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
     );
   });
 
+  it.each([false, true])(
+    'calcula solo la actividad general con dev_backend cuando no hay unidades (asignación %s)',
+    async (asignado) => {
+      const id = await crearUsuario();
+      if (asignado) await asignar(id, [], '2026-11-20T00:00:00-05:00');
+      const calendario = await new PrismaCronogramaUbicacionAdapter(
+        prisma,
+      ).unidadesEfectivasUsuario(id);
+      expect(calendario).toEqual({
+        tiene_cronograma: asignado,
+        finalizado: false,
+        unidades: [],
+      });
+      const eventos = await insertarEntradas(id, [
+        '2026-11-29T12:00:00-05:00',
+        '2026-11-30T12:00:00-05:00',
+      ]);
+
+      await sql.query('BEGIN');
+      try {
+        await sql.query('SET LOCAL ROLE dev_backend');
+        const { rows } = await sql.query<{
+          rol: string;
+          procesados: number;
+          fallo: boolean;
+          codigo_error: string | null;
+        }>(
+          `SELECT current_user AS rol, lote.*
+           FROM diario.procesar_lote_metricas_actividad($1,$2::bigint[],6,$3::jsonb) lote`,
+          [id, eventos, asignado ? JSON.stringify(calendario.unidades) : null],
+        );
+        expect(rows).toEqual([
+          {
+            rol: 'dev_backend',
+            procesados: 2,
+            fallo: false,
+            codigo_error: null,
+          },
+        ]);
+        await sql.query('COMMIT');
+      } catch (error) {
+        await sql.query('ROLLBACK');
+        throw error;
+      }
+
+      expect(await repo.listarSemanales(id)).toEqual([]);
+      expect(await repo.obtener(id)).toMatchObject({
+        total_dias_activos: 2,
+        racha_maxima_historica: 2,
+        calculo_completo: false,
+      });
+    },
+  );
+
+  it('conserva las semanas vigentes si se solicita un recálculo con un corte anterior', async () => {
+    const id = await crearUsuario();
+    const { unidades } = await asignar(id, [7, 7], '2026-11-02T00:00:00-05:00');
+    await insertarEntradas(id, [
+      '2026-11-05T12:00:00-05:00',
+      '2026-11-08T12:00:00-05:00',
+      '2026-11-09T12:00:00-05:00',
+    ]);
+    const actual = '2026-11-10T21:00:00Z';
+    await recalcular(id, actual);
+    const semanas = await repo.listarSemanales(id);
+    expect(semanas).toMatchObject([
+      { id_unidad_temporal: unidades[0], frecuencia_uso_semanal: 2 },
+      { id_unidad_temporal: unidades[1], frecuencia_uso_semanal: 1 },
+    ]);
+
+    await recalcular(id, '2026-11-07T21:00:00Z');
+    expect(await repo.listarSemanales(id)).toEqual(semanas);
+
+    await expect(
+      sql.query(
+        'SELECT diario.recalcular_metricas($1,$2::jsonb,$3::timestamptz)',
+        [id, '[]', actual],
+      ),
+    ).rejects.toMatchObject({ code: 'DR010' });
+    expect(await repo.listarSemanales(id)).toEqual(semanas);
+  });
+
   it('calcula unidades iniciadas con normalización diaria, porcentajes configurables y congelamiento al terminar', async () => {
     const id = await crearUsuario();
     const asignado = await asignar(id, [7, 7, 9], '2026-11-02T00:00:00-05:00');
@@ -683,7 +766,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
 
   const pruebaRedis = process.env.DIARIO_METRICAS_TEST_REDIS_URL ? it : it.skip;
   pruebaRedis(
-    'BullMQ aplica backoff y reintenta un lote real después de un fallo',
+    'BullMQ reintenta un lote fallido y calcula las semanas iniciadas',
     async () => {
       const redis = process.env.DIARIO_METRICAS_TEST_REDIS_URL;
       if (
@@ -696,6 +779,11 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
 
       const configOriginal = process.env.DIARIO_METRICAS_REDIS_URL;
       const id = await crearUsuario();
+      const { unidades } = await asignar(
+        id,
+        [7, 7],
+        '2026-11-23T00:00:00-05:00',
+      );
       const eventos = await insertarEntradas(id, ['2026-11-30T00:10:00-05:00']);
       await sql.query('INSERT INTO public.rf50_fallos_fixture VALUES ($1)', [
         id,
@@ -745,6 +833,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
           (fila) => !fila.procesado && fila.intentos > 0,
         );
         expect(fallo.intentos).toBe(1);
+        expect(await repo.listarSemanales(id)).toEqual([]);
         await sql.query(
           'DELETE FROM public.rf50_fallos_fixture WHERE id_usuario=$1',
           [id],
@@ -754,6 +843,15 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
         expect(
           consultarCronograma.mock.calls.filter(([usuario]) => usuario === id),
         ).toHaveLength(2);
+        expect(await repo.listarSemanales(id)).toMatchObject([
+          { id_unidad_temporal: unidades[0], frecuencia_uso_semanal: 0 },
+          {
+            id_unidad_temporal: unidades[1],
+            frecuencia_uso_semanal: 1,
+            porcentaje_cumplimiento_minimo: 100,
+            porcentaje_cumplimiento_optimo: 14.3,
+          },
+        ]);
       } finally {
         await worker.onModuleDestroy();
         if (configOriginal === undefined)
