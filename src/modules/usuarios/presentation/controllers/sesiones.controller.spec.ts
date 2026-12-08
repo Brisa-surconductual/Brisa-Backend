@@ -10,6 +10,8 @@ describe('SesionesController', () => {
   const cerrarSesionUseCase = { execute: jest.fn() };
   const registrarActividadSesionUseCase = { execute: jest.fn() };
   const renovarCsrfSesionUseCase = { execute: jest.fn() };
+  const actualizarConsentimientoUseCase = { execute: jest.fn() };
+  const estadoRegistroSesion = { resolver: jest.fn() };
   const cookieConfig = {
     obtenerNombreCookie: jest.fn().mockReturnValue('brisa_session'),
     esSegura: jest.fn().mockReturnValue(true),
@@ -32,6 +34,8 @@ describe('SesionesController', () => {
       registrarActividadSesionUseCase as never,
       renovarCsrfSesionUseCase as never,
       cookieConfig as never,
+      actualizarConsentimientoUseCase as never,
+      estadoRegistroSesion as never,
     );
   });
 
