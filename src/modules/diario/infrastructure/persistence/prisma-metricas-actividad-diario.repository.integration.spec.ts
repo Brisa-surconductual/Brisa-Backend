@@ -298,7 +298,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
     id: string,
     duraciones: number[],
     inicio: string,
-  ): Promise<{ unidades: string[]; asignacion: string }> {
+  ): Promise<{ unidades: string[]; asignacion: string; programa: string }> {
     const programa = randomUUID();
     const asignacion = randomUUID();
     const unidades = duraciones.map(() => randomUUID());
@@ -321,7 +321,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
             'Unidad de prueba ' + (i + 1),
             i + 1,
             offset,
-            offset + duracion,
+            offset + duracion - 1,
           ],
         );
         offset += duracion;
@@ -331,7 +331,7 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
         [asignacion, id, programa, inicio],
       );
       await sql.query('COMMIT');
-      return { unidades, asignacion };
+      return { unidades, asignacion, programa };
     } catch (error) {
       await sql.query('ROLLBACK');
       throw error;
@@ -356,6 +356,160 @@ conPostgres('RF-50 con PostgreSQL temporal', () => {
     );
     return proyeccion;
   }
+
+  it('mantiene el récord al excluir entradas previas al programa y vuelve a incrementarlo con días válidos', async () => {
+    const id = await crearUsuario();
+    await insertarEntradas(id, [
+      '2026-11-25T12:00:00-05:00',
+      '2026-11-26T12:00:00-05:00',
+      '2026-11-27T12:00:00-05:00',
+    ]);
+    expect(await repo.obtener(id, fecha)).toMatchObject({
+      total_dias_activos: 3,
+      racha_maxima_historica: 3,
+    });
+
+    await asignar(id, [14], '2026-11-30T00:00:00-05:00');
+    expect(await repo.obtener(id, fecha)).toMatchObject({
+      total_dias_activos: 0,
+      racha_activa: 0,
+      racha_maxima_historica: 3,
+      calculo_completo: false,
+    });
+
+    await insertarEntradas(id, [
+      '2026-11-30T13:00:00-05:00',
+      '2026-12-01T13:00:00-05:00',
+      '2026-12-02T13:00:00-05:00',
+      '2026-12-03T13:00:00-05:00',
+    ]);
+    expect(
+      await repo.obtener(id, new Date('2026-12-03T20:00:00Z')),
+    ).toMatchObject({
+      total_dias_activos: 4,
+      racha_activa: 4,
+      racha_maxima_historica: 4,
+    });
+  });
+
+  it('respeta la hora exacta del corte colombiano y audita una entrada posterior del mismo día', async () => {
+    const id = await crearUsuario();
+    await asignar(id, [14], '2026-11-29T00:00:00-05:00');
+    const eventos = await insertarEntradas(id, [
+      '2026-11-29T23:30:00-05:00',
+      '2026-11-30T00:10:00-05:00',
+    ]);
+    const corte = new Date('2026-11-30T05:00:00Z');
+    expect(await repo.obtener(id, corte)).toMatchObject({
+      total_dias_activos: 1,
+      fecha_ultimo_dia_activo: '2026-11-29',
+      racha_activa: 0,
+      racha_maxima_historica: 1,
+      calculo_completo: false,
+    });
+    const exclusiones = await sql.query<{ corresponde: boolean }>(
+      `SELECT (a.detalle->'entradas_posteriores_al_corte') = jsonb_build_array(o.id_entrada) AS corresponde
+       FROM diario.auditoria_entradas a
+       JOIN diario.eventos_entrada o ON o.id_usuario = a.id_usuario
+       WHERE a.tipo_evento = 'CALCULO_METRICAS_ACTIVIDAD' AND o.id_evento = $1`,
+      [eventos[1]],
+    );
+    expect(exclusiones.rows).toEqual([{ corresponde: true }]);
+
+    expect(
+      await repo.obtener(id, new Date('2026-11-30T05:10:00Z')),
+    ).toMatchObject({
+      total_dias_activos: 2,
+      fecha_ultimo_dia_activo: '2026-11-30',
+      racha_activa: 2,
+      racha_maxima_historica: 2,
+      calculo_completo: true,
+    });
+  });
+
+  it('conserva el inicio del programa al alinear otra cohorte y recalcula sus semanas vigentes', async () => {
+    const id = await crearUsuario();
+    const original = await asignar(id, [14], '2026-11-20T00:00:00-05:00');
+    const nueva = await asignar(
+      await crearUsuario(),
+      [7],
+      '2026-11-29T00:00:00-05:00',
+    );
+    const cohorte = randomUUID();
+    await insertarEntradas(id, [
+      '2026-11-27T12:00:00-05:00',
+      '2026-11-28T12:00:00-05:00',
+      '2026-11-29T12:00:00-05:00',
+      '2026-11-30T12:00:00-05:00',
+    ]);
+    await recalcular(id, fecha.toISOString());
+    expect(await repo.listarSemanales(id)).toMatchObject([
+      { id_unidad_temporal: original.unidades[0], frecuencia_uso_semanal: 4 },
+    ]);
+
+    await sql.query('BEGIN');
+    try {
+      await sql.query('SET LOCAL session_replication_role=replica');
+      await sql.query(
+        `INSERT INTO administrativo.cohortes
+          (id_cohorte, nombre_cohorte, fecha_inicio_programa, fecha_fin_programa, id_cronograma, creado_por)
+         VALUES ($1,'Cohorte RF50','2026-11-29','2026-12-05',$2,$3)`,
+        [cohorte, nueva.programa, id],
+      );
+      await sql.query(
+        `INSERT INTO administrativo.cohorte_participantes (id_cohorte, id_usuario, estado, actualizado_por)
+         VALUES ($1,$2,'ACTIVO',$2)`,
+        [cohorte, id],
+      );
+      await sql.query('COMMIT');
+    } catch (error) {
+      await sql.query('ROLLBACK');
+      throw error;
+    }
+
+    await sql.query(
+      'SELECT administrativo.fn_alinear_cronograma_participante($1)',
+      [id],
+    );
+    const { rows } = await sql.query<{ vigente: Date; inicio_programa: Date }>(
+      `SELECT fecha_inicio_usuario AS vigente, fecha_inicio_programa AS inicio_programa
+       FROM cronograma.cronogramas_usuario WHERE id_usuario = $1`,
+      [id],
+    );
+    expect(rows).toEqual([
+      {
+        vigente: new Date('2026-11-29T05:00:00Z'),
+        inicio_programa: new Date('2026-11-20T05:00:00Z'),
+      },
+    ]);
+    await recalcular(id, fecha.toISOString());
+    expect(await repo.obtener(id, fecha)).toMatchObject({
+      total_dias_activos: 4,
+      racha_activa: 4,
+      racha_maxima_historica: 4,
+      calculo_completo: true,
+    });
+    expect(await repo.listarSemanales(id)).toMatchObject([
+      { id_unidad_temporal: nueva.unidades[0], frecuencia_uso_semanal: 2 },
+    ]);
+  });
+
+  it('propaga la corrección de una fecha programada mientras la participación todavía no comienza', async () => {
+    const id = await crearUsuario();
+    await asignar(id, [7], '2099-11-20T00:00:00-05:00');
+    await sql.query(
+      `UPDATE cronograma.cronogramas_usuario
+       SET fecha_inicio_usuario = '2099-11-24T00:00:00-05:00' WHERE id_usuario = $1`,
+      [id],
+    );
+    const { rows } = await sql.query<{ fecha_inicio_programa: Date }>(
+      'SELECT fecha_inicio_programa FROM cronograma.cronogramas_usuario WHERE id_usuario=$1',
+      [id],
+    );
+    expect(rows[0].fecha_inicio_programa).toEqual(
+      new Date('2099-11-24T05:00:00Z'),
+    );
+  });
 
   it('calcula unidades iniciadas con normalización diaria, porcentajes configurables y congelamiento al terminar', async () => {
     const id = await crearUsuario();

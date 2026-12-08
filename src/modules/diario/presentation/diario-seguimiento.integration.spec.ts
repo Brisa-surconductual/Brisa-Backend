@@ -32,7 +32,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     const destino = new URL(url);
     if (
       destino.hostname !== '127.0.0.1' ||
-      destino.pathname !== '/brisa_diario_rf51'
+      !/^\/brisa_diario_rf51(?:_rf50)?$/u.test(destino.pathname)
     ) {
       throw new Error('La integración requiere PostgreSQL local de RF-51.');
     }
@@ -270,7 +270,12 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
   it('entrega la fotografía calculada y reporta entradas posteriores al cálculo sin recalcular', async () => {
     const id = await usuario();
     await entrada(id, '2026-11-27T15:30:00-05:00', 2);
-    const marca = '2026-11-28T00:00:00.000Z';
+    const {
+      rows: [{ corte }],
+    } = await sql.query<{ corte: Date }>(
+      "SELECT clock_timestamp() - interval '1 second' AS corte",
+    );
+    const marca = corte.toISOString();
     await sql.query('SELECT diario.refrescar_metricas_actividad($1, $2)', [
       id,
       marca,
@@ -287,7 +292,12 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
       },
     });
 
-    await entrada(id, '2026-11-29T10:00:00-05:00', 4);
+    const {
+      rows: [{ confirmada }],
+    } = await sql.query<{ confirmada: Date }>(
+      'SELECT clock_timestamp() AS confirmada',
+    );
+    await entrada(id, confirmada.toISOString(), 4);
     const pendiente = await consultar(id).expect(200);
     expect(pendiente.body).toMatchObject({
       datos_estructurados: {
@@ -298,6 +308,30 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
         entradas_sin_reflejo_en_metricas: 1,
         marca_temporal_calculo: marca,
         total_dias_activos: 1,
+      },
+    });
+  });
+
+  it('señala una métrica del día anterior de Bogotá aunque no haya entradas pendientes', async () => {
+    const id = await usuario();
+    await entrada(id, '2026-11-27T15:30:00-05:00', 2);
+    const {
+      rows: [{ corte }],
+    } = await sql.query<{ corte: Date }>(`
+      SELECT (date_trunc('day', clock_timestamp() AT TIME ZONE 'America/Bogota')
+        AT TIME ZONE 'America/Bogota') - interval '1 second' AS corte
+    `);
+    await sql.query('SELECT diario.refrescar_metricas_actividad($1, $2)', [
+      id,
+      corte,
+    ]);
+
+    const respuesta = await consultar(id).expect(200);
+    expect(respuesta.body).toMatchObject({
+      metricas_actividad: {
+        metricas_vigentes: false,
+        entradas_sin_reflejo_en_metricas: 0,
+        marca_temporal_calculo: corte.toISOString(),
       },
     });
   });
@@ -380,7 +414,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
       await sql.query(
         `INSERT INTO cronograma.unidades_temporales
           (id_unidad_temporal,id_cronograma,nombre_unidad,orden_unidad,fecha_inicio,fecha_fin)
-        VALUES ($1,$2,'Semana 1',1,'2026-11-23','2026-11-30')`,
+        VALUES ($1,$2,'Semana 1',1,'2026-11-23','2026-11-29')`,
         [unidad, programa],
       );
       await sql.query(
