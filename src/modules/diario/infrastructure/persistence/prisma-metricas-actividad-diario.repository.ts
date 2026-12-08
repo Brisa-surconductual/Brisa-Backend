@@ -29,7 +29,7 @@ export class PrismaMetricasActividadDiarioRepository implements MetricasActivida
         to_char(m.fecha_ultimo_dia_activo, 'YYYY-MM-DD') AS fecha_ultimo_dia_activo,
         m.marca_temporal_calculo, m.calculo_completo, m.version_metricas
       FROM diario.obtener_metricas_actividad(
-        ${idUsuario}::uuid, COALESCE(${fechaCalculo ?? null}::timestamptz, clock_timestamp())
+        ${idUsuario}::uuid, ${fechaCalculo ?? null}::timestamptz
       ) m
     `;
     return {
