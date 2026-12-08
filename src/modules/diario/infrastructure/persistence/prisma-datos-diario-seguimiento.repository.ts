@@ -175,7 +175,14 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
         })[]
       >`
         SELECT COALESCE(m.total_dias_activos, 0) AS total_dias_activos,
-          COALESCE(m.racha_activa, 0) AS racha_activa,
+          -- RF-50: sin entrada hoy la racha es cero, aunque la fotografía sea anterior.
+          CASE WHEN EXISTS (
+            SELECT 1 FROM diario.indice_actividad_binaria(
+              ${idUsuario}::uuid,
+              (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date,
+              (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date
+            ) hoy WHERE hoy.actividad = 1
+          ) THEN COALESCE(m.racha_activa, 0) ELSE 0 END AS racha_activa,
           COALESCE(m.racha_maxima_historica, 0) AS racha_maxima_historica,
           v.marca_temporal_calculo, COALESCE(m.calculo_completo, false) AS calculo_completo,
           v.metricas_vigentes, v.entradas_sin_reflejo_en_metricas
