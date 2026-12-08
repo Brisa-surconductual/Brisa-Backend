@@ -80,13 +80,16 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
     const [rango] = await tx.$queryRaw<
       { inicio: string; fin: string; ajustado: boolean }[]
     >`
-      SELECT to_char(COALESCE(greatest(${periodo.inicio}::date, (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date),
+      SELECT to_char(COALESCE(greatest(${periodo.inicio}::date, p.inicio),
                      (u.fecha_registro AT TIME ZONE 'America/Bogota')::date), 'YYYY-MM-DD') AS inicio,
         to_char(COALESCE(${periodo.fin}::date,
                      (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date), 'YYYY-MM-DD') AS fin,
-        COALESCE(${periodo.inicio}::date < (a.fecha_inicio_usuario AT TIME ZONE 'America/Bogota')::date, false) AS ajustado
+        COALESCE(${periodo.inicio}::date < p.inicio, false) AS ajustado
       FROM usuario.usuarios u
       LEFT JOIN cronograma.cronogramas_usuario a ON a.id_usuario = u.id_usuario
+      CROSS JOIN LATERAL (
+        SELECT (COALESCE(a.fecha_inicio_programa, a.fecha_inicio_usuario) AT TIME ZONE 'America/Bogota')::date AS inicio
+      ) p
       WHERE u.id_usuario = ${idUsuario}::uuid
     `;
     const hayPeriodo = rango.inicio <= rango.fin;
