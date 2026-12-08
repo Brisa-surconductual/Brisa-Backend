@@ -10,13 +10,14 @@ import { RecursoAuditado } from '../../domain/enums/recurso-auditado.enum';
 import {
   DiarioAdministrativoRepository,
   type ConsultaDiarioAdministrativo,
-  type PaginaDiario,
+  type ConsultaEntradasDiario,
 } from '../../domain/repositories/diario-administrativo.repository';
 import type {
   AccionAuditable,
   DetalleConsultaDiario,
 } from '../../domain/results/accion-auditable';
 import type { ContextoAuditoria } from '../../domain/results/contexto-auditoria';
+import { ConsultaDiarioInvalidaException } from '../exceptions/consulta-diario-invalida.exception';
 import { RegistroAuditoriaException } from '../exceptions/registro-auditoria.exception';
 import { BitacoraRepository } from '../ports/auditoria.port';
 import { AuditoriaService } from '../services/auditoria.service';
@@ -32,15 +33,20 @@ export class ConsultarDiarioAdministrativoUseCase {
   async execute(
     actor: ContextoAuditoria,
     codigo: string,
-    pagina: PaginaDiario,
+    consulta: ConsultaEntradasDiario,
   ): Promise<ConsultaDiarioAdministrativo> {
+    const { offset, limit, fecha_inicio, fecha_fin, codigo_estado } = consulta;
+    // Los filtros quedan siempre en el detalle; `null` = sin filtro.
     const detalle: DetalleConsultaDiario = {
       codigo_participante: codigo,
       finalidad_acceso: 'ANALISIS_ADMINISTRATIVO',
       tipo_contenido: 'TEXTO_COMPLETO',
       modulo_origen: 'M08',
-      offset: pagina.offset,
-      limit: pagina.limit,
+      offset,
+      limit,
+      fecha_inicio,
+      fecha_fin,
+      codigo_estado,
     };
     let accion: AccionAuditable = {
       accion: AccionAdministrativa.CONSULTA_DIARIO,
@@ -51,6 +57,13 @@ export class ConsultarDiarioAdministrativoUseCase {
     let resultado: ConsultaDiarioAdministrativo | null;
     try {
       resultado = await this.bitacora.enTransaccion(async (tx) => {
+        // Un estado fuera del catálogo es un 400: ni se audita ni se lee el diario.
+        if (
+          codigo_estado !== null &&
+          !(await this.diario.existeEstado(tx, codigo_estado))
+        ) {
+          throw new ConsultaDiarioInvalidaException();
+        }
         const participante = await this.diario.buscarParticipante(tx, codigo);
         accion = { ...accion, idParticipante: participante?.idParticipante };
         if (!participante?.consentimientoVigente) {
@@ -74,11 +87,17 @@ export class ConsultarDiarioAdministrativoUseCase {
           { ...accion, estado: EstadoAccion.EXITOSA },
           { modo: ModoRegistroAuditoria.SINCRONO, tx },
         );
-        const entradas = await this.diario.listar(tx, codigo, pagina);
-        return { codigo_participante: codigo, ...entradas, ...pagina };
+        // Solo después de registrar la auditoría en la misma transacción.
+        const { items, total } = await this.diario.listar(tx, codigo, consulta);
+        return { codigo_participante: codigo, items, total, offset, limit };
       }, 'RepeatableRead');
     } catch (error) {
-      if (error instanceof RegistroAuditoriaException) throw error;
+      if (
+        error instanceof RegistroAuditoriaException ||
+        error instanceof ConsultaDiarioInvalidaException
+      ) {
+        throw error;
+      }
       await this.auditoria.registrarIntento(
         actor,
         { ...accion, detalle: { ...detalle, motivo: 'CONSULTA_FALLIDA' } },

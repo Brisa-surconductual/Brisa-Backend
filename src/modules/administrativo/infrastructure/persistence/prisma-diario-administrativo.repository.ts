@@ -1,13 +1,39 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
+  ConsultaEntradasDiario,
   DiarioAdministrativoRepository,
   EntradaDiarioAdministrativo,
-  PaginaDiario,
+  FiltrosDiario,
 } from '../../domain/repositories/diario-administrativo.repository';
+
+/**
+ * Condición común de la página y del total, para que ambos cuenten el mismo
+ * conjunto. `fecha_local` es la columna generada de `diario.entradas`
+ * (`fecha_hora_registro AT TIME ZONE 'America/Bogota'`): el día se decide en
+ * PostgreSQL, nunca con la zona horaria del proceso Node. Valores parametrizados.
+ */
+function condicion(codigo: string, filtros: FiltrosDiario): Prisma.Sql {
+  return Prisma.sql`
+    codigo_participante = ${codigo}
+    AND (${filtros.fecha_inicio}::date IS NULL OR fecha_local >= ${filtros.fecha_inicio}::date)
+    AND (${filtros.fecha_fin}::date IS NULL OR fecha_local <= ${filtros.fecha_fin}::date)
+    AND (${filtros.codigo_estado}::varchar IS NULL OR codigo_estado = ${filtros.codigo_estado}::varchar)
+  `;
+}
 
 @Injectable()
 export class PrismaDiarioAdministrativoRepository implements DiarioAdministrativoRepository {
+  async existeEstado(tx: Prisma.TransactionClient, codigoEstado: string) {
+    const [fila] = await tx.$queryRaw<{ existe: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM diario.catalogo_estado_emocional
+        WHERE codigo_estado = ${codigoEstado}::varchar
+      ) AS existe
+    `;
+    return fila?.existe === true;
+  }
+
   async buscarParticipante(tx: Prisma.TransactionClient, codigo: string) {
     const [fila] = await tx.$queryRaw<
       { id_participante: string; consentimiento_vigente: boolean }[]
@@ -29,8 +55,9 @@ export class PrismaDiarioAdministrativoRepository implements DiarioAdministrativ
   async listar(
     tx: Prisma.TransactionClient,
     codigo: string,
-    { offset, limit }: PaginaDiario,
+    { offset, limit, ...filtros }: ConsultaEntradasDiario,
   ) {
+    const donde = condicion(codigo, filtros);
     const filas = await tx.$queryRaw<
       (Omit<EntradaDiarioAdministrativo, 'fecha_hora_registro'> & {
         fecha_hora_registro: Date;
@@ -39,14 +66,14 @@ export class PrismaDiarioAdministrativoRepository implements DiarioAdministrativ
       SELECT id_entrada, estado_emocional, codigo_estado, nivel_deseo_consumo,
              deseo_no_seguro, fecha_hora_registro, contenido_texto, conteo_palabras
       FROM diario.vw_entradas_administrativo
-      WHERE codigo_participante = ${codigo}
+      WHERE ${donde}
       ORDER BY fecha_hora_registro DESC, id_entrada DESC
       LIMIT ${limit} OFFSET ${offset}
     `;
     const [{ total }] = await tx.$queryRaw<{ total: number }[]>`
       SELECT count(*)::integer AS total
       FROM diario.vw_entradas_administrativo
-      WHERE codigo_participante = ${codigo}
+      WHERE ${donde}
     `;
     return {
       items: filas.map((fila) => ({
