@@ -239,10 +239,11 @@ describe('PrismaArbolConversacionalRepository', () => {
       await repo.guardarNodo(nodo, ids.actor);
 
       expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
-      const [, valor, idContenido, idNodo] = tx.$executeRaw.mock
+      const [, valor, idContenido, diaUnidad, idNodo] = tx.$executeRaw.mock
         .calls[0] as unknown[];
       expect(valor).toBe(true);
       expect(idContenido).toBeNull();
+      expect(diaUnidad).toBeNull();
       expect(idNodo).toBe(ids.nodoA);
     });
 

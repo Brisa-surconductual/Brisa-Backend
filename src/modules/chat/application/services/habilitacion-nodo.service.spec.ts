@@ -11,7 +11,7 @@ describe('Ritmo de la terapia por cronograma (RF-24 / RF-22)', () => {
     idUsuario: 'u-1',
     estadoActual: 'ACTIVA',
   } as SesionConversacional;
-  const conContenido = nodoRespuesta({
+  const conDia = nodoRespuesta({
     tipo_entrada: 'NUMERICO',
     min: 0,
     max: 10,
@@ -20,7 +20,7 @@ describe('Ritmo de la terapia por cronograma (RF-24 / RF-22)', () => {
       texto: 'Unidad 2',
       entrada: { tipo: 'NUMERICO', min: 0, max: 10 },
     },
-    idContenido: 'contenido-craving',
+    diaUnidad: 3,
   });
   const lecturas = {
     esTerminal: () => Promise.resolve(false),
@@ -28,26 +28,28 @@ describe('Ritmo de la terapia por cronograma (RF-24 / RF-22)', () => {
   };
   const firmar = { lectura: jest.fn() };
 
-  it('un nodo sin contenido del cronograma está habilitado sin consultar', async () => {
+  it('un nodo sin día de la unidad está habilitado sin consultar', async () => {
     const consultar = jest.fn();
     const servicio = habilitacionPrueba();
+    // Un contenido, por sí solo, no bloquea.
+    const soloContenido = nodoRespuesta().actualizar({ idContenido: 'c-1' });
     (
       servicio as unknown as { habilitacion: { consultar: jest.Mock } }
     ).habilitacion.consultar = consultar;
 
-    await expect(servicio.evaluar('u-1', nodoRespuesta())).resolves.toEqual({
+    await expect(servicio.evaluar('u-1', soloContenido)).resolves.toEqual({
       habilitado: true,
       habilitaAprox: null,
     });
     expect(consultar).not.toHaveBeenCalled();
   });
 
-  it('un nodo cuyo contenido ya empezó se presenta completo', async () => {
+  it('un nodo cuyo día ya se abrió se presenta completo', async () => {
     const presentacion = await presentadorNodoPrueba(
       lecturas,
       firmar,
       habilitacionPrueba({ habilitado: true, fechaHabilitacion: null }),
-    ).preparar(sesion, conContenido);
+    ).preparar(sesion, conDia);
 
     expect(presentacion.nodo.disponibilidad).toEqual({
       habilitado: true,
@@ -66,7 +68,7 @@ describe('Ritmo de la terapia por cronograma (RF-24 / RF-22)', () => {
         habilitado: false,
         fechaHabilitacion: new Date('2026-12-01T12:00:00.000Z'),
       }),
-    ).preparar(sesion, conContenido);
+    ).preparar(sesion, conDia);
 
     expect(presentacion.nodo.disponibilidad).toEqual({
       habilitado: false,
@@ -86,7 +88,7 @@ describe('Ritmo de la terapia por cronograma (RF-24 / RF-22)', () => {
       .fn()
       .mockRejectedValue(new Error('cronograma caído'));
 
-    await expect(servicio.evaluar('u-1', conContenido)).rejects.toThrow(
+    await expect(servicio.evaluar('u-1', conDia)).rejects.toThrow(
       'cronograma caído',
     );
   });

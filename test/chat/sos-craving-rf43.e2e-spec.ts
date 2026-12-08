@@ -16,7 +16,7 @@ import {
   IntervencionSosFinalizadaException,
   TiempoSosAgotadoException,
 } from '../../src/modules/chat/domain/exceptions';
-import type { HabilitacionContenidoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-contenido-chat.repository';
+import type { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
 import { PrismaArbolConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-arbol-conversacional.repository';
 import { PrismaEventosSeguimientoRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-eventos-seguimiento.repository';
 import { PrismaIntervencionSosRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-intervencion-sos.repository';
@@ -97,7 +97,7 @@ conPostgres('RF-43 protocolo SOS (PostgreSQL)', () => {
       new PrismaProcesarRespuestaRepository(prisma),
       new FormatoRespuestaAdapter(),
       new EstadoConversacionalService(),
-      new HabilitacionNodoService({} as HabilitacionContenidoChatRepository),
+      new HabilitacionNodoService({} as HabilitacionNodoChatRepository),
     );
 
     const flujoSos = randomUUID();

@@ -14,7 +14,6 @@ import { SolicitarUrlSubidaRecursoUseCase } from './use-cases/recurso-contenido/
 import { ListarModulosDestinoUseCase } from './use-cases/modulos/listar-modulos-destino.use-case';
 import { ReordenarRecursosContenidoUseCase } from './use-cases/recurso-contenido/reordenar-recursos-contenido.use-case';
 import { AsociarContenidoUnidadTemporalUseCase } from './use-cases/asociasion-unidad-temporal-contenido/asociar-contenido-unidad-temporal.use-case';
-import { ActualizarDisponibilidadContenidoUseCase } from './use-cases/contenido/actualizar-disponibilidad-contenido.use-case';
 import { ReordenarContenidoTemporalService } from './service/reordenar-contenido-temporal.service';
 import { ActualizarUnidadTemporalUseCase } from './use-cases/unidad-temporal/actualizar-unidad-temporal.use-case';
 import { ReordenarUnidadTemporalService } from './service/reordenar-unidad-temporal.service';
@@ -34,8 +33,6 @@ import { CatologoContenitosUseCase } from './use-cases/contenido/catalogo-conten
 import { CrearCronogramaUseCase } from './use-cases/cronograma/crear-cronograma.use-case';
 import { ConsultaContenidoVigentePort } from './ports/consulta-contenido-vigente.port';
 import { ConsultaContenidoVigenteService } from './service/consulta-contenido-vigente.service';
-import { ConsultaHabilitacionContenidoPort } from './ports/consulta-habilitacion-contenido.port';
-import { ConsultaHabilitacionContenidoService } from './service/consulta-habilitacion-contenido.service';
 import { ObtenerCronogramasUseCase } from './use-cases/cronograma/obtener-cronogrmas.use-case';
 import { ObtenerUnidadesTemporalesUseCase } from './use-cases/unidad-temporal/obtener-unidades-temporales.use-case';
 import { ConsultarPausasAdministraivasUseCase } from './use-cases/pausa-administrativa/consultar-pausas-administraivas.use-case';
@@ -63,7 +60,6 @@ export const CronogramaApplicationProviders = [
   AutorizarConsumoEventoContenidoService,
   PublicarEventosCambioEstadoUseCase,
   AsociarContenidoUnidadTemporalUseCase,
-  ActualizarDisponibilidadContenidoUseCase,
   ReordenarContenidoTemporalService,
   ActualizarUnidadTemporalUseCase,
   ReordenarUnidadTemporalService,
@@ -74,10 +70,6 @@ export const CronogramaApplicationProviders = [
   {
     provide: ConsultaContenidoVigentePort,
     useClass: ConsultaContenidoVigenteService,
-  },
-  {
-    provide: ConsultaHabilitacionContenidoPort,
-    useClass: ConsultaHabilitacionContenidoService,
   },
   ConsultarPausasAdministrativasUsuarioUseCase,
   AnularPausaAdministrativaUseCase,

@@ -22,6 +22,7 @@ export class ListarFlujosUseCase {
           tipoDependencia: dto.tipo_dependencia,
           tipoCraving: dto.tipo_craving,
           estado: dto.estado,
+          idUnidadTemporal: dto.id_unidad_temporal,
         },
         dto.page,
         dto.page_size,

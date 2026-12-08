@@ -29,6 +29,7 @@ export class NodoConversacionalMapper {
       fila.fecha_creacion,
       fila.fecha_actualizacion,
       extras.esNodoFinal,
+      extras.diaUnidad,
     );
   }
 

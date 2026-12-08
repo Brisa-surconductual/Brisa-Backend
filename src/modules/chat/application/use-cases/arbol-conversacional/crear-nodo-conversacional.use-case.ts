@@ -12,6 +12,7 @@ import { ArbolConversacionalRepository } from '../../../domain/repositories/arbo
 import { CrearNodoConversacionalDtoRequest } from '../../dto/arbol-conversacional.dto-request';
 import { NodoConversacionalDtoResponse } from '../../dto/arbol-conversacional.dto-response';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
+import { UnidadFlujoService } from '../../services/unidad-flujo.service';
 import { VariableNodoService } from '../../services/variable-nodo.service';
 
 /** RF-25: agrega un nodo a un flujo en borrador (inicial, intermedio o final). */
@@ -23,6 +24,7 @@ export class CrearNodoConversacionalUseCase {
   constructor(
     private readonly repository: ArbolConversacionalRepository,
     private readonly variables: VariableNodoService,
+    private readonly unidades: UnidadFlujoService,
   ) {}
 
   execute(
@@ -43,22 +45,27 @@ export class CrearNodoConversacionalUseCase {
         if (!existe) throw new ContenidoCronogramaNoEncontradoException();
       }
 
-      this.ordenPolicy.validar(
-        arbol.nodos,
-        null,
-        dto.orden,
-        dto.es_nodo_inicial,
-      );
+      await this.unidades.validarNodo(arbol.flujo, {
+        diaUnidad: dto.dia_unidad,
+        idContenido: dto.id_contenido,
+      });
+
+      // Por defecto, el orden de creación.
+      const orden =
+        dto.orden ??
+        Math.max(0, ...arbol.nodos.map((nodo) => nodo.orden ?? 0)) + 1;
+      this.ordenPolicy.validar(arbol.nodos, null, orden, dto.es_nodo_inicial);
 
       const nodo = NodoConversacional.crear(
         idFlujo,
         tipo,
         normalizarContenidoNodo(dto.contenido),
         dto.es_nodo_inicial,
-        dto.orden,
+        orden,
         dto.id_contenido ?? null,
         idActor,
         dto.es_nodo_final ?? false,
+        dto.dia_unidad ?? null,
       );
       this.finalPolicy.validar(nodo, false);
       // RF-30B: la variable del nodo filtra su tipo de respuesta.

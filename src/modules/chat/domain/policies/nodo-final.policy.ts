@@ -40,24 +40,32 @@ export function flujoUsaNodoFinal(
 
 /**
  * RF-25: un nodo sin respuesta (CONTINUAR) y sin transiciones explícitas avanza
- * al siguiente nodo por `orden`. Solo aplica en flujos con nodo final, para no
- * cambiar el comportamiento de los flujos legado ya publicados.
+ * al siguiente nodo por día de la unidad y, dentro del día, por `orden`. Solo
+ * aplica en flujos con nodo final, para no cambiar el comportamiento de los
+ * flujos legado ya publicados.
  */
 export function siguienteNodoPorOrden<
-  T extends Pick<NodoConversacional, 'idNodo' | 'orden' | 'esNodoFinal'>,
+  T extends Pick<
+    NodoConversacional,
+    'idNodo' | 'orden' | 'esNodoFinal' | 'diaUnidad'
+  >,
 >(nodos: readonly T[], nodo: T): T | null {
   if (!flujoUsaNodoFinal(nodos) || nodo.esNodoFinal || nodo.orden === null)
     return null;
-  const actual = nodo.orden;
   return nodos.reduce<T | null>((mejor, candidato) => {
-    if (
-      candidato.idNodo === nodo.idNodo ||
-      candidato.orden === null ||
-      candidato.orden <= actual
-    )
+    if (candidato.orden === null || compararPosicion(candidato, nodo) <= 0)
       return mejor;
-    return mejor === null || candidato.orden < (mejor.orden as number)
+    return mejor === null || compararPosicion(candidato, mejor) < 0
       ? candidato
       : mejor;
   }, null);
+}
+
+type Posicion = Pick<NodoConversacional, 'orden' | 'diaUnidad'>;
+
+/** Los nodos sin día van primero, como en los flujos sin unidad temporal. */
+function compararPosicion(a: Posicion, b: Posicion): number {
+  return (
+    (a.diaUnidad ?? 0) - (b.diaUnidad ?? 0) || (a.orden ?? 0) - (b.orden ?? 0)
+  );
 }

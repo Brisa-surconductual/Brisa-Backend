@@ -7,7 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { RolesGuard } from '../../src/shared/presentation/guards/role-guard';
-import { ActualizarDisponibilidadContenidoUseCase } from '../../src/modules/cronograma/application/use-cases/contenido/actualizar-disponibilidad-contenido.use-case';
 import { AsociarContenidoUnidadTemporalUseCase } from '../../src/modules/cronograma/application/use-cases/asociasion-unidad-temporal-contenido/asociar-contenido-unidad-temporal.use-case';
 import { ActualizarContenidoUseCase } from '../../src/modules/cronograma/application/use-cases/contenido/actualizar-contenido.use-case';
 import { CrearContenidoUseCase } from '../../src/modules/cronograma/application/use-cases/contenido/crear-contenido.use-case';
@@ -61,7 +60,6 @@ describe('Cronograma - endpoints propios (e2e)', () => {
   const eliminarRecurso = { execute: jest.fn() };
   const listarRecursos = { execute: jest.fn() };
   const asociarContenido = { execute: jest.fn() };
-  const actualizarDisponibilidad = { execute: jest.fn() };
   const actualizarUnidadTemporal = { execute: jest.fn() };
   const eliminarAsociacionContenido = { execute: jest.fn() };
   const registrarPausa = { execute: jest.fn() };
@@ -137,10 +135,6 @@ describe('Cronograma - endpoints propios (e2e)', () => {
         {
           provide: AsociarContenidoUnidadTemporalUseCase,
           useValue: asociarContenido,
-        },
-        {
-          provide: ActualizarDisponibilidadContenidoUseCase,
-          useValue: actualizarDisponibilidad,
         },
         {
           provide: ActualizarUnidadTemporalUseCase,

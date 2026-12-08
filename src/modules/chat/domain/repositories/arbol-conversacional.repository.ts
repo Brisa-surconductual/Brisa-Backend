@@ -45,7 +45,11 @@ export abstract class ArbolConversacionalRepository {
     filtro: Partial<
       Pick<
         FlujoConversacional,
-        'modalidad' | 'tipoDependencia' | 'tipoCraving' | 'estado'
+        | 'modalidad'
+        | 'tipoDependencia'
+        | 'tipoCraving'
+        | 'estado'
+        | 'idUnidadTemporal'
       >
     >,
     page: number,
@@ -54,13 +58,20 @@ export abstract class ArbolConversacionalRepository {
 
   abstract listarFlujosPersonalizados(): Promise<FlujoConversacional[]>;
 
-  /** Único flujo publicado de una modalidad sin perfil clínico (GRUPAL o SOS). */
+  /** RF-43: único flujo publicado de la modalidad (SOS). */
   abstract buscarPublicadoUnico(
     modalidad: ModalidadSinPerfil,
   ): Promise<FlujoConversacional | null>;
 
-  /** Atajo histórico (RF-24): el flujo grupal publicado. */
-  abstract buscarPublicadoGrupal(): Promise<FlujoConversacional | null>;
+  /** RF-24: flujo grupal publicado de una unidad temporal. */
+  abstract buscarPublicadoDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<FlujoConversacional | null>;
+
+  /** Última versión registrada en una unidad temporal, o 0 si no hay ninguna. */
+  abstract obtenerUltimaVersionDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<number>;
 
   /** Última versión registrada de una modalidad sin perfil, o 0 si no hay ninguna. */
   abstract obtenerUltimaVersionSinPerfil(

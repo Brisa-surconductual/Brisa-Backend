@@ -43,6 +43,8 @@ const MENSAJES: Readonly<Record<string, string>> = {
   CONTENIDO_NO_DISPONIBLE: 'El contenido del nodo no está disponible.',
   NODO_EN_ESPERA_CRONOGRAMA:
     'Esta parte de tu terapia aún no está habilitada. Vuelve en la fecha indicada.',
+  UNIDAD_NO_INICIADA:
+    'Tu programa todavía no ha comenzado. Vuelve cuando se abra tu primera unidad.',
   RECURSO_NO_DISPONIBLE:
     'No fue posible cargar el contenido en este momento. Inténtalo de nuevo más tarde.',
   ERROR_CARGA_ARBOL:

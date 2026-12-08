@@ -43,6 +43,12 @@ export class ClonarVersionFlujoUseCase {
           )) + 1;
       }
 
+      const idUnidad = arbol.flujo.idUnidadTemporal;
+      if (idUnidad !== null) {
+        version =
+          (await this.repository.obtenerUltimaVersionDeUnidad(idUnidad)) + 1;
+      }
+
       const clon = arbol.clonar(version, idActor);
       await this.repository.guardarArbolClonado(clon, idFlujo, idActor);
       return ClonacionFlujoDtoResponse.crear(clon, idFlujo);
