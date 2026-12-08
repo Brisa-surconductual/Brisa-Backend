@@ -56,7 +56,7 @@ export abstract class SesionConversacionalRepository {
   ): Promise<SesionConversacional | null>;
 
   /**
-   * Última sesión pendiente (ACTIVA, PAUSADA o ERROR_CONFIGURACION) del usuario.
+   * Última sesión pendiente (ACTIVA o PAUSADA) del usuario.
    * Ignora las sesiones pendientes de un árbol que el usuario ya completó:
    * son duplicados y nunca prevalecen sobre la sesión COMPLETADA.
    */
@@ -64,16 +64,18 @@ export abstract class SesionConversacionalRepository {
     idUsuario: string,
   ): Promise<SesionConversacional | null>;
 
-  /** Sesión COMPLETADA del usuario para un árbol (flujo y versión). No reanuda. */
-  abstract buscarCompletadaDelArbol(
+  /**
+   * Unidades temporales que el usuario ya completó, con la sesión en que lo
+   * hizo (de cualquier versión del flujo de la unidad).
+   */
+  abstract sesionesCompletadasPorUnidad(
     idUsuario: string,
-    idFlujo: string,
-    version: number,
-  ): Promise<SesionConversacional | null>;
+  ): Promise<ReadonlyMap<string, string>>;
 
   /**
    * Una sesión previa sin completar impide crear otra, y tampoco se crea una
-   * sesión de un árbol que el usuario ya completó (ArbolYaCompletadoException).
+   * sesión de un árbol o de una unidad temporal que el usuario ya completó
+   * (ArbolYaCompletadoException).
    * Si dos intentos registran un fallo de configuración, ambos conservan la
    * misma sesión de error.
    */

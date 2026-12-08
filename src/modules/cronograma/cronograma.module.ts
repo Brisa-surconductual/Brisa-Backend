@@ -10,7 +10,8 @@ import { AutorizarConsumoEventoContenidoService } from './application/service/au
 import { CalcularUbicacionTemporalUsuarioUseCase } from './application/use-cases/cronograma/calcular-ubicacion-temporal-usuario.use-case';
 import { ModuloInternoAuthGuard } from './presentation/guards/modulo-interno-auth.guard';
 import { ConsultaContenidoVigentePort } from './application/ports/consulta-contenido-vigente.port';
-import { ConsultaHabilitacionContenidoPort } from './application/ports/consulta-habilitacion-contenido.port';
+import { UnidadesTemporalesChatPort } from './application/ports/unidades-temporales-chat.port';
+import { PrismaUnidadesTemporalesChatAdapter } from './infrastructure/persistence/prisma-unidades-temporales-chat.adapter';
 import { CronogramaUbicacionPort } from './application/ports/cronograma-ubicacion.port';
 import { PrismaCronogramaUbicacionAdapter } from './infrastructure/persistence/prisma-cronograma-ubicacion.adapter';
 import { CronogramaPort } from './application/ports/cronograma.port';
@@ -39,6 +40,10 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
       provide: UnidadVigenteDiarioPort,
       useClass: PrismaUnidadVigenteDiarioAdapter,
     },
+    {
+      provide: UnidadesTemporalesChatPort,
+      useClass: PrismaUnidadesTemporalesChatAdapter,
+    },
     { provide: GuiasDiarioPort, useClass: PrismaGuiasDiarioAdapter },
   ],
 
@@ -49,7 +54,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
     AutorizarConsumoEventoContenidoService,
     CalcularUbicacionTemporalUsuarioUseCase,
     ConsultaContenidoVigentePort,
-    ConsultaHabilitacionContenidoPort,
+    UnidadesTemporalesChatPort,
     CronogramaPort,
     CronogramaUbicacionPort,
     UnidadVigenteDiarioPort,

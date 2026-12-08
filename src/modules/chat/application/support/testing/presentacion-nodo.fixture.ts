@@ -7,18 +7,18 @@ import { PresentarNodoActualService } from '../../services/presentar-nodo-actual
 import { PrepararEntradaNodoActualService } from '../../services/preparar-entrada-nodo-actual.service';
 import { HabilitacionNodoService } from '../../services/habilitacion-nodo.service';
 import {
-  HabilitacionContenidoChat,
-  HabilitacionContenidoChatRepository,
-} from '../../../domain/repositories/habilitacion-contenido-chat.repository';
+  HabilitacionNodoChat,
+  HabilitacionNodoChatRepository,
+} from '../../../domain/repositories/habilitacion-nodo-chat.repository';
 
 /** Cronograma de prueba: por defecto todo contenido ya está habilitado. */
 export function habilitacionPrueba(
-  respuesta: HabilitacionContenidoChat = {
+  respuesta: HabilitacionNodoChat = {
     habilitado: true,
     fechaHabilitacion: null,
   },
 ): HabilitacionNodoService {
-  const repositorio: HabilitacionContenidoChatRepository = {
+  const repositorio: HabilitacionNodoChatRepository = {
     consultar: () => Promise.resolve(respuesta),
   };
   return new HabilitacionNodoService(repositorio);

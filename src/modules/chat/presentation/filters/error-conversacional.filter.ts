@@ -12,6 +12,7 @@ import { CsrfTokenInvalidoException } from '../../../usuarios/domain/exeption/cs
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { VENTANA_REPORTES_CLIENTE_SEGUNDOS } from '../../application/errores-conversacionales';
 import { DomainException } from '../../domain/exceptions/domain.exception';
+import { UnidadNoIniciadaException } from '../../domain/exceptions/unidad.exceptions';
 import { RespuestaUsuarioInvalida } from '../../domain/exceptions/respuesta.exceptions';
 import { RegistroErroresConversacionalesRepository } from '../../domain/repositories/registro-errores-conversacionales.repository';
 import { obtenerIdPeticionChat } from '../http/id-peticion-chat';
@@ -196,6 +197,10 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
       ...(contrato === 'respuestas' &&
         typeof campo === 'string' &&
         CAMPOS_RESPUESTA.has(campo) && { campo }),
+      // La fecha de apertura no es un detalle interno: el estudiante la ve.
+      ...(error instanceof UnidadNoIniciadaException && {
+        detalles: error.detalles,
+      }),
     };
   }
 }

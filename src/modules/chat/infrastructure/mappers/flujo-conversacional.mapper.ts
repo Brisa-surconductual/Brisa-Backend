@@ -10,7 +10,11 @@ import {
 import { modalidadPrisma } from './modalidad-prisma';
 
 export class FlujoConversacionalMapper {
-  static toDomain(fila: flujo_conversacion): FlujoConversacional {
+  /** `id_unidad_temporal` llega aparte: el cliente tipado aún no la conoce. */
+  static toDomain(
+    fila: flujo_conversacion,
+    idUnidadTemporal: string | null = null,
+  ): FlujoConversacional {
     return new FlujoConversacional(
       fila.id_flujo,
       fila.nombre,
@@ -23,6 +27,7 @@ export class FlujoConversacionalMapper {
       fila.tipo_dependencia as TipoDependenciaClinica | null,
       fila.tipo_craving as TipoCravingClinico | null,
       fila.fecha_archivado,
+      idUnidadTemporal,
     );
   }
 

@@ -26,6 +26,7 @@ export class FlujoConversacionalDtoResponse {
   tipo_dependencia!: TipoDependenciaClinica | null;
   tipo_craving!: TipoCravingClinico | null;
   fecha_archivado!: Date | null;
+  id_unidad_temporal!: string | null;
 
   static crear(flujo: FlujoConversacional): FlujoConversacionalDtoResponse {
     return {
@@ -40,6 +41,7 @@ export class FlujoConversacionalDtoResponse {
       tipo_dependencia: flujo.tipoDependencia,
       tipo_craving: flujo.tipoCraving,
       fecha_archivado: flujo.fechaArchivado,
+      id_unidad_temporal: flujo.idUnidadTemporal,
     };
   }
 }
@@ -63,6 +65,7 @@ export class NodoConversacionalDtoResponse {
   es_nodo_final!: boolean;
   orden!: number | null;
   id_contenido!: string | null;
+  dia_unidad!: number | null;
   creado_por!: string;
   fecha_creacion!: Date;
   fecha_actualizacion!: Date;
@@ -78,6 +81,7 @@ export class NodoConversacionalDtoResponse {
       es_nodo_final: nodo.esNodoFinal,
       orden: nodo.orden,
       id_contenido: nodo.idContenido,
+      dia_unidad: nodo.diaUnidad,
       creado_por: nodo.creadoPor,
       fecha_creacion: nodo.fechaCreacion,
       fecha_actualizacion: nodo.fechaActualizacion,

@@ -47,7 +47,13 @@ import { FlujoConversacionalMapper } from '../mappers/flujo-conversacional.mappe
 import { NodoConversacionalMapper } from '../mappers/nodo-conversacional.mapper';
 import { ReglaValidacionMapper } from '../mappers/regla-validacion.mapper';
 import { conTipoNodo } from './catalogo-tipos-cache';
-import { extrasNodos, guardarExtrasNodo } from './consultas-nodo-extra';
+import {
+  extrasNodos,
+  guardarExtrasNodo,
+  guardarUnidadFlujo,
+  idsFlujosDeUnidad,
+  unidadesDeFlujos,
+} from './consultas-nodo-extra';
 import {
   INCLUIR_REGLA_DE_TRANSICION,
   TransicionConversacionalMapper,
@@ -64,7 +70,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     const flujo = await this.prisma.flujo_conversacion.findUnique({
       where: { id_flujo: idFlujo },
     });
-    return flujo === null ? null : FlujoConversacionalMapper.toDomain(flujo);
+    return flujo === null ? null : this.aFlujo(this.prisma, flujo);
   }
 
   obtenerArbol(idFlujo: string): Promise<ArbolConversacional | null> {
@@ -122,13 +128,22 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     filtro: Partial<
       Pick<
         FlujoConversacional,
-        'modalidad' | 'tipoDependencia' | 'tipoCraving' | 'estado'
+        | 'modalidad'
+        | 'tipoDependencia'
+        | 'tipoCraving'
+        | 'estado'
+        | 'idUnidadTemporal'
       >
     >,
     page: number,
     pageSize: number,
   ): Promise<{ items: FlujoConversacional[]; total: number }> {
+    const unidad = filtro.idUnidadTemporal;
     const where: Prisma.flujo_conversacionWhereInput = {
+      id_flujo:
+        unidad === undefined || unidad === null
+          ? undefined
+          : { in: await idsFlujosDeUnidad(this.prisma, unidad) },
       modalidad:
         filtro.modalidad === undefined
           ? undefined
@@ -148,7 +163,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         tx.flujo_conversacion.count({ where }),
       ]);
       return {
-        items: items.map((flujo) => FlujoConversacionalMapper.toDomain(flujo)),
+        items: await this.aFlujos(tx, items),
         total,
       };
     });
@@ -166,8 +181,35 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     return flujos.map((flujo) => FlujoConversacionalMapper.toDomain(flujo));
   }
 
-  buscarPublicadoGrupal(): Promise<FlujoConversacional | null> {
-    return this.buscarPublicadoUnico(ModalidadConversacional.GRUPAL);
+  async buscarPublicadoDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<FlujoConversacional | null> {
+    const flujo = await this.prisma.flujo_conversacion.findFirst({
+      where: {
+        id_flujo: {
+          in: await idsFlujosDeUnidad(this.prisma, idUnidadTemporal),
+        },
+        estado: EstadoFlujoConversacional.PUBLICADO,
+      },
+    });
+    return flujo === null
+      ? null
+      : FlujoConversacionalMapper.toDomain(flujo, idUnidadTemporal);
+  }
+
+  async obtenerUltimaVersionDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<number> {
+    const ultima = await this.prisma.flujo_conversacion.findFirst({
+      where: {
+        id_flujo: {
+          in: await idsFlujosDeUnidad(this.prisma, idUnidadTemporal),
+        },
+      },
+      orderBy: { version: 'desc' },
+      select: { version: true },
+    });
+    return ultima?.version ?? 0;
   }
 
   async buscarPublicadoUnico(
@@ -179,7 +221,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         estado: EstadoFlujoConversacional.PUBLICADO,
       },
     });
-    return flujo === null ? null : FlujoConversacionalMapper.toDomain(flujo);
+    return flujo === null ? null : this.aFlujo(this.prisma, flujo);
   }
 
   async obtenerUltimaVersionSinPerfil(
@@ -205,7 +247,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         estado: EstadoFlujoConversacional.PUBLICADO,
       },
     });
-    return flujo === null ? null : FlujoConversacionalMapper.toDomain(flujo);
+    return flujo === null ? null : this.aFlujo(this.prisma, flujo);
   }
 
   async obtenerUltimaVersionPersonalizada(
@@ -343,6 +385,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         await tx.flujo_conversacion.create({
           data: FlujoConversacionalMapper.toCreateData(arbol.flujo),
         });
+        await guardarUnidadFlujo(tx, arbol.flujo);
         for (const nodo of arbol.nodos) {
           await tx.nodos.create({
             data: NodoConversacionalMapper.toCreateData(nodo),
@@ -519,6 +562,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
       await tx.flujo_conversacion.create({
         data: FlujoConversacionalMapper.toCreateData(flujo),
       });
+      await guardarUnidadFlujo(tx, flujo);
       await this.auditar(
         tx,
         flujo.idFlujo,
@@ -554,6 +598,30 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     });
   }
 
+  private async aFlujo(
+    cliente: Prisma.TransactionClient,
+    fila: Parameters<typeof FlujoConversacionalMapper.toDomain>[0],
+  ): Promise<FlujoConversacional> {
+    const [flujo] = await this.aFlujos(cliente, [fila]);
+    return flujo;
+  }
+
+  /** Solo los flujos grupales pueden tener unidad temporal. */
+  private async aFlujos(
+    cliente: Prisma.TransactionClient,
+    filas: Parameters<typeof FlujoConversacionalMapper.toDomain>[0][],
+  ): Promise<FlujoConversacional[]> {
+    const unidades = await unidadesDeFlujos(
+      cliente,
+      filas
+        .filter((fila) => fila.modalidad === 'GRUPAL')
+        .map((fila) => fila.id_flujo),
+    );
+    return filas.map((fila) =>
+      FlujoConversacionalMapper.toDomain(fila, unidades.get(fila.id_flujo)),
+    );
+  }
+
   private async cargarArbol(
     cliente: Prisma.TransactionClient,
     idFlujo: string,
@@ -581,7 +649,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
       nodos.map((nodo) => nodo.id_nodo),
     );
     return new ArbolConversacional(
-      FlujoConversacionalMapper.toDomain(flujo),
+      await this.aFlujo(cliente, flujo),
       nodos.map((nodo) =>
         NodoConversacionalMapper.toDomain(nodo, extras.get(nodo.id_nodo)),
       ),
@@ -634,6 +702,8 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
       }
       if (
         detalle.includes('uq_flujo_publicado_grupal') ||
+        detalle.includes('uq_flujo_publicado_unidad') ||
+        detalle.includes('id_unidad_temporal') ||
         (detalle.includes('modalidad') && !detalle.includes('tipo_dependencia'))
       ) {
         throw new FlujoPublicadoUnicoExistenteException();

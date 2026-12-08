@@ -2,12 +2,45 @@ import { ContenidoCronogramaConversacional } from '../../../domain/entities/cata
 import { TipoEntradaConversacional } from '../../../domain/entities/catalogos/tipo-entrada.entity';
 import { TipoNodoConversacional } from '../../../domain/entities/catalogos/tipo-nodo.entity';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
+import { unidadesPrueba } from '../../support/testing/unidad-flujo.fixture';
 import { ids, repositorioSimulado } from '../../support/testing/arbol-fixtures';
 import { ConsultarCatalogosChatUseCase } from './consultar-catalogos-chat.use-case';
 
 describe('ConsultarCatalogosChatUseCase (RF-25)', () => {
   const repository = repositorioSimulado();
-  const useCase = new ConsultarCatalogosChatUseCase(repository);
+  const useCase = new ConsultarCatalogosChatUseCase(
+    repository,
+    unidadesPrueba({ contenidos: ['c-1'] }),
+  );
+
+  beforeEach(() =>
+    repository.listarContenidosConProgramaciones.mockResolvedValue([]),
+  );
+
+  it('con una unidad temporal, solo ofrece los contenidos que sus nodos pueden usar', async () => {
+    const item = (id: string, contenido: string, unidad: string) =>
+      new ContenidoCronogramaConversacional(
+        id,
+        contenido,
+        'Video',
+        unidad,
+        'Semana',
+        1,
+      );
+    repository.listarTiposNodo.mockResolvedValue([]);
+    repository.listarTiposEntrada.mockResolvedValue([]);
+    repository.listarContenidosCronograma.mockResolvedValue([
+      item('cc-1', 'c-1', 'ut-1'),
+      item('cc-2', 'c-2', 'ut-1'),
+      item('cc-3', 'c-1', 'ut-2'),
+    ]);
+
+    const respuesta = await useCase.execute('ut-1');
+
+    expect(
+      respuesta.contenidos_cronograma.map((c) => c.id_contenido_cronograma),
+    ).toEqual(['cc-1']);
+  });
 
   it('entrega tipos de nodo y entrada, contenido programado y enums, sin catálogo de reglas', async () => {
     repository.listarTiposNodo.mockResolvedValue([

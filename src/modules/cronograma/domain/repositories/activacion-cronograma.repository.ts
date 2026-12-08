@@ -1,5 +1,20 @@
 import { Cronograma } from '../entities/cronograma.entity';
 
+/** Conversaciones del chat ligadas a una unidad temporal. */
+export interface FlujosUnidad {
+  publicado: boolean;
+  /** Mayor día usado por los nodos de sus flujos en borrador o publicados. */
+  ultimoDia: number;
+  /** Mayor día usado por los nodos de su flujo publicado. */
+  ultimoDiaPublicado: number;
+}
+
+export const SIN_FLUJOS: FlujosUnidad = Object.freeze({
+  publicado: false,
+  ultimoDia: 0,
+  ultimoDiaPublicado: 0,
+});
+
 export interface EstructuraActivacionCronograma {
   cronograma: Cronograma;
   unidades: {
@@ -8,6 +23,7 @@ export interface EstructuraActivacionCronograma {
     orden_unidad: number;
     fecha_inicio: Date;
     fecha_fin: Date;
+    flujos: FlujosUnidad;
     contenidos_cronograma: {
       contenidos: {
         nombre_contenido: string;

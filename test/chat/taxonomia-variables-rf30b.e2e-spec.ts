@@ -10,7 +10,7 @@ import { ConsultarTaxonomiaVariablesUseCase } from '../../src/modules/chat/appli
 import { CrearVariableTaxonomiaUseCase } from '../../src/modules/chat/application/use-cases/taxonomia/crear-variable-taxonomia.use-case';
 import { TipoEntradaRespuesta } from '../../src/modules/chat/domain/enums/tipo-entrada-respuesta.enum';
 import { TipoValorVariable } from '../../src/modules/chat/domain/enums/tipo-valor-variable.enum';
-import { HabilitacionContenidoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-contenido-chat.repository';
+import { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
 import { PrismaProcesarRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-procesar-respuesta.repository';
 import { PrismaTaxonomiaVariablesRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-taxonomia-variables.repository';
 import { PrismaVariablesEtiquetadasRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-variables-etiquetadas.repository';
@@ -52,7 +52,7 @@ conPostgres('RF-30B taxonomía y etiquetado (PostgreSQL)', () => {
     taxonomia = new PrismaTaxonomiaVariablesRepository(prisma);
     const sinCronograma = {
       consultar: jest.fn(),
-    } as unknown as HabilitacionContenidoChatRepository;
+    } as unknown as HabilitacionNodoChatRepository;
     responder = new ProcesarRespuestaUseCase(
       new PrismaProcesarRespuestaRepository(prisma),
       new FormatoRespuestaAdapter(),

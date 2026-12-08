@@ -13,7 +13,9 @@ import { ReordenarUnidadTemporalService } from "../../service/reordenar-unidad-t
 import { CronogramaRepository } from "../../../domain/repositories/cronograma.repository";
 import { EstadoCronograma } from "../../../domain/enums/estado-cronograma.enum";
 import { UnidadesTemporalesNoContinuasException } from "../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception";
-import { buscarRupturaContinuidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
+import { FlujosDeUnidadPort } from "../../ports/flujos-de-unidad.port";
+import { UnidadConNodosFueraDeRangoException } from "../../../domain/exeption/unidades-temporales/conversacion-de-unidad.exception";
+import { buscarRupturaContinuidad, diasDeUnidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
 
 @Injectable()
 export class ActualizarUnidadTemporalUseCase {
@@ -22,6 +24,7 @@ export class ActualizarUnidadTemporalUseCase {
         private readonly validarSolapamientoTemporalService: ValidarSolapamientoTemporalService,
         private readonly reordenarUnidadTemporalService: ReordenarUnidadTemporalService,
         private readonly cronogramaRepository: CronogramaRepository,
+        private readonly flujosDeUnidad: FlujosDeUnidadPort,
     ) {}
 
     async execute(dto: ActualizarUnidadTemporalDtoRequest): Promise<ActualizarUnidadTemporalDtoResponse> {
@@ -66,6 +69,14 @@ export class ActualizarUnidadTemporalUseCase {
                 fechasConsistentes.fecha_inicio,
                 fechasConsistentes.fecha_fin,
             );
+        }
+
+        // La unidad no puede acortarse dejando nodos de su conversación por fuera.
+        if (fechasCambiaron) {
+            const { ultimoDia } = await this.flujosDeUnidad.consultar(dto.idUnidadTemporal);
+            if (ultimoDia > diasDeUnidad(fechasConsistentes.fecha_inicio, fechasConsistentes.fecha_fin)) {
+                throw new UnidadConNodosFueraDeRangoException(ultimoDia);
+            }
         }
 
         // En un cronograma activo, la edición no puede dejar días sin unidad:

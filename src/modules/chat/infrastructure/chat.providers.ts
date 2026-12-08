@@ -6,8 +6,8 @@ import { IntervencionSosPort } from '../application/ports/intervencion-sos.port'
 import { ExpirarIntervencionesSosCron } from './cron/expirar-intervenciones-sos.cron';
 import { PrismaIntervencionSosRepository } from './persistence/prisma-intervencion-sos.repository';
 import { ContenidoVigenteChatRepository } from '../domain/repositories/contenido-vigente-chat.repository';
-import { HabilitacionContenidoChatRepository } from '../domain/repositories/habilitacion-contenido-chat.repository';
-import { CronogramaHabilitacionContenidoChatRepository } from './persistence/cronograma-habilitacion-contenido-chat.repository';
+import { HabilitacionNodoChatRepository } from '../domain/repositories/habilitacion-nodo-chat.repository';
+import { CronogramaHabilitacionNodoChatRepository } from './persistence/cronograma-habilitacion-nodo-chat.repository';
 import { ArbolConversacionalRepository } from '../domain/repositories/arbol-conversacional.repository';
 import { ContextoConversacionalRepository } from '../domain/repositories/contexto-conversacional.repository';
 import { CronogramaContenidoVigenteChatRepository } from './persistence/cronograma-contenido-vigente-chat.repository';
@@ -106,8 +106,8 @@ export const ChatInfrastructureProviders = [
     useClass: CronogramaContenidoVigenteChatRepository,
   },
   {
-    provide: HabilitacionContenidoChatRepository,
-    useClass: CronogramaHabilitacionContenidoChatRepository,
+    provide: HabilitacionNodoChatRepository,
+    useClass: CronogramaHabilitacionNodoChatRepository,
   },
   {
     provide: ArbolConversacionalRepository,

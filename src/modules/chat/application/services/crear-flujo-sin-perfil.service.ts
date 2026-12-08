@@ -20,12 +20,14 @@ export class CrearFlujoSinPerfilService {
     nombre: string,
     version: number,
     idActor: string,
+    idUnidadTemporal: string | null = null,
   ): Promise<FlujoConversacionalDtoResponse> {
     const flujo = FlujoConversacional.crearSinPerfil(
       modalidad,
       nombre.trim(),
       version,
       idActor,
+      idUnidadTemporal,
     );
     await this.repository.guardarFlujo(flujo, idActor);
     return FlujoConversacionalDtoResponse.crear(flujo);

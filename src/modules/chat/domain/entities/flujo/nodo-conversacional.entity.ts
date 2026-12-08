@@ -16,6 +16,8 @@ export class NodoConversacional {
     readonly fechaActualizacion: Date,
     /** RF-25: nodo de cierre del flujo (único por flujo; nunca también inicial). */
     readonly esNodoFinal: boolean = false,
+    /** Día de la unidad temporal (1..N) en que se habilita; null: sin espera. */
+    readonly diaUnidad: number | null = null,
   ) {}
 
   static crear(
@@ -27,6 +29,7 @@ export class NodoConversacional {
     idContenido: string | null,
     creadoPor: string,
     esNodoFinal = false,
+    diaUnidad: number | null = null,
   ): NodoConversacional {
     const ahora = new Date();
     return new NodoConversacional(
@@ -42,6 +45,7 @@ export class NodoConversacional {
       ahora,
       ahora,
       esNodoFinal,
+      diaUnidad,
     );
   }
 
@@ -50,7 +54,12 @@ export class NodoConversacional {
     cambios: Partial<
       Pick<
         NodoConversacional,
-        'contenido' | 'esNodoInicial' | 'esNodoFinal' | 'orden' | 'idContenido'
+        | 'contenido'
+        | 'esNodoInicial'
+        | 'esNodoFinal'
+        | 'orden'
+        | 'idContenido'
+        | 'diaUnidad'
       >
     >,
     tipo?: TipoNodoConversacional,
@@ -70,6 +79,7 @@ export class NodoConversacional {
       this.fechaCreacion,
       new Date(),
       cambios.esNodoFinal ?? this.esNodoFinal,
+      cambios.diaUnidad === undefined ? this.diaUnidad : cambios.diaUnidad,
     );
   }
 
@@ -88,6 +98,7 @@ export class NodoConversacional {
       ahora,
       ahora,
       this.esNodoFinal,
+      this.diaUnidad,
     );
   }
 }

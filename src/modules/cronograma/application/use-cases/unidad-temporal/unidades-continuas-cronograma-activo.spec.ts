@@ -1,3 +1,4 @@
+import { SIN_FLUJOS } from '../../../domain/repositories/activacion-cronograma.repository';
 import { UnidadTemporal } from '../../../domain/entities/unidad-temporal.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { UnidadesTemporalesNoContinuasException } from '../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception';
@@ -36,6 +37,13 @@ const UNIDADES = [
   unidad('u3', 'Semana 3', '2030-01-21', '2030-01-27', 3),
 ];
 
+const consultarFlujos = jest.fn();
+const flujosDeUnidad = {
+  consultar: consultarFlujos,
+  usaContenido: jest.fn(),
+};
+beforeEach(() => consultarFlujos.mockResolvedValue(SIN_FLUJOS));
+
 function repositorios(estado: EstadoCronograma) {
   const unidades = {
     obtenerPorIdUnidadTemporal: jest.fn((id: string) =>
@@ -60,6 +68,7 @@ function actualizar(estado: EstadoCronograma) {
     new ValidarSolapamientoTemporalService(),
     new ReordenarUnidadTemporalService(),
     cronogramas as unknown as CronogramaRepository,
+    flujosDeUnidad,
   );
   return { useCase, unidades };
 }
@@ -74,6 +83,7 @@ function eliminar(estado: EstadoCronograma) {
     new ReordenarUnidadTemporalService(),
     contenidos as unknown as ContenidoCronogramaRepository,
     cronogramas as unknown as CronogramaRepository,
+    flujosDeUnidad,
   );
   return { useCase, unidades };
 }
@@ -130,5 +140,37 @@ describe('Unidades continuas en un cronograma activo', () => {
     await useCase.execute({ idUnidadTemporal: 'u3' });
 
     expect(unidades.eliminarConReordenamiento).toHaveBeenCalled();
+  });
+});
+
+describe('Unidad con conversación del chat', () => {
+  it('no se acorta dejando nodos fuera, pero sí hasta el último día usado', async () => {
+    consultarFlujos.mockResolvedValue({ ...SIN_FLUJOS, ultimoDia: 5 });
+    const { useCase, unidades } = actualizar(EstadoCronograma.INACTIVO);
+
+    await expect(
+      useCase.execute({ idUnidadTemporal: 'u3', fecha_fin: dia('2030-01-24') }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { codigo: 'UNIDAD_CON_NODOS_FUERA_DE_RANGO' },
+    });
+    await useCase.execute({
+      idUnidadTemporal: 'u3',
+      fecha_fin: dia('2030-01-25'),
+    });
+    expect(unidades.actualizarConReordenamiento).toHaveBeenCalledTimes(1);
+  });
+
+  it('no se elimina si la conversación está publicada', async () => {
+    consultarFlujos.mockResolvedValue({ ...SIN_FLUJOS, publicado: true });
+    const { useCase, unidades } = eliminar(EstadoCronograma.INACTIVO);
+
+    await expect(
+      useCase.execute({ idUnidadTemporal: 'u3' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { codigo: 'UNIDAD_CON_FLUJO_PUBLICADO' },
+    });
+    expect(unidades.eliminarConReordenamiento).not.toHaveBeenCalled();
   });
 });

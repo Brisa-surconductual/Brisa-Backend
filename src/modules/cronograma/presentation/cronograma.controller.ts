@@ -38,9 +38,6 @@ import { CrearRecursoContenidoUseCase } from '../application/use-cases/recurso-c
 import { AsociarContenidoUnidadTemporalUseCase } from '../application/use-cases/asociasion-unidad-temporal-contenido/asociar-contenido-unidad-temporal.use-case';
 import { crearContenidoCronogramaDtoRequest } from '../application/dto/contenidoUnidadTemporal/crear-contenido-cronograma.dto-request';
 import { crearContenidoCronogramaDtoResponse } from '../application/dto/contenidoUnidadTemporal/crear-contenido-cronograma.dto-response.dto';
-import { ActualizarDisponibilidadContenidoUseCase } from '../application/use-cases/contenido/actualizar-disponibilidad-contenido.use-case';
-import { ActualizarDisponibilidadContenidoDtoRequest } from '../application/dto/contenido/actualizar-disponibilidad-contenido.dto-request';
-import { ActualizarDisponibilidadContenidoDtoResponse } from '../application/dto/contenido/actualizar-disponibilidad-contenido.dto-response';
 import { SolicitarUrlSubidaRecursoDtoRequest } from '../application/dto/recursoContenido/solicitar-url-subida-recurso.dto-request';
 import { UrlSubidaRecursoDtoResponse } from '../application/dto/recursoContenido/url-subida-recurso.dto-response';
 import { SolicitarUrlSubidaRecursoUseCase } from '../application/use-cases/recurso-contenido/solicitar-url-subida-recurso.use-case';
@@ -103,7 +100,6 @@ export class CronogramaController {
     private readonly actualizarRecursoContenidoUseCase: ActualizarRecursoContenidoUseCase,
     private readonly eliminarRecursoContenidoUseCase: EliminarRecursoContenidoUseCase,
     private readonly asociarContenidoUnidadTemporalUseCase: AsociarContenidoUnidadTemporalUseCase,
-    private readonly actualizarDisponibilidadContenido: ActualizarDisponibilidadContenidoUseCase,
     private readonly actualizarUnidadTemporalUseCase: ActualizarUnidadTemporalUseCase,
     private readonly eliminarAsociacionContenidoUnidadTemporalUseCase: EliminarAsociacionContenidoUnidadTemporalUseCase,
     private readonly registrarPausaAdministrativaUseCase: RegistrarPausaAdministrativaUseCase,
@@ -243,10 +239,18 @@ export class CronogramaController {
   @Patch('/actualizar-disponibilidad-contenido')
   @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard, CsrfSessionGuard)
-  async actualizarDisponibilidadContenidoAsociado(
-    @Body() dto: ActualizarDisponibilidadContenidoDtoRequest,
-  ): Promise<ActualizarDisponibilidadContenidoDtoResponse> {
-    return this.actualizarDisponibilidadContenido.execute(dto);
+  actualizarDisponibilidadContenidoAsociado(): never {
+    // Retirada: un contenido usa las fechas de su unidad temporal. Se conserva
+    // la ruta para que los clientes anteriores reciban un rechazo explícito.
+    const mensaje =
+      'Las fechas de un contenido son las de su unidad temporal: edite las fechas de la unidad.';
+    throw new ConflictException({
+      statusCode: HttpStatus.CONFLICT,
+      error: 'Conflict',
+      codigo: 'DISPONIBILIDAD_POR_UNIDAD',
+      message: mensaje,
+      mensaje,
+    });
   }
 
   @Patch('/actualizar-unidad-temporal')

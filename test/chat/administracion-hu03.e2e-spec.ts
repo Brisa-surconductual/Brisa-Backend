@@ -64,7 +64,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     buscarTipoNodo: jest.fn(),
     listarFlujos: jest.fn(),
     listarFlujosPersonalizados: jest.fn(),
-    buscarPublicadoGrupal: jest.fn(),
+    buscarPublicadoDeUnidad: jest.fn(),
     buscarPublicadoPersonalizado: jest.fn(),
     obtenerUltimaVersionPersonalizada: jest.fn(),
     listarAuditoriaArbol: jest.fn(),
@@ -219,7 +219,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     repo.buscarTipoNodo.mockResolvedValue(
       new TipoNodoConversacional(ids.tipo, 'MENSAJE'),
     );
-    repo.buscarPublicadoGrupal.mockResolvedValue(null);
+    repo.buscarPublicadoDeUnidad.mockResolvedValue(null);
     repo.buscarPublicadoPersonalizado.mockResolvedValue(null);
     repo.obtenerUltimaVersionPersonalizada.mockResolvedValue(0);
     repo.listarTiposNodo.mockResolvedValue([

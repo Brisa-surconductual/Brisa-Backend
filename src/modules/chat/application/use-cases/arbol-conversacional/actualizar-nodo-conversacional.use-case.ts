@@ -17,6 +17,7 @@ import { ActualizarNodoConversacionalDtoRequest } from '../../dto/arbol-conversa
 import { NodoConversacionalDtoResponse } from '../../dto/arbol-conversacional.dto-response';
 import { SolicitudActualizacionVaciaException } from '../../exceptions/solicitud-actualizacion-vacia.exception';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
+import { UnidadFlujoService } from '../../services/unidad-flujo.service';
 import { VariableNodoService } from '../../services/variable-nodo.service';
 
 /**
@@ -33,6 +34,7 @@ export class ActualizarNodoConversacionalUseCase {
   constructor(
     private readonly repository: ArbolConversacionalRepository,
     private readonly variables: VariableNodoService,
+    private readonly unidades: UnidadFlujoService,
   ) {}
 
   execute(
@@ -66,6 +68,11 @@ export class ActualizarNodoConversacionalUseCase {
         if (!existe) throw new ContenidoCronogramaNoEncontradoException();
       }
 
+      await this.unidades.validarNodo(arbol.flujo, {
+        diaUnidad: dto.dia_unidad,
+        idContenido: dto.id_contenido,
+      });
+
       if (dto.orden !== undefined || dto.es_nodo_inicial !== undefined) {
         const ordenResuelto =
           dto.orden === undefined ? existente.orden : dto.orden;
@@ -90,6 +97,7 @@ export class ActualizarNodoConversacionalUseCase {
           esNodoFinal: dto.es_nodo_final,
           orden: dto.orden,
           idContenido: dto.id_contenido,
+          diaUnidad: dto.dia_unidad,
         },
         tipo,
       );

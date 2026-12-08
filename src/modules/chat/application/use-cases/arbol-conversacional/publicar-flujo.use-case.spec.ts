@@ -1,3 +1,4 @@
+import { unidadFlujoPrueba } from '../../support/testing/unidad-flujo.fixture';
 import {
   variableNodoServicePrueba,
   variablesSeed,
@@ -155,48 +156,156 @@ function arbolGrupalConPerfil(
   );
 }
 
+/** El árbol grupal, en una unidad temporal y con todos sus nodos en el día 1. */
+function enUnidad(base: ArbolConversacional): ArbolConversacional {
+  const { flujo } = base;
+  if (flujo.modalidad !== ModalidadConversacional.GRUPAL) return base;
+  return new ArbolConversacional(
+    new FlujoConversacional(
+      flujo.idFlujo,
+      flujo.nombre,
+      flujo.modalidad,
+      flujo.estado,
+      flujo.version,
+      flujo.creadoPor,
+      flujo.fechaCreacion,
+      flujo.fechaPublicacion,
+      null,
+      null,
+      flujo.fechaArchivado,
+      'unidad-1',
+    ),
+    base.nodos.map((n) => n.actualizar({ diaUnidad: 1 })),
+    base.transiciones,
+  );
+}
+
 describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   const repository = repositorioSimulado();
   const useCase = new PublicarFlujoUseCase(
     repository,
     variableNodoServicePrueba(),
+    unidadFlujoPrueba(),
   );
 
   beforeEach(() => {
     jest.resetAllMocks();
-    repository.buscarPublicadoUnico.mockResolvedValue(null);
+    repository.buscarPublicadoDeUnidad.mockResolvedValue(null);
     repository.buscarPublicadoPersonalizado.mockResolvedValue(null);
   });
 
+  const cargarArbol = (arbolGuardado: ArbolConversacional | null) =>
+    repository.obtenerArbol.mockResolvedValue(
+      arbolGuardado === null ? null : enUnidad(arbolGuardado),
+    );
+
   it('publica un flujo grupal válido', async () => {
-    repository.obtenerArbol.mockResolvedValue(arbolGrupalConPerfil());
+    cargarArbol(arbolGrupalConPerfil());
 
     const respuesta = await useCase.execute(ids.flujo, ids.actor);
 
-    const [guardado, actor] = repository.guardarFlujo.mock.calls[0];
+    const [[guardado], actor] = repository.guardarFlujos.mock.calls[0];
     expect(guardado.estado).toBe(EstadoFlujoConversacional.PUBLICADO);
     expect(actor).toBe(ids.actor);
     expect(respuesta).toMatchObject({
       id_flujo: ids.flujo,
       estado: EstadoFlujoConversacional.PUBLICADO,
+      id_unidad_temporal: 'unidad-1',
     });
     expect(respuesta.fecha_publicacion).toBeInstanceOf(Date);
   });
 
-  it('no publica un segundo flujo grupal', async () => {
+  it('archiva el publicado anterior de la misma unidad', async () => {
+    cargarArbol(arbolGrupalConPerfil());
+    const anterior = new FlujoConversacional(
+      ids.otroFlujo,
+      'Anterior',
+      ModalidadConversacional.GRUPAL,
+      EstadoFlujoConversacional.PUBLICADO,
+      1,
+      ids.actor,
+      fecha,
+      fecha,
+      null,
+      null,
+      null,
+      'unidad-1',
+    );
+    repository.buscarPublicadoDeUnidad.mockResolvedValue(anterior);
+
+    await useCase.execute(ids.flujo, ids.actor);
+
+    expect(repository.buscarPublicadoDeUnidad).toHaveBeenCalledWith('unidad-1');
+    expect(
+      repository.guardarFlujos.mock.calls[0][0].map((f) => [
+        f.idFlujo,
+        f.estado,
+        f.idUnidadTemporal,
+      ]),
+    ).toEqual([
+      [ids.otroFlujo, EstadoFlujoConversacional.ARCHIVADO, 'unidad-1'],
+      [ids.flujo, EstadoFlujoConversacional.PUBLICADO, 'unidad-1'],
+    ]);
+  });
+
+  it('no publica un flujo grupal sin unidad temporal', async () => {
     repository.obtenerArbol.mockResolvedValue(arbolGrupalConPerfil());
-    repository.buscarPublicadoUnico.mockResolvedValue(
-      flujoGrupal(EstadoFlujoConversacional.PUBLICADO),
+
+    await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toMatchObject({
+      codigo: 'FLUJO_SIN_UNIDAD',
+    });
+    expect(repository.guardarFlujos).not.toHaveBeenCalled();
+  });
+
+  it('solo la primera unidad debe capturar el perfil clínico', async () => {
+    cargarArbol(conFinal(arbol()));
+    const segundaUnidad = new PublicarFlujoUseCase(
+      repository,
+      variableNodoServicePrueba(),
+      unidadFlujoPrueba({ esPrimera: false }),
     );
 
-    await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toBeInstanceOf(
-      FlujoPublicadoUnicoExistenteException,
+    await segundaUnidad.execute(ids.flujo, ids.actor);
+
+    expect(repository.guardarFlujos).toHaveBeenCalledTimes(1);
+  });
+
+  it('señala días faltantes o fuera de rango, retrocesos y contenidos ajenos a la unidad', async () => {
+    const base = enUnidad(arbolGrupalConPerfil());
+    const cambios = [
+      { diaUnidad: 3 },
+      { diaUnidad: 2 },
+      { diaUnidad: 8 },
+      { diaUnidad: null, idContenido: 'ajeno' },
+    ];
+    repository.obtenerArbol.mockResolvedValue(
+      new ArbolConversacional(
+        base.flujo,
+        base.nodos.map((n, i) => n.actualizar(cambios[i])),
+        base.transiciones,
+      ),
     );
-    expect(repository.guardarFlujo).not.toHaveBeenCalled();
+
+    const error = (await useCase
+      .execute(ids.flujo, ids.actor)
+      .catch((e: unknown) => e)) as { codigo: string; detalles: unknown };
+
+    expect(error.codigo).toBe('FLUJO_NO_AJUSTADO_A_UNIDAD');
+    expect(error.detalles).toMatchObject({
+      dias_unidad: 7,
+      nodos_sin_dia: [{ id_nodo: ids.nodoB }],
+      nodos_fuera_de_rango: [{ id_nodo: idNodoCraving, dia_unidad: 8 }],
+      transiciones_a_dia_anterior: [
+        { origen: { dia_unidad: 3 }, destino: { dia_unidad: 2 } },
+        { origen: { dia_unidad: 3 }, destino: { dia_unidad: 2 } },
+      ],
+      nodos_con_contenido_no_permitido: [{ id_nodo: ids.nodoB }],
+    });
+    expect(repository.guardarFlujos).not.toHaveBeenCalled();
   });
 
   it('no publica un árbol grupal sin ningún nodo de captura de perfil clínico', async () => {
-    repository.obtenerArbol.mockResolvedValue(conFinal(arbol()));
+    cargarArbol(conFinal(arbol()));
 
     const error = await useCase
       .execute(ids.flujo, ids.actor)
@@ -215,7 +324,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('no publica un árbol grupal con una dimensión duplicada', async () => {
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       arbolGrupalConPerfil(
         nodoCaptura(idNodoDependencia, Dimension.TIPO_DEPENDENCIA),
         nodoCaptura(idNodoCraving, Dimension.TIPO_DEPENDENCIA),
@@ -237,7 +346,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('no publica un árbol grupal cuyo nodo de captura no ofrece las opciones del dominio clínico', async () => {
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       arbolGrupalConPerfil(
         nodoCaptura(idNodoDependencia, Dimension.TIPO_DEPENDENCIA, [
           'OTRO_VALOR',
@@ -262,7 +371,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
 
   it('no publica si una opción de selección única no tiene transición', async () => {
     const completo = arbolGrupalConPerfil();
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       new ArbolConversacional(
         completo.flujo,
         completo.nodos,
@@ -291,9 +400,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('archiva el publicado anterior del perfil y publica el nuevo en una sola operación', async () => {
-    repository.obtenerArbol.mockResolvedValue(
-      conFinal(arbol(flujoPersonalizado())),
-    );
+    cargarArbol(conFinal(arbol(flujoPersonalizado())));
     repository.buscarPublicadoPersonalizado.mockResolvedValue(
       flujoPersonalizado(EstadoFlujoConversacional.PUBLICADO, 1, ids.otroFlujo),
     );
@@ -308,9 +415,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('no publica directamente un personalizado archivado (RF-25C)', async () => {
-    repository.obtenerArbol.mockResolvedValue(
-      arbol(flujoPersonalizado(EstadoFlujoConversacional.ARCHIVADO)),
-    );
+    cargarArbol(arbol(flujoPersonalizado(EstadoFlujoConversacional.ARCHIVADO)));
 
     await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toBeInstanceOf(
       FlujoPersonalizadoArchivadoException,
@@ -318,9 +423,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('solo publica borradores', async () => {
-    repository.obtenerArbol.mockResolvedValue(
-      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO)),
-    );
+    cargarArbol(arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO)));
 
     await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toBeInstanceOf(
       EstadoFlujoInvalidoException,
@@ -328,7 +431,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('informa el detalle del grafo inválido y no modifica nada', async () => {
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       new ArbolConversacional(
         flujoGrupal(),
         [nodo(ids.nodoA), nodo(ids.nodoB)],
@@ -346,7 +449,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('identifica el nodo huérfano por orden y texto, no solo por id', async () => {
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       new ArbolConversacional(
         flujoGrupal(),
         [nodo(ids.nodoA), nodo(ids.nodoB)],
@@ -374,7 +477,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('responde que el flujo no existe', async () => {
-    repository.obtenerArbol.mockResolvedValue(null);
+    cargarArbol(null);
 
     await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toBeInstanceOf(
       FlujoConversacionalNoEncontradoException,
@@ -382,7 +485,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
   });
 
   it('no publica sin nodo final (RF-25)', async () => {
-    repository.obtenerArbol.mockResolvedValue(arbol(flujoPersonalizado()));
+    cargarArbol(arbol(flujoPersonalizado()));
 
     const error = (await useCase
       .execute(ids.flujo, ids.actor)
@@ -430,7 +533,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
         null,
         fecha,
       );
-    repository.obtenerArbol.mockResolvedValue(
+    cargarArbol(
       new ArbolConversacional(
         flujoGrupal(),
         [nodo(ids.nodoA), ...ramas, fin],
@@ -449,7 +552,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
 
     await useCase.execute(ids.flujo, ids.actor);
 
-    expect(repository.guardarFlujo).toHaveBeenCalledTimes(1);
+    expect(repository.guardarFlujos).toHaveBeenCalledTimes(1);
   });
 
   it('RF-30B: no publica un nodo que captura una variable deshabilitada', async () => {
@@ -458,12 +561,13 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
     primero.contenido.variable = {
       codigo: 'NIVEL_CRAVING',
     };
-    repository.obtenerArbol.mockResolvedValue(arbolConVariable);
+    cargarArbol(arbolConVariable);
     const casoDeUso = new PublicarFlujoUseCase(
       repository,
       variableNodoServicePrueba([
         variablesSeed.nivelCraving.deshabilitar(false),
       ]),
+      unidadFlujoPrueba(),
     );
 
     await expect(casoDeUso.execute(ids.flujo, ids.actor)).rejects.toMatchObject(
@@ -481,6 +585,7 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
   const useCase = new PublicarFlujoUseCase(
     repository,
     variableNodoServicePrueba(),
+    unidadFlujoPrueba(),
   );
 
   function flujoSos(
