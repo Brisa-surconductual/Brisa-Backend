@@ -31,6 +31,10 @@ export interface DetalleConsultaDiario {
   modulo_origen: 'M08';
   offset: number;
   limit: number;
+  /** Filtros de RF-48 tal como se aplicaron; `null` = sin filtro. */
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  codigo_estado: string | null;
   motivo?:
     | 'CONSENTIMIENTO_NO_VIGENTE'
     | 'PARTICIPANTE_INEXISTENTE'

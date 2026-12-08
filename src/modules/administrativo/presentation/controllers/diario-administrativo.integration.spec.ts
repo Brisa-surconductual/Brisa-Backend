@@ -251,6 +251,9 @@ conPostgres('RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
           modulo_origen: 'M08',
           offset: 0,
           limit: 1,
+          fecha_inicio: null,
+          fecha_fin: null,
+          codigo_estado: null,
         },
       }),
     ]);
@@ -331,10 +334,30 @@ conPostgres('RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
     ]);
   });
 
-  it('deniega estudiantes, coordinación y sesiones administrativas limitadas antes de consultar datos', async () => {
+  it('autoriza a coordinación de psicología con sesión completa', async () => {
+    const participante = await crearParticipante();
+    await registrarEntrada(participante.id, 'Lectura de coordinación', 2);
+    const coordinacion = await crearSesion(Rol.COORDINADOR_PSI);
+    const respuesta = await cliente()
+      .get(ruta(participante.codigo))
+      .set('Cookie', coordinacion.cookie)
+      .expect(200);
+    expect(respuesta.body).toMatchObject({
+      total: 1,
+      items: [{ contenido_texto: 'Lectura de coordinación' }],
+    });
+    expect(await auditorias(participante.codigo)).toEqual([
+      expect.objectContaining({
+        id_usuario_administrativo: coordinacion.id,
+        estado_accion: 'EXITOSA',
+      }),
+    ]);
+  });
+
+  it('deniega estudiantes y sesiones limitadas de administración y coordinación antes de consultar datos', async () => {
     const participante = await crearParticipante();
     const estudiante = await crearSesion(Rol.ESTUDIANTE);
-    const coordinacion = await crearSesion(Rol.COORDINADOR_PSI);
+    const coordinacion = await crearSesion(Rol.COORDINADOR_PSI, 'LIMITADA');
     const limitada = await crearSesion(Rol.ADMINISTRATIVO, 'LIMITADA');
     const buscar = jest.spyOn(diario, 'buscarParticipante');
     for (const sesion of [estudiante, coordinacion, limitada]) {
@@ -352,20 +375,82 @@ conPostgres('RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
     expect(await auditorias(participante.codigo)).toHaveLength(3);
   });
 
-  it('rechaza identificadores directos, filtros ajenos al contrato y paginaciones inválidas', async () => {
+  it('rechaza identificadores directos, filtros ajenos al contrato, filtros y paginaciones inválidas', async () => {
     const participante = await crearParticipante();
     const buscar = jest.spyOn(diario, 'buscarParticipante');
-    await consultar(participante.id).expect(400);
+    const invalida = {
+      status: 400,
+      codigo: 'PARAMETRO_INVALIDO',
+      mensaje: 'Los parámetros de la consulta del diario no son válidos.',
+    };
+    await consultar(participante.id).expect(400, invalida);
     for (const query of [
       '?id_usuario=' + participante.id,
       '?limit=101',
       '?offset=-1',
       '?offset=9007199254740992',
       '?limit=1&limit=2',
+      '?fecha_inicio=2026-02-30',
+      '?fecha_inicio=2026-12-08&fecha_fin=2026-12-07',
+      '?codigo_estado=NEUTRO&codigo_estado=ANSIOSO',
+      '?codigo_estado=NO_EXISTE_EN_CATALOGO',
     ]) {
-      await consultar(participante.codigo, query).expect(400);
+      await consultar(participante.codigo, query).expect(400, invalida);
     }
     expect(buscar).not.toHaveBeenCalled();
+    expect(await auditorias(participante.codigo)).toEqual([]);
+  });
+
+  it('filtra por día de Colombia y estado, y cuenta el total sobre el conjunto filtrado', async () => {
+    const participante = await crearParticipante();
+    const primera = await registrarEntrada(participante.id, 'Primera', 2);
+    const segunda = await registrarEntrada(participante.id, 'Segunda', 4);
+    const [{ hoy, ayer }] = (
+      await sql.query<{ hoy: string; ayer: string }>(`
+        SELECT to_char((now() AT TIME ZONE 'America/Bogota')::date, 'YYYY-MM-DD') AS hoy,
+               to_char((now() AT TIME ZONE 'America/Bogota')::date - 1, 'YYYY-MM-DD') AS ayer
+      `)
+    ).rows;
+    const hoyCompleto = await consultar(
+      participante.codigo,
+      `?fecha_inicio=${hoy}&fecha_fin=${hoy}&codigo_estado=NEUTRO&limit=1`,
+    ).expect(200);
+    expect(hoyCompleto.body).toMatchObject({
+      total: 2,
+      offset: 0,
+      limit: 1,
+      items: [{ id_entrada: segunda.id_entrada }],
+    });
+    expect(Object.keys(hoyCompleto.body as object).sort()).toEqual([
+      'codigo_participante',
+      'items',
+      'limit',
+      'offset',
+      'total',
+    ]);
+    await consultar(participante.codigo, `?offset=1&fecha_inicio=${hoy}`)
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          total: 2,
+          items: [{ id_entrada: primera.id_entrada }],
+        }),
+      );
+    await consultar(participante.codigo, `?fecha_fin=${ayer}`).expect(200, {
+      codigo_participante: participante.codigo,
+      items: [],
+      total: 0,
+      offset: 0,
+      limit: 20,
+    });
+    const [auditoria] = (await auditorias(participante.codigo)).slice(0, 1);
+    expect(auditoria.detalle).toMatchObject({
+      fecha_inicio: hoy,
+      fecha_fin: hoy,
+      codigo_estado: 'NEUTRO',
+      offset: 0,
+      limit: 1,
+    });
   });
 
   it('ante un fallo real de auditoría devuelve error y ni siquiera ejecuta la lectura del diario', async () => {
@@ -443,6 +528,9 @@ conPostgres('RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
       const pagina = await diario.listar(tx, participante.codigo, {
         offset: 0,
         limit: 20,
+        fecha_inicio: null,
+        fecha_fin: null,
+        codigo_estado: null,
       });
       expect(pagina).toMatchObject({
         items: [{ contenido_texto: 'El diario permanece intacto' }],
