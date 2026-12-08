@@ -240,8 +240,8 @@ model cronogramas_usuario {
   id_usuario             String                   @unique(map: "uq_cronograma_usuario_unico") @db.Uuid
   id_cronograma          String                   @db.Uuid
   fecha_inicio_usuario   DateTime                 @default(now()) @db.Timestamptz(6)
-  fecha_inicio_programa  DateTime?                @db.Timestamptz(6)
   fecha_creacion         DateTime                 @default(now()) @db.Timestamptz(6)
+  fecha_inicio_programa  DateTime?                @db.Timestamptz(6)
   cronogramas            cronogramas              @relation(fields: [id_cronograma], references: [id_cronograma], onUpdate: NoAction, map: "fk_cronograma_usuario_cronograma")
   usuarios               usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_cronograma_usuario_usuario")
   pausas_administrativas pausas_administrativas[]
@@ -1070,16 +1070,16 @@ model metricas_actividad_semanal {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model metricas_actividad_usuario {
-  id_usuario              String    @id @db.Uuid
-  total_dias_activos      Int       @default(0)
-  racha_activa            Int       @default(0)
-  racha_maxima_historica  Int       @default(0)
-  fecha_ultimo_dia_activo DateTime? @db.Date
-  marca_temporal_calculo  DateTime  @default(now()) @db.Timestamptz(6)
+  id_usuario                String    @id @db.Uuid
+  total_dias_activos        Int       @default(0)
+  racha_activa              Int       @default(0)
+  racha_maxima_historica    Int       @default(0)
+  fecha_ultimo_dia_activo   DateTime? @db.Date
+  marca_temporal_calculo    DateTime  @default(now()) @db.Timestamptz(6)
+  calculo_completo          Boolean   @default(true)
+  version_metricas          String    @default("M02_DIARIO_v1.0") @db.VarChar
   inicio_programa_calculado DateTime? @db.Timestamptz(6)
-  calculo_completo        Boolean   @default(true)
-  version_metricas        String    @default("M02_DIARIO_v1.0") @db.VarChar
-  usuarios                usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_metricas_usuario")
+  usuarios                  usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_metricas_usuario")
 
   @@schema("diario")
 }
