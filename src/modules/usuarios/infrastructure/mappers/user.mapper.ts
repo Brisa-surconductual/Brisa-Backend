@@ -20,17 +20,6 @@ export class UsuarioMapper {
     id_consentimiento: string | null;
   }): Usuario {
 
-    const esEstudiante = usuario.rol === Rol.ESTUDIANTE as unknown as $Enums.rol_enum;
-
-    if (
-      esEstudiante &&
-      (usuario.consentimiento_aceptado === null ||
-        usuario.registro_consumo_aceptado === null ||
-        usuario.id_consentimiento === null)
-    ) {
-      throw new Error("Usuario inválido: faltan datos de consentimiento.");
-    }
-
     return new Usuario(
       usuario.id_usuario,
       new CorreoElectronico(usuario.correo_electronico),

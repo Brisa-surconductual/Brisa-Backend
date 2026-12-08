@@ -1,10 +1,10 @@
-import { IsString} from 'class-validator';
+import { IsUUID } from 'class-validator';
 
 export class ActualizacionConsentimientoDtoRequest {
 
-  @IsString()
+  @IsUUID()
   idConsentimeinto!: string;
 
-  @IsString()
+  @IsUUID()
   idUsuario!: string;
 }

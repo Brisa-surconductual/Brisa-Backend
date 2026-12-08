@@ -12,11 +12,12 @@ import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
 import { Sesion } from '../../domain/entities/sesiones.entity';
 import { CredencialesInvalidasException } from '../../domain/exeption/credenciales-invalidas.exception';
 import { IniciarSesionDtoRequest } from '../dto/iniciar-sesion.dto-request';
-import { IniciarSesionDtoResponse,
+import {
+  IniciarSesionDtoResponse,
   SiguienteAccionSesion,
 } from '../dto/iniciar-sesion.dto-response';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
-import { Usuario } from '../../domain/entities/usuarios.entity';
+import { EstadoRegistroSesionService } from '../services/estado-registro-sesion.service';
 
 const HASH_CREDENCIAL_INEXISTENTE =
   '$2b$12$jurWGh98YEJZnGRrfgi.qOWXK5uNqgLdhSYofSZuW.fwcqE8ZY4ke';
@@ -35,6 +36,7 @@ export class IniciarSesionUseCase {
     private readonly sessionConfig: SessionConfig,
     private readonly sessionTokenGenerator: SessionTokenGenerator,
     private readonly sessionTokenHasher: SessionTokenHasher,
+    private readonly estadoRegistroSesion: EstadoRegistroSesionService,
   ) {}
 
   async execute(dto: IniciarSesionDtoRequest): Promise<ResultadoInicioSesion> {
@@ -51,7 +53,7 @@ export class IniciarSesionUseCase {
     if (
       !usuario ||
       !contrasenaValida ||
-      String(usuario.estadoCuenta) !== EstadoCuenta.ACTIVA
+      usuario.estadoCuenta !== EstadoCuenta.ACTIVA
     ) {
       throw new CredencialesInvalidasException();
     }
@@ -63,24 +65,14 @@ export class IniciarSesionUseCase {
       );
     }
 
-    let estadoRegistro = this.obtenerNombreEstadoRegistro(
-      usuario.estadoRegistro,
-    );
-
-    const idConsentimiento = usuario.idConsentimiento ?? (usuario as any).id_consentimiento;
-
-    if (rol === 'ESTUDIANTE' && !idConsentimiento && estadoRegistro === 'REGISTRO_COMPLETO') {
-      estadoRegistro = 'PENDIENTE_CONSENTIMIENTO';
-
-    }
-
+    const estadoRegistro = await this.estadoRegistroSesion.resolver(usuario);
     const flujo = this.obtenerFlujo(estadoRegistro);
     const tokenSesion = this.sessionTokenGenerator.generarToken();
     const csrfToken = this.sessionTokenGenerator.generarToken();
     const tokenHash = await this.sessionTokenHasher.hash(tokenSesion);
     const csrfTokenHash = await this.sessionTokenHasher.hash(csrfToken);
 
-    const idUsuario = usuario.id_usuario ?? (usuario as any).idUsuario;
+    const idUsuario = usuario.id_usuario;
 
     const sesion = Sesion.iniciar(
       idUsuario,
@@ -107,16 +99,12 @@ export class IniciarSesionUseCase {
     };
   }
 
-  private obtenerNombreEstadoRegistro(estado: EstadoRegistro): string {
-    return typeof estado === 'string' ? estado : EstadoRegistro[estado];
-  }
-
-  private obtenerFlujo(estadoRegistro: string): {
+  private obtenerFlujo(estadoRegistro: EstadoRegistro): {
     alcance: AlcanceSesion;
     siguienteAccion: SiguienteAccionSesion;
     mensaje: string;
   } {
-    if (estadoRegistro === 'PENDIENTE_CONSENTIMIENTO') {
+    if (estadoRegistro === EstadoRegistro.PENDIENTE_CONSENTIMIENTO) {
       return {
         alcance: AlcanceSesion.LIMITADA,
         siguienteAccion: 'COMPLETAR_CONSENTIMIENTO',
@@ -124,7 +112,7 @@ export class IniciarSesionUseCase {
       };
     }
 
-    if (estadoRegistro === 'PENDIENTE_REVISION') {
+    if (estadoRegistro === EstadoRegistro.PENDIENTE_REVISION) {
       return {
         alcance: AlcanceSesion.LIMITADA,
         siguienteAccion: 'REVISAR_REGISTRO',
@@ -132,7 +120,7 @@ export class IniciarSesionUseCase {
       };
     }
 
-    if (estadoRegistro === 'REGISTRO_COMPLETO') {
+    if (estadoRegistro === EstadoRegistro.REGISTRO_COMPLETO) {
       return {
         alcance: AlcanceSesion.COMPLETA,
         siguienteAccion: 'INGRESAR',
