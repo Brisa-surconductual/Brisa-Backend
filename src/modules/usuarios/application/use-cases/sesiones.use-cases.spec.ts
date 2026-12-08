@@ -6,6 +6,7 @@ import { Rol } from '../../domain/enums/rol.enum';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
 import { CorreoElectronico } from '../../domain/value-objects/correo_electronico.vo';
 import { UsuarioRepository } from '../../domain/repositories/user.repository';
+import { ConsentimientosRepository } from '../../domain/repositories/consetimientos.repository';
 import { SesionRepository } from '../../domain/repositories/sesion.repository';
 import { PasswordHasher } from '../ports/password-hasher';
 import { SessionConfig } from '../ports/session-config';
@@ -17,6 +18,7 @@ import { CerrarSesionUseCase } from './cerrar-sesion.use-case';
 import { RegistrarActividadSesionUseCase } from './registrar-actividad-sesion.use-case';
 import { ExpirarSesionesUseCase } from './expirar-sesiones.use-case';
 import { RenovarCsrfSesionUseCase } from './renovar-csrf-sesion.use-case';
+import { EstadoRegistroSesionService } from '../services/estado-registro-sesion.service';
 
 describe('Casos de uso de sesiones PWA', () => {
   let usuarioRepository: jest.Mocked<UsuarioRepository>;
@@ -25,6 +27,7 @@ describe('Casos de uso de sesiones PWA', () => {
   let sessionConfig: jest.Mocked<SessionConfig>;
   let tokenGenerator: jest.Mocked<SessionTokenGenerator>;
   let tokenHasher: jest.Mocked<SessionTokenHasher>;
+  let consentimientos: jest.Mocked<ConsentimientosRepository>;
 
   beforeEach(() => {
     usuarioRepository = {
@@ -33,6 +36,8 @@ describe('Casos de uso de sesiones PWA', () => {
       buscarPorId: jest.fn(),
       actualizar: jest.fn(),
       crearAdministrador: jest.fn(),
+      buscarPorTermino: jest.fn(),
+      actualizarConsentimientoYEstado: jest.fn(),
     };
     sesionRepository = {
       crear: jest.fn(),
@@ -60,6 +65,13 @@ describe('Casos de uso de sesiones PWA', () => {
     tokenHasher = {
       hash: jest.fn(async (token: string) => `hash-${token}`),
       compare: jest.fn(),
+    };
+    consentimientos = {
+      buscarPorId: jest.fn(),
+      findVigentes: jest.fn(),
+      obtenerIdConsitimientoVigente: jest.fn().mockResolvedValue(
+        '00000000-0000-4000-8000-000000000002',
+      ),
     };
   });
 
@@ -219,6 +231,7 @@ describe('Casos de uso de sesiones PWA', () => {
       sessionConfig,
       tokenGenerator,
       tokenHasher,
+      new EstadoRegistroSesionService(consentimientos),
     );
   }
 });

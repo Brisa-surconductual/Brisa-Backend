@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { estado_registro_enum } from "@prisma/client";
 import { UsuarioRepository } from "../../domain/repositories/user.repository";
 import { PrismaService } from "../../../../../prisma/prisma.service"
 import { Usuario } from "../../domain/entities/usuarios.entity";
@@ -12,19 +11,27 @@ import { SesionMapper } from "../mappers/sesion.mapper";
 @Injectable()
 export class PrismaUsuarioRepository implements UsuarioRepository {
   constructor(private readonly prisma: PrismaService) {}
-  actualizarConsentimientoYEstado(
+  async actualizarConsentimientoYEstado(
     id_usuario: string,
     id_consentimiento: string,
-    nuevoEstadoRegistro: string,
-  ): Promise<void> {
-    return this.prisma.usuarios.update({
-      where: { id_usuario },
-      data: {
-        id_consentimiento,
-        estado_registro: nuevoEstadoRegistro as estado_registro_enum,
-        fecha_actualizacion: new Date(),
-      },
-    }).then(() => {});
+  ): Promise<boolean> {
+    const actualizadas = await this.prisma.$executeRaw`
+      UPDATE usuario.usuarios AS u
+      SET id_consentimiento = c.id_consentimiento,
+          consentimiento_aceptado = true,
+          registro_consumo_aceptado = true,
+          estado_registro = CASE
+            WHEN u.estado_registro = 'PENDIENTE_REVISION' OR NOT EXISTS (
+              SELECT 1 FROM usuario.linea_base AS l WHERE l.id_usuario = u.id_usuario
+            ) THEN 'PENDIENTE_REVISION'::usuario.estado_registro_enum
+            ELSE 'REGISTRO_COMPLETO'::usuario.estado_registro_enum
+          END,
+          fecha_actualizacion = CURRENT_TIMESTAMP
+      FROM usuario.consentimientos AS c
+      WHERE u.id_usuario = ${id_usuario}::uuid
+        AND c.id_consentimiento = ${id_consentimiento}::uuid AND c.vigente IS TRUE
+    `;
+    return actualizadas === 1;
   }
 
   async buscarPorCorreo(correo: string): Promise<Usuario | null> {

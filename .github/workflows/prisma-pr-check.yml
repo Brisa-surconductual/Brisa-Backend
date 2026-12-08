@@ -76,3 +76,13 @@ jobs:
           sed -i -E 's/^(\s*schemas\s*=\s*).*/\1["chat", "cronograma", "diario", "seguimiento", "usuario"]/' /tmp/schema.generated.prisma
           npx prisma db pull --schema /tmp/schema.generated.prisma
           npx prisma validate --schema /tmp/schema.generated.prisma
+
+      - name: Verify diary history and consent with PostgreSQL
+        env:
+          PGPASSWORD: postgres
+          DIARIO_HISTORIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/brisa_diario_rf47_rf52
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE brisa_diario_rf47_rf52 TEMPLATE prisma_test_db;'
+          npx prisma generate --schema prisma/schema.prisma
+          npm test -- --runInBand --runTestsByPath src/modules/diario/presentation/diario-historial.integration.spec.ts

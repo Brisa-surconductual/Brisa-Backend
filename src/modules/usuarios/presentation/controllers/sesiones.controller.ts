@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res, UseGuards,UsePipes, ValidationPipe} from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Post, Req, Res, UseGuards,UsePipes, ValidationPipe} from '@nestjs/common';
 import type { CookieOptions, Response } from 'express';
 import type { AuthenticatedSessionRequest } from '../http/authenticated-session-request';
 import { IniciarSesionUseCase } from '../../application/use-cases/iniciar-sesion.use-case';
@@ -17,11 +17,14 @@ import { CsrfSessionGuard } from '../guards/csrf-session.guard';
 import { SessionScopeGuard } from '../guards/session-scope.guard';
 import { AlcancesSesion } from '../decorators/alcances-sesion.decorator';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
-import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
+import { EstadoRegistroSesionService } from '../../application/services/estado-registro-sesion.service';
 import {ActualizarConsentimientoUseCase} from '../../application/use-cases/actualizar-consentimeinto.use-case'
 import { ActualizacionConsentimientoDtoRequest } from '../../application/dto/actualizar-consentimiento.dto-request';
 import { ActualizacionConsentimientoDtoResponse } from '../../application/dto/actualizar-consentimiento.dto-response';
 import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
+import { Roles } from '../../../../shared/presentation/decorators/roles.decorator';
+import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
+import { Rol } from '../../domain/enums/rol.enum';
 
 @Controller('/usuarios')
 export class SesionesController {
@@ -31,7 +34,8 @@ export class SesionesController {
     private readonly registrarActividadSesionUseCase: RegistrarActividadSesionUseCase,
     private readonly renovarCsrfSesionUseCase: RenovarCsrfSesionUseCase,
     private readonly cookieConfig: SessionCookieConfig,
-    private readonly actualizarConsentimientoUseCase: ActualizarConsentimientoUseCase
+    private readonly actualizarConsentimientoUseCase: ActualizarConsentimientoUseCase,
+    private readonly estadoRegistroSesion: EstadoRegistroSesionService,
   ) {}
 
   @Post('/iniciar-sesion')
@@ -97,6 +101,7 @@ export class SesionesController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<SesionActualDtoResponse> {
     const { sesion, usuario } = request.autenticacion;
+    const estadoRegistro = await this.estadoRegistroSesion.resolver(usuario);
     const csrfToken = await this.renovarCsrfSesionUseCase.execute(
       sesion.id_sesion,
     );
@@ -106,7 +111,7 @@ export class SesionesController {
       idUsuario: usuario.id_usuario,
       correoElectronico: usuario.correo.value,
       alcance: sesion.alcance_sesion,
-      estadoRegistro: this.obtenerNombreEstadoRegistro(usuario.estadoRegistro),
+      estadoRegistro,
       rol: String(usuario.rol),
       csrfToken,
       limiteInactividadMinutos: sesion.limite_inactividad_minutos,
@@ -127,16 +132,25 @@ export class SesionesController {
     response.setHeader('Pragma', 'no-cache');
   }
 
-  private obtenerNombreEstadoRegistro(estado: EstadoRegistro): string {
-    return typeof estado === 'string' ? estado : EstadoRegistro[estado];
-  }
-
   @Post('/actualizar-consentimiento')
   @HttpCode(HttpStatus.OK)
+  @Roles(Rol.ESTUDIANTE)
+  @AlcancesSesion(AlcanceSesion.LIMITADA, AlcanceSesion.COMPLETA)
+  @UseGuards(SessionAuthGuard, RolesGuard, SessionScopeGuard, CsrfSessionGuard)
   @UsePipes(new ValidationPipe({ whitelist: true }))
   async actualizarConsentimiento(
+    @Req() request: AuthenticatedSessionRequest,
     @Body() dto: ActualizacionConsentimientoDtoRequest,
   ): Promise<ActualizacionConsentimientoDtoResponse> {
-    return await this.actualizarConsentimientoUseCase.execute(dto);
+    const idUsuario = request.autenticacion.sesion.id_usuario;
+    if (dto.idUsuario.toLowerCase() !== idUsuario) {
+      throw new ForbiddenException(
+        'Solo puedes actualizar tu propio consentimiento.',
+      );
+    }
+    return this.actualizarConsentimientoUseCase.execute(
+      idUsuario,
+      dto.idConsentimeinto,
+    );
   }
 }
