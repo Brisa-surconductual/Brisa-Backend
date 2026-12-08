@@ -17,6 +17,9 @@ import { EstadoAccion } from '../../domain/enums/estado-accion.enum';
 import { RecursoAuditado } from '../../domain/enums/recurso-auditado.enum';
 import { contextoAuditoria } from '../http/contexto-auditoria';
 
+/** Equipo autorizado a leer el diario seudonimizado (RF-48, RF-52). */
+const ROLES_DIARIO: readonly Rol[] = [Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI];
+
 @Injectable()
 export class DiarioAdministrativoGuard implements CanActivate {
   constructor(private readonly auditoria: AuditoriaService) {}
@@ -27,7 +30,7 @@ export class DiarioAdministrativoGuard implements CanActivate {
       .getRequest<AuthenticatedSessionRequest>();
     const { usuario, sesion } = request.autenticacion;
     if (
-      usuario.rol === Rol.ADMINISTRATIVO &&
+      ROLES_DIARIO.includes(usuario.rol) &&
       sesion.alcance_sesion === AlcanceSesion.COMPLETA
     ) {
       return true;
