@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ConflictException,
   INestApplication,
@@ -21,7 +22,7 @@ import {
   SesionErrorConfiguracionException,
 } from '../../../domain/exceptions/sesion.exceptions';
 import { SesionesConversacionalesController } from './sesiones-conversacionales.controller';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 
 describe('RF-24 / RF-32 POST /chat/sesiones/iniciar (HTTP)', () => {
   const ruta = '/chat/sesiones/iniciar';
@@ -70,6 +71,7 @@ describe('RF-24 / RF-32 POST /chat/sesiones/iniciar (HTTP)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [SesionesConversacionalesController],
       providers: [
+        registroErroresConversacionalesPrueba,
         { provide: IniciarOReanudarSesionUseCase, useValue: { execute } },
         {
           provide: SessionConfig,
@@ -123,7 +125,7 @@ describe('RF-24 / RF-32 POST /chat/sesiones/iniciar (HTTP)', () => {
       .compile();
 
     app = modulo.createNestApplication();
-    instalarFiltroConversacionalPrueba(app);
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     await app.init();
   });

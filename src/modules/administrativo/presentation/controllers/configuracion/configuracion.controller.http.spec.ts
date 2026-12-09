@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -93,6 +94,7 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
       .useValue({ canActivate: csrf })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,
@@ -230,7 +232,7 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
       actualizarUmbral.mockRejectedValue(
         new ConfiguracionException(
           'VALOR_UMBRAL_INVALIDO',
-          400,
+          'SOLICITUD_INVALIDA',
           'El valor ingresado no es válido para este umbral. Verifique el rango permitido.',
         ),
       );
@@ -346,7 +348,7 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
       actualizarParametro.mockRejectedValue(
         new ConfiguracionException(
           'FRANJAS_SOLAPADAS',
-          409,
+          'CONFLICTO',
           'Las franjas horarias no pueden solaparse.',
         ),
       );

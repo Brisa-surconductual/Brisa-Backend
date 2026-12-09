@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { UsersModule } from './modules/usuarios/users.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -13,9 +14,29 @@ import { DiarioSugerenciasModule } from './modules/diario/diario-sugerencias.mod
 // TEMPORAL: feedback de los demos, fuera del monolito modular.
 import { DemoFeedbackModule } from './demo-feedback/demo-feedback.module';
 import { HealthController } from './shared/presentation/controllers/health.controller';
+import {
+  CONTRATOS_EXCEPCIONES,
+  ExcepcionesGlobalFilter,
+} from './shared/presentation/filters/excepciones-global.filter';
+import { serializarExcepcionAdministrativo } from './modules/administrativo/presentation/filters/contrato-excepciones';
+import { serializarExcepcionChat } from './modules/chat/presentation/filters/contrato-excepciones';
+import { serializarExcepcionCronograma } from './modules/cronograma/presentation/filters/contrato-excepciones';
+import { serializarExcepcionUsuarios } from './modules/usuarios/presentation/filters/contrato-excepciones';
 
 @Module({
   controllers: [HealthController],
+  providers: [
+    {
+      provide: CONTRATOS_EXCEPCIONES,
+      useValue: [
+        serializarExcepcionAdministrativo,
+        serializarExcepcionChat,
+        serializarExcepcionCronograma,
+        serializarExcepcionUsuarios,
+      ],
+    },
+    { provide: APP_FILTER, useClass: ExcepcionesGlobalFilter },
+  ],
   imports: [
     UsersModule,
     PrismaModule,

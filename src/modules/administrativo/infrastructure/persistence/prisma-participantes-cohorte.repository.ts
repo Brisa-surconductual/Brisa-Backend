@@ -6,7 +6,7 @@ import { ParticipantesCohorteRepository } from '../../domain/repositories/partic
 import type { ParticipanteCohorte } from '../../domain/entities/participante-cohorte/participante-cohorte.entity';
 import type { EstadoCohorte } from '../../domain/enums/estado-cohorte.enum';
 import type { ContextoAuditoria } from '../../domain/results/contexto-auditoria';
-import { errorSqlPrisma } from '../expetions/error-sql-prisma';
+import { errorSqlPrisma } from './error-sql-prisma';
 
 const ERRORES_SQL = {
   COHORTE_NO_ACTIVA: 'AD422',
@@ -173,7 +173,7 @@ export class PrismaParticipantesCohorteRepository implements ParticipantesCohort
     } catch (error) {
       const db = errorSqlPrisma(error);
       if (db?.estado === 'AD404' && db.mensaje === 'COHORTE_NO_ENCONTRADA') {
-        throw new CohorteException('COHORTE_NO_ENCONTRADA');
+        throw new CohorteException('COHORTE_NO_ENCONTRADA').conCausa(error);
       }
       for (const [codigo, estado] of Object.entries(ERRORES_SQL) as [
         keyof typeof ERRORES_SQL,
@@ -182,7 +182,7 @@ export class PrismaParticipantesCohorteRepository implements ParticipantesCohort
         if (db?.estado === estado && db.mensaje === codigo)
           throw new ParticipanteCohorteException(codigo, {
             codigoParticipante,
-          });
+          }).conCausa(error);
       }
       throw new ParticipanteCohorteException(
         'ERROR_PERSISTENCIA_PARTICIPANTES',

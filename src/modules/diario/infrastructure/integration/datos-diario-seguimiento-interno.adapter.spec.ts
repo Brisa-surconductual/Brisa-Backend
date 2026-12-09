@@ -1,4 +1,4 @@
-import { DatosDiarioSeguimientoException } from '../../application/exceptions/datos-diario-seguimiento.exception';
+import { DatosDiarioSeguimientoNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import type { ConsultarDatosDiarioSeguimientoUseCase } from '../../application/use-cases/consultar-datos-diario-seguimiento.use-case';
 import type { DatosDiarioSeguimientoRepository } from '../../domain/repositories/datos-diario-seguimiento.repository';
 import { DatosDiarioSeguimientoInternoAdapter } from './datos-diario-seguimiento-interno.adapter';
@@ -43,8 +43,8 @@ describe('DatosDiarioSeguimientoInternoAdapter (RF-51, M-05 en proceso)', () => 
     repo.buscarModuloActivo.mockRejectedValue(causa);
     const error = (await adapter
       .consultar(solicitud)
-      .catch((e: unknown) => e)) as DatosDiarioSeguimientoException;
-    expect(error).toBeInstanceOf(DatosDiarioSeguimientoException);
+      .catch((e: unknown) => e)) as DatosDiarioSeguimientoNoDisponibleException;
+    expect(error).toBeInstanceOf(DatosDiarioSeguimientoNoDisponibleException);
     expect(error.codigo).toBe('DIARIO_SEGUIMIENTO_NO_DISPONIBLE');
     expect(error.cause).toBe(causa);
     expect(useCase.execute).not.toHaveBeenCalled();

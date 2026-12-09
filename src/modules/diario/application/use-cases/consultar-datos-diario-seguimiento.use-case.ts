@@ -1,3 +1,4 @@
+import { DatosDiarioSeguimientoNoDisponibleException } from '../ports/fallos-persistencia-diario';
 import { Injectable } from '@nestjs/common';
 import {
   CronogramaUbicacionPort,
@@ -253,10 +254,7 @@ export class ConsultarDatosDiarioSeguimientoUseCase {
         'FALLIDA',
         'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
       );
-      throw new DatosDiarioSeguimientoException(
-        'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
-        { cause: error },
-      );
+      throw new DatosDiarioSeguimientoNoDisponibleException(error);
     }
   }
 }

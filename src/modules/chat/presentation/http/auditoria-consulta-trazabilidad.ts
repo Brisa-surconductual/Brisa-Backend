@@ -1,3 +1,7 @@
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
+import { cuerpoErrorDominio } from '../../../../shared/presentation/filters/excepciones-global.filter';
+import { serializarExcepcionChat } from '../filters/contrato-excepciones';
 import { ExecutionContext, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { actorAuditoria } from '../../../../shared/presentation/http/actor-auditoria';
@@ -7,9 +11,7 @@ import {
   OperacionConsultaTrazabilidad,
   ResultadoNoExitoso,
 } from '../../application/services/auditar-consulta-trazabilidad.service';
-import { DomainException } from '../../domain/exceptions/domain.exception';
 import { esCodigoConversacional } from '../filters/catalogo-errores-conversacionales';
-import { HTTP_ERRORES_DOMINIO } from '../filters/domain-exception.filter';
 
 export const OPERACION_AUDITADA_KEY = 'chat:operacion-auditada';
 
@@ -50,19 +52,17 @@ export function consultaAuditada(
  * repetir nombres de parámetros enviados por el cliente.
  */
 export function resultadoDeError(error: unknown): ResultadoNoExitoso {
-  const estado =
-    error instanceof DomainException
-      ? HTTP_ERRORES_DOMINIO[error.tipo].statusCode
+  const estado = estadoErrorHttp(error);
+  const cuerpo =
+    error instanceof ExcepcionDominio
+      ? cuerpoErrorDominio(error, [serializarExcepcionChat])
       : error instanceof HttpException
-        ? error.getStatus()
-        : 500;
-  const cuerpo = error instanceof HttpException ? error.getResponse() : null;
+        ? error.getResponse()
+        : null;
   const codigo =
-    error instanceof DomainException
-      ? error.codigo
-      : typeof cuerpo === 'object' && cuerpo !== null
-        ? (cuerpo as { codigo?: unknown }).codigo
-        : undefined;
+    typeof cuerpo === 'object' && cuerpo !== null
+      ? (cuerpo as { codigo?: unknown }).codigo
+      : undefined;
   return {
     estadoHttp: estado >= 400 && estado <= 599 ? estado : 500,
     codigo: esCodigoConversacional(codigo) ? codigo : null,

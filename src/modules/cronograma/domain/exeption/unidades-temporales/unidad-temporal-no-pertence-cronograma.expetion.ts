@@ -1,7 +1,13 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
-export class UnidadTemporalNoPerteneceACronogramaException extends HttpException {
-    constructor() {
-        super('La unidad temporal especificada no pertenece al cronograma indicado.', HttpStatus.FORBIDDEN);
-    }
+export class UnidadTemporalNoPerteneceACronogramaException extends ExcepcionDominio {
+  readonly tipo = 'PROHIBIDO' as const;
+
+  constructor() {
+    super(
+      'La unidad temporal especificada no pertenece al cronograma indicado.',
+      'UNIDAD_TEMPORAL_NO_PERTENECE_ACRONOGRAMA',
+      undefined,
+    );
+  }
 }

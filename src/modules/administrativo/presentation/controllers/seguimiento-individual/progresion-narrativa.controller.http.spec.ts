@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -81,6 +82,7 @@ describe('GET /admin/participantes/:codigo/progresion-narrativa (HTTP, RF-130)',
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

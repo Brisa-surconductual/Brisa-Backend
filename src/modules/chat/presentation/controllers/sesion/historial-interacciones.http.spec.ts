@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -20,7 +21,7 @@ import { ModalidadConversacional } from '../../../domain/enums/modalidad-convers
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
 import { HistorialInteraccionesRepository } from '../../../domain/repositories/historial-interacciones.repository';
 import { SesionConversacionalRepository } from '../../../domain/repositories/sesion-conversacional.repository';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { HistorialInteraccionesController } from './historial-interacciones.controller';
 
 describe('RF-31 / RF-32 GET /chat/sesiones/:id_sesion/historial (HTTP)', () => {
@@ -49,6 +50,7 @@ describe('RF-31 / RF-32 GET /chat/sesiones/:id_sesion/historial (HTTP)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [HistorialInteraccionesController],
       providers: [
+        registroErroresConversacionalesPrueba,
         ConsultarHistorialInteraccionesUseCase,
         PresentarHistorialConversacionalService,
         {
@@ -73,6 +75,7 @@ describe('RF-31 / RF-32 GET /chat/sesiones/:id_sesion/historial (HTTP)', () => {
       })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     // Igual que main.ts.
     app.useGlobalPipes(
       new ValidationPipe({
@@ -81,7 +84,6 @@ describe('RF-31 / RF-32 GET /chat/sesiones/:id_sesion/historial (HTTP)', () => {
         forbidNonWhitelisted: true,
       }),
     );
-    instalarFiltroConversacionalPrueba(app);
     await app.init();
   });
   beforeEach(() => {

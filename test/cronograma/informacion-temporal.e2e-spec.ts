@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -38,6 +39,7 @@ describe('Cronograma - información temporal de participante (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

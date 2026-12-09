@@ -1,4 +1,5 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import { AccionAdministrativa } from '../../../domain/enums/accion-administrativa.enum';
 import { EstadoResolucionAlerta } from '../../../domain/enums/estado-resolucion-alerta.enum';
 import { RecursoAuditado } from '../../../domain/enums/recurso-auditado.enum';
@@ -138,7 +139,7 @@ export class ListarAlertasPendientesUseCase {
         return { items, total, offset: consulta.offset, limit: consulta.limit };
       });
     } catch (error) {
-      if (error instanceof HttpException) throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       throw new GestionAlertaException('ERROR_TRANSACCION', { cause: error });
     }
   }

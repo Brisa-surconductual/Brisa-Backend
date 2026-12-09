@@ -1,4 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
@@ -140,9 +141,9 @@ export class GestionarCohortesUseCase {
     return this.auditoria
       .ejecutar(ctx, accion, operacion)
       .catch((error: unknown) => {
-        if (error instanceof HttpException) throw error;
         if (error instanceof AdministrativoDomainException)
           throw CohorteException.desdeDominio(error);
+        if (error instanceof ExcepcionDominio) throw error;
         throw new CohorteException('ERROR_PERSISTENCIA_COHORTE', error);
       });
   }

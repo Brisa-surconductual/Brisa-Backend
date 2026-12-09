@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import {
   Body,
   Controller,
@@ -27,6 +29,7 @@ import { RespuestaHttp } from '../../interceptors/respuesta-http.interceptor';
  * se retoma con POST /chat/sesiones/iniciar (RF-32).
  */
 @Controller('/chat/sos')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoEstudiante()
 export class SosController {
   constructor(

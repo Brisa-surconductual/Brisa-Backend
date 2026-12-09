@@ -14,7 +14,7 @@ import {
   SolicitudUrlSubidaRecurso,
   UrlSubidaRecurso,
 } from '../../application/ports/almacenamiento-recursos.port';
-import { AlmacenamientoRecursoNoDisponibleException } from '../../domain/exeption/recurso-contenido/almacenamiento-recurso-no-disponible.exception';
+import { AlmacenamientoRecursoNoDisponibleException } from '../../application/ports/almacenamiento-recurso-no-disponible.exception';
 import { S3_CLIENT } from './s3-client.provider';
 
 interface ConfiguracionS3Recursos {
@@ -51,8 +51,8 @@ export class S3AlmacenamientoRecursosAdapter implements AlmacenamientoRecursosPo
         encabezados: { 'Content-Type': solicitud.mimeType },
         expiraEnSegundos: config.expiracionSegundos,
       };
-    } catch {
-      throw new AlmacenamientoRecursoNoDisponibleException();
+    } catch (causa) {
+      throw new AlmacenamientoRecursoNoDisponibleException(causa);
     }
   }
 
@@ -84,7 +84,7 @@ export class S3AlmacenamientoRecursosAdapter implements AlmacenamientoRecursosPo
       if (this.esNoEncontrado(error)) {
         return null;
       }
-      throw new AlmacenamientoRecursoNoDisponibleException();
+      throw new AlmacenamientoRecursoNoDisponibleException(error);
     }
   }
 
@@ -100,8 +100,8 @@ export class S3AlmacenamientoRecursosAdapter implements AlmacenamientoRecursosPo
           Key: solicitud.claveAlmacenamiento,
         }),
       );
-    } catch {
-      throw new AlmacenamientoRecursoNoDisponibleException();
+    } catch (causa) {
+      throw new AlmacenamientoRecursoNoDisponibleException(causa);
     }
   }
 

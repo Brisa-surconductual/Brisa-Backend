@@ -6,6 +6,10 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import {
+  estadoErrorHttp,
+  HTTP_POR_TIPO,
+} from '../../../../shared/presentation/filters/estado-error-http';
 import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
 import { SessionScopeGuard } from '../../../usuarios/presentation/guards/session-scope.guard';
 import { AuditarConsultaTrazabilidadService } from '../../application/services/auditar-consulta-trazabilidad.service';
@@ -45,7 +49,7 @@ export class AutorizacionAdministrativaAuditadaGuard implements CanActivate {
         return true;
       throw new ForbiddenException();
     } catch (error) {
-      if (error instanceof ForbiddenException)
+      if (estadoErrorHttp(error) === HTTP_POR_TIPO.PROHIBIDO.statusCode)
         await this.registrarDenegada(contexto, error);
       throw error;
     }
@@ -53,7 +57,7 @@ export class AutorizacionAdministrativaAuditadaGuard implements CanActivate {
 
   private async registrarDenegada(
     contexto: ExecutionContext,
-    error: ForbiddenException,
+    error: unknown,
   ): Promise<void> {
     const consulta = consultaAuditada(this.reflector, contexto);
     const registrada =

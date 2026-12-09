@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
@@ -60,6 +61,7 @@ conPostgres('RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
       ],
     }).compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({

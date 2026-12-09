@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { ContextoAuditoria } from '../../../domain/results/contexto-auditoria';
 import type { ParametrosNotificacionPort } from '../../ports/parametros-notificacion.port';
@@ -17,8 +18,8 @@ const ctx: ContextoAuditoria = {
 
 const errorDe = async (promesa: Promise<unknown>) => {
   const error = await promesa.catch((e: unknown) => e);
-  expect(error).toBeInstanceOf(HttpException);
-  const http = error as HttpException;
+  expect(comoHttpException(error)).toBeInstanceOf(HttpException);
+  const http = comoHttpException(error);
   return { status: http.getStatus(), cuerpo: http.getResponse() };
 };
 
@@ -176,7 +177,17 @@ describe('Configuración de umbrales (RF-136)', () => {
     'reenvía el rechazo %i %s de M05 tal cual, sin auditar',
     async (status, codigo, mensaje) => {
       actualizarUmbral.mockRejectedValue(
-        new RechazoConfiguracionError(status, codigo, mensaje),
+        new RechazoConfiguracionError(
+          (
+            {
+              400: 'SOLICITUD_INVALIDA',
+              404: 'NO_ENCONTRADO',
+              409: 'CONFLICTO',
+            } as const
+          )[status],
+          codigo,
+          mensaje,
+        ),
       );
       await expect(
         errorDe(
@@ -335,7 +346,7 @@ describe('Configuración de parámetros de notificación (RF-137)', () => {
   it('reenvía FRANJAS_SOLAPADAS (409) de M07 tal cual', async () => {
     actualizarParametro.mockRejectedValue(
       new RechazoConfiguracionError(
-        409,
+        'CONFLICTO',
         'FRANJAS_SOLAPADAS',
         'Las franjas horarias no pueden solaparse.',
       ),

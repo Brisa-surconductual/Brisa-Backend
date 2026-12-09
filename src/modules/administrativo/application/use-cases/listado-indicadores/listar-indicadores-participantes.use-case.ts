@@ -1,4 +1,5 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import { AccionAdministrativa } from '../../../domain/enums/accion-administrativa.enum';
 import { EstadoAccion } from '../../../domain/enums/estado-accion.enum';
 import { RecursoAuditado } from '../../../domain/enums/recurso-auditado.enum';
@@ -170,7 +171,7 @@ export class ListarIndicadoresParticipantesUseCase {
         return { items, total, offset, limit };
       });
     } catch (error) {
-      if (error instanceof HttpException) throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       throw new ListadoIndicadoresException('ERROR_LISTADO_INDICADORES', {
         cause: error,
       });

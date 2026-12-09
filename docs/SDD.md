@@ -92,7 +92,7 @@ src/
         └── filters/      # filtro global único de excepciones (ver 2.3.7)
 ```
 
-`shared/` **no** es un cajón de sastre: solo contiene lo que de verdad aplica a todos los módulos por igual (hoy: `health.controller.ts`, `roles.decorator.ts`, `role-guard.ts`, y las bases de error y el filtro global de 2.3.7). Lógica de un módulo específico va dentro de `modules/<modulo>/`, nunca en `shared/`. En particular, **ninguna excepción concreta de negocio vive en `shared/`**: si nombra un concepto del dominio (cohorte, sesión, contenido, usuario…), pertenece a su módulo.
+`shared/` contiene piezas comunes a todos los módulos. `shared/domain/exceptions/` reúne las bases abstractas y las categorías semánticas de error, y `shared/presentation/filters/` aloja la traducción global a HTTP. Las excepciones concretas y los formatos particulares de cada contrato pertenecen a `modules/<modulo>/`.
 
 #### 2.3.3 Anatomía de un módulo (`src/modules/<modulo>/`)
 
@@ -196,13 +196,13 @@ El relevamiento de `src/` muestra que módulos más antiguos (`cronograma`, `usu
 | Excepciones de aplicación con status HTTP (`HttpException` o tablas `[status, mensaje]`) | Solo `codigo` en aplicación; status y cuerpo en presentación (2.3.7) | `administrativo`, `chat` |
 | Repositorios Prisma que lanzan `ConflictException` / `NotFoundException` | Traducir a excepciones de dominio/puerto con `cause` (2.3.7) | `cronograma` |
 | `catch` que relanza si es `HttpException` y envuelve el resto (`ejecutarSeguro`, `ejecutarPermisoAuditado`, servicios de cronograma) | Sin `catch` defensivo; el filtro global atiende lo desconocido (2.3.7) | `chat`, `administrativo`, `cronograma` |
-| `ErrorConversacionalFilter` registrado con `APP_FILTER` (global para toda la app) | Filtro global único en `shared/presentation/filters`; el conversacional con `@UseFilters` | `chat` |
-| `TipoErrorDominio` y clase base de error duplicadas por módulo | Una sola definición en `shared/domain/exceptions` | `chat`, `administrativo` |
+| `ErrorConversacionalFilter` registrado con `APP_FILTER` (global para toda la app) | `AppModule` registra `ExcepcionesGlobalFilter`. Los controladores del contrato conversacional aplican `ErrorConversacionalFilter` con `@UseFilters`. | `chat` |
+| `TipoErrorDominio` y clase base de error duplicadas por módulo | Las bases de Chat y Administrativo extienden `ExcepcionDominio` y comparten `TipoErrorDominio` de `shared/domain/exceptions`. | `chat`, `administrativo` |
 | Carpeta `infrastructure/expetions` | Traductores en la carpeta de su tecnología (p. ej. `infrastructure/persistence/`) | `administrativo` |
 
-La corrección de las filas de excepciones se hace en la HU de refactor del manejo de excepciones; hasta que se mergee, el código existente puede no cumplir 2.3.7, pero **todo archivo nuevo sí debe cumplirla**.
+Las filas sobre excepciones registran el diagnóstico de la HU de refactor. La sección 2.3.7 define la convención que deben seguir los cambios de cada módulo.
 
-#### 2.3.7 Manejo de excepciones
+#### 2.3.7 Manejo de errores y excepciones
 
 Regla de oro: **se lanza en cualquier capa, se traduce solo en las fronteras, se captura solo donde se puede decidir algo.** Ninguna capa salvo `presentation/` sabe qué es un status HTTP.
 
@@ -268,6 +268,7 @@ Agregar una categoría nueva es un cambio de este documento, no solo de código.
 - Existe **un único filtro global** (`shared/presentation/filters`), registrado una sola vez en `main.ts` o `app.module.ts`. Traduce `ExcepcionDominio`/`ExcepcionInfraestructura` a status + cuerpo, deja que Nest resuelva las `HttpException` de guards/pipes, y para cualquier error desconocido responde 500 y lo registra con stack y `X-Request-Id`.
 - Un módulo solo crea un filtro propio cuando su **contrato** exige un cuerpo distinto (p. ej. el contrato conversacional del chat, RF-37). Se aplica con `@UseFilters` en los controladores de ese contrato. **Nunca con `APP_FILTER`**, porque en Nest eso lo vuelve global para toda la aplicación.
 - El status y el cuerpo que produce cada `codigo` están fijados en el contrato correspondiente (`CONTRATO_*`, RF o PR). Cambiar uno de ellos es un cambio de contrato y se trata como tal (sección 5).
+- La composición del backend registra los serializadores de presentación de cada módulo. El filtro global usa la categoría para resolver el status y el serializador del contrato para construir el cuerpo. Las pruebas de caracterización comparan el texto del JSON y los encabezados pertinentes.
 
 ##### Ejemplo canónico
 

@@ -1,10 +1,7 @@
+import { FalloOperacionChatException } from '../../ports/errores-operacion-chat';
+import { ReglaConversacionalException } from '../../exceptions/errores-operacion-chat';
 import { randomUUID } from 'node:crypto';
-import {
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CalcularUbicacionTemporalUsuarioUseCase } from '../../../../cronograma/application/use-cases/cronograma/calcular-ubicacion-temporal-usuario.use-case';
 import { UnidadesTemporalesChatPort } from '../../../../cronograma/application/ports/unidades-temporales-chat.port';
 import { CronogramaSinUnidadesTemporalesException } from '../../../../cronograma/domain/exeption/cronograma/cronograma-sin-unidades-temporales.exeption';
@@ -54,10 +51,11 @@ export class IniciarOReanudarSesionUseCase {
     const tieneCronograma =
       await this.asignacionCronograma.existeAsignacion(idUsuario);
     if (!tieneCronograma) {
-      throw new UnprocessableEntityException({
-        codigo: 'SIN_CRONOGRAMA',
-        mensaje: 'El usuario no tiene un cronograma asignado.',
-      });
+      throw new ReglaConversacionalException(
+        'NO_PROCESABLE',
+        'El usuario no tiene un cronograma asignado.',
+        'SIN_CRONOGRAMA',
+      );
     }
 
     const ubicacion = await this.calcularUbicacion.execute(idUsuario);
@@ -137,19 +135,22 @@ export class IniciarOReanudarSesionUseCase {
   ): Promise<InicioSesionConversacionalDtoResponse> {
     const flujo = await this.arboles.buscarPublicadoDeUnidad(idUnidadTemporal);
     if (flujo === null) {
-      throw new NotFoundException({
-        codigo: 'SIN_FLUJO_PUBLICADO',
-        mensaje: 'La unidad temporal del usuario no tiene un árbol publicado.',
-      });
+      throw new ReglaConversacionalException(
+        'NO_ENCONTRADO',
+        'La unidad temporal del usuario no tiene un árbol publicado.',
+        'SIN_FLUJO_PUBLICADO',
+      );
     }
 
     const arbol = await this.arboles.obtenerArbol(flujo.idFlujo);
     const nodoInicial = arbol?.nodos.find((nodo) => nodo.esNodoInicial);
     if (nodoInicial === undefined || nodoInicial.idFlujo !== flujo.idFlujo) {
-      throw new InternalServerErrorException({
-        codigo: 'NODO_INICIAL_NO_DISPONIBLE',
-        mensaje: 'El árbol publicado no tiene un nodo inicial disponible.',
-      });
+      throw new FalloOperacionChatException(
+        'FALLO_INTERNO',
+        'El árbol publicado no tiene un nodo inicial disponible.',
+        'NODO_INICIAL_NO_DISPONIBLE',
+        undefined,
+      );
     }
 
     const nueva = SesionConversacional.iniciar(

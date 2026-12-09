@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import { AlcancePermiso } from '../../../../administrativo/domain/enums/alcance-permiso.enum';
 import { RequierePermisoIndividual } from '../../../../administrativo/presentation/decorators/requiere-permiso-individual.decorator';
 import {
@@ -17,6 +19,7 @@ import { RespuestaHttp } from '../../interceptors/respuesta-http.interceptor';
 
 /** Auditoría de una sesión por el equipo de psicología. Solo lectura. */
 @Controller('/chat/admin/sesiones')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoAdministrativoAuditado(
   OperacionConsultaTrazabilidad.CONSULTAR_TRAZABILIDAD_SESION,
 )

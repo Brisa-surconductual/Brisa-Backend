@@ -58,11 +58,11 @@ export class PrismaContenidoRepository implements ContenidoRepository {
 
   private traducirErrorModificacion(error: unknown): never {
     if (this.esBloqueoPorCronogramaActivo(error)) {
-      throw new ContenidoCronogramaActivoException();
+      throw new ContenidoCronogramaActivoException().conCausa(error);
     }
 
     if (this.esErrorPrisma(error, 'P2025')) {
-      throw new ContenidoNoEncontradoException();
+      throw new ContenidoNoEncontradoException().conCausa(error);
     }
 
     throw error;

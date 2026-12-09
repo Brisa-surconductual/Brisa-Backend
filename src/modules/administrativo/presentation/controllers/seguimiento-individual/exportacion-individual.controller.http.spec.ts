@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -70,6 +71,7 @@ describe('GET /admin/participantes/:codigo/exportacion.csv (HTTP, RF-145)', () =
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

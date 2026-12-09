@@ -1,35 +1,17 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 import type { AdministrativoDomainException } from '../../domain/exceptions/domain.exception';
 
 const ERRORES_GESTION_ALERTA = {
-  ALERTA_NO_ENCONTRADA: [
-    404,
-    'La alerta especificada no existe en el sistema.',
-  ],
-  ALERTA_YA_ATENDIDA: [
-    409,
-    'La alerta ya se encuentra registrada como atendida y no puede ser modificada.',
-  ],
-  ALERTA_NO_ACTIVA: [
-    409,
-    'La alerta no se encuentra activa y no puede marcarse como atendida.',
-  ],
-  MOTIVO_INVALIDO: [
-    422,
-    'El motivo es obligatorio y debe tener entre 10 y 500 caracteres.',
-  ],
-  COHORTE_NO_ENCONTRADA: [
-    404,
-    'La cohorte solicitada no existe en el sistema.',
-  ],
-  M05_NO_DISPONIBLE: [
-    503,
-    'El módulo de seguimiento no se encuentra disponible en este momento.',
-  ],
-  ERROR_TRANSACCION: [
-    500,
-    'No fue posible registrar la acción. La alerta conserva su estado.',
-  ],
+  ALERTA_NO_ENCONTRADA: 'NO_ENCONTRADO',
+  ALERTA_YA_ATENDIDA: 'CONFLICTO',
+  ALERTA_NO_ACTIVA: 'CONFLICTO',
+  MOTIVO_INVALIDO: 'NO_PROCESABLE',
+  COHORTE_NO_ENCONTRADA: 'NO_ENCONTRADO',
+  M05_NO_DISPONIBLE: 'NO_DISPONIBLE',
+  ERROR_TRANSACCION: 'FALLO_INTERNO',
 } as const;
 
 export type CodigoErrorGestionAlerta = keyof typeof ERRORES_GESTION_ALERTA;
@@ -41,13 +23,15 @@ const esCodigo = (codigo: string): codigo is CodigoErrorGestionAlerta =>
  * Errores de la bandeja de alertas pendientes (RF-146) y de "marcar alerta
  * como atendida" (RF-147), con cuerpo `{ status, codigo, mensaje }`.
  */
-export class GestionAlertaException extends HttpException {
+export class GestionAlertaException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+
   constructor(
     readonly codigo: CodigoErrorGestionAlerta,
     opciones: { cause?: unknown } = {},
   ) {
-    const [status, mensaje] = ERRORES_GESTION_ALERTA[codigo];
-    super({ status, codigo, mensaje }, status, { cause: opciones.cause });
+    super(codigo, codigo, undefined, { cause: opciones.cause });
+    this.tipo = ERRORES_GESTION_ALERTA[codigo];
   }
 
   static desdeDominio(

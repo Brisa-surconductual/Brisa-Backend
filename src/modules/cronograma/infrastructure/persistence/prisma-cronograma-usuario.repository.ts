@@ -27,11 +27,11 @@ export class PrismaCronogramaUsuarioRepository implements CronogramaUsuarioRepos
       });
     } catch (error: unknown) {
       if (this.esErrorPrisma(error, 'P2002')) {
-        throw new CronogramaUsuarioYaInicializadoException();
+        throw new CronogramaUsuarioYaInicializadoException().conCausa(error);
       }
 
       if (this.esRechazoPorCronogramaInactivo(error)) {
-        throw new CronogramaBaseInactivoException();
+        throw new CronogramaBaseInactivoException().conCausa(error);
       }
 
       throw error;

@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import { PermisoIndividual } from '../../../domain/entities/permiso-individual/permiso-individual.entity';
 import { AlcancePermiso } from '../../../domain/enums/alcance-permiso.enum';
@@ -113,10 +114,14 @@ describe('ListarPermisosIndividualesUseCase', () => {
       const error = await caso.execute(ctx, filtro).catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(PermisoIndividualException);
-      expect((error as PermisoIndividualException).getStatus()).toBe(404);
-      expect((error as PermisoIndividualException).getResponse()).toEqual(
-        new PermisoIndividualException(
-          'PARTICIPANTE_NO_ENCONTRADO',
+      expect(
+        comoHttpException(error as PermisoIndividualException).getStatus(),
+      ).toBe(404);
+      expect(
+        comoHttpException(error as PermisoIndividualException).getResponse(),
+      ).toEqual(
+        comoHttpException(
+          new PermisoIndividualException('PARTICIPANTE_NO_ENCONTRADO'),
         ).getResponse(),
       );
       expect(buscarIdParticipante).toHaveBeenCalledWith(tx, 'P-00000000');

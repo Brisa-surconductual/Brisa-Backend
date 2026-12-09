@@ -1,10 +1,6 @@
+import { ReglaOperacionCronogramaException } from '../exceptions/errores-operacion-cronograma';
 import { EstadoCronograma } from '../../domain/enums/estado-cronograma.enum';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EstructuraActivacionCronograma } from '../../domain/repositories/activacion-cronograma.repository';
 import { CronogramaSinUnidadesTemporalesException } from '../../domain/exeption/cronograma/cronograma-sin-unidades-temporales.exeption';
 import { CronogramaSinContenidoProgramadoException } from '../../domain/exeption/cronograma/cronograma-sin-contenido-programado.exeption';
@@ -24,8 +20,10 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 export class ValidarConsistenciaCronogramaService {
   validar({ cronograma, unidades }: EstructuraActivacionCronograma): void {
     if (cronograma.estado !== EstadoCronograma.INACTIVO) {
-      throw new ConflictException(
+      throw new ReglaOperacionCronogramaException(
+        'CONFLICTO',
         'El cronograma ya se encuentra en estado activo.',
+        'CRONOGRAMA_YA_ACTIVO',
       );
     }
     if (unidades.length === 0)
@@ -38,18 +36,24 @@ export class ValidarConsistenciaCronogramaService {
     for (let i = 0; i < ordenadas.length; i++) {
       const unidad = ordenadas[i];
       if (!(unidad.fecha_inicio < unidad.fecha_fin)) {
-        throw new BadRequestException(
+        throw new ReglaOperacionCronogramaException(
+          'SOLICITUD_INVALIDA',
           'La fecha de inicio de la unidad temporal debe ser menor que la fecha de fin.',
+          'RANGO_UNIDAD_INVALIDO',
         );
       }
       if (i > 0 && ordenadas[i - 1].fecha_fin >= unidad.fecha_inicio) {
-        throw new ConflictException(
+        throw new ReglaOperacionCronogramaException(
+          'CONFLICTO',
           'Existen unidades temporales con fechas solapadas. Verifique la planificación.',
+          'UNIDADES_SOLAPADAS',
         );
       }
       if (ordenesUnidad.has(unidad.orden_unidad)) {
-        throw new ConflictException(
+        throw new ReglaOperacionCronogramaException(
+          'CONFLICTO',
           'El orden de la unidad temporal ya se encuentra definido en el cronograma.',
+          'ORDEN_UNIDAD_DUPLICADO',
         );
       }
       ordenesUnidad.add(unidad.orden_unidad);
@@ -66,8 +70,10 @@ export class ValidarConsistenciaCronogramaService {
               ),
           )
         ) {
-          throw new UnprocessableEntityException(
+          throw new ReglaOperacionCronogramaException(
+            'NO_PROCESABLE',
             `El contenido «${contenido.contenidos.nombre_contenido}» debe tener al menos un recurso y cada recurso debe tener un módulo destino activo antes de activar el cronograma.`,
+            'CONTENIDO_SIN_RECURSOS_O_MODULO',
           );
         }
         const inicio = contenido.fecha_inicio_disponibilidad;
@@ -81,21 +87,27 @@ export class ValidarConsistenciaCronogramaService {
           inicio < unidad.fecha_inicio ||
           fin.getTime() > unidad.fecha_fin.getTime() + MS_POR_DIA
         ) {
-          throw new BadRequestException(
+          throw new ReglaOperacionCronogramaException(
+            'SOLICITUD_INVALIDA',
             'Las fechas del contenido deben estar dentro del rango de su unidad temporal.',
+            'CONTENIDO_FUERA_DE_UNIDAD',
           );
         }
         if (
           contenido.orden_contenido === null ||
           !Number.isInteger(contenido.orden_contenido)
         ) {
-          throw new BadRequestException(
+          throw new ReglaOperacionCronogramaException(
+            'SOLICITUD_INVALIDA',
             'Cada contenido debe tener un orden definido dentro del cronograma.',
+            'ORDEN_CONTENIDO_REQUERIDO',
           );
         }
         if (ordenesContenido.has(contenido.orden_contenido)) {
-          throw new ConflictException(
+          throw new ReglaOperacionCronogramaException(
+            'CONFLICTO',
             'Existe duplicidad en el orden de contenidos dentro de una unidad temporal.',
+            'ORDEN_CONTENIDO_DUPLICADO',
           );
         }
         ordenesContenido.add(contenido.orden_contenido);

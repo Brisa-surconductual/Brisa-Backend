@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ConflictException,
   ExecutionContext,
@@ -60,6 +61,7 @@ describe('RF-25B - POST habilitar-personalizada (HTTP)', () => {
       .compile();
 
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

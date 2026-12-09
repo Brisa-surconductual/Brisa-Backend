@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../support/excepciones-http';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -234,7 +235,7 @@ describe('Cronograma - procesos internos (e2e)', () => {
       .get(CalcularUbicacionTemporalUsuarioUseCase)
       .execute(idUsuario);
 
-    await expect(operacion).rejects.toMatchObject({ status: 422 });
+    await expect(rechazoHttp(operacion)).rejects.toMatchObject({ status: 422 });
     await modulo.close();
   });
 });

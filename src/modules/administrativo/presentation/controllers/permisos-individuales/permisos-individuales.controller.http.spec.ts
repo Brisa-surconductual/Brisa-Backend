@@ -1,4 +1,8 @@
 import {
+  instalarFiltroGlobalDeBrisa,
+  comoHttpException,
+} from '../../../../../../test/support/excepciones-http';
+import {
   Controller,
   type ExecutionContext,
   Get,
@@ -117,6 +121,7 @@ describe('PermisosIndividualesController (HTTP)', () => {
       .useValue({ canActivate: csrf })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     // Los mismos ajustes que `main.ts`.
     app.useGlobalPipes(
       new ValidationPipe({
@@ -312,7 +317,7 @@ describe('PermisosIndividualesController (HTTP)', () => {
 
         const r = await conceder().expect(status);
 
-        expect(r.body).toEqual(error.getResponse());
+        expect(r.body).toEqual(comoHttpException(error).getResponse());
       },
     );
 
@@ -326,7 +331,7 @@ describe('PermisosIndividualesController (HTTP)', () => {
         .get(`${BASE}?codigo_participante=P-00000000`)
         .expect(404);
 
-      expect(r.body).toEqual(error.getResponse());
+      expect(r.body).toEqual(comoHttpException(error).getResponse());
       expect(listar).toHaveBeenCalledWith(
         expect.objectContaining({ idUsuario: ID_COORDINADOR }),
         expect.objectContaining({ codigo_participante: 'P-00000000' }),

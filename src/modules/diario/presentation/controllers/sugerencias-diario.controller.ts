@@ -1,16 +1,16 @@
+import { SugerenciaDiarioFilter } from '../filters/sugerencia-diario.filter';
 import {
   Body,
-  ConflictException,
   Controller,
   Header,
   HttpCode,
-  NotFoundException,
   Param,
   Patch,
   Post,
   Req,
   Res,
   UseGuards,
+  UseFilters,
 } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { Response } from 'express';
@@ -52,6 +52,7 @@ export class SugerenciasDiarioController {
   }
 
   @Patch(':id_sugerencia')
+  @UseFilters(SugerenciaDiarioFilter)
   @UseGuards(SessionAuthGuard, RolesGuard, CsrfSessionGuard)
   @Header('Cache-Control', 'no-store')
   async responder(
@@ -59,29 +60,13 @@ export class SugerenciasDiarioController {
     @Param('id_sugerencia') idSugerencia: string,
     @Body() body: Record<string, unknown> | undefined,
   ) {
-    try {
-      if (!isUUID(idSugerencia)) {
-        throw new SugerenciaDiarioError('DIARIO_SUGERENCIA_NO_ENCONTRADA');
-      }
-      return await this.responderSugerencia.execute(
-        request.autenticacion.sesion.id_usuario,
-        idSugerencia,
-        leerRespuesta(body),
-      );
-    } catch (error) {
-      if (!(error instanceof SugerenciaDiarioError)) throw error;
-      if (error.codigo === 'DIARIO_SUGERENCIA_NO_ENCONTRADA') {
-        throw new NotFoundException({
-          status: 404,
-          codigo: error.codigo,
-          mensaje: 'La sugerencia no existe.',
-        });
-      }
-      throw new ConflictException({
-        status: 409,
-        codigo: error.codigo,
-        mensaje: 'La sugerencia ya fue respondida o la selección no es válida.',
-      });
+    if (!isUUID(idSugerencia)) {
+      throw new SugerenciaDiarioError('DIARIO_SUGERENCIA_NO_ENCONTRADA');
     }
+    return await this.responderSugerencia.execute(
+      request.autenticacion.sesion.id_usuario,
+      idSugerencia,
+      leerRespuesta(body),
+    );
   }
 }

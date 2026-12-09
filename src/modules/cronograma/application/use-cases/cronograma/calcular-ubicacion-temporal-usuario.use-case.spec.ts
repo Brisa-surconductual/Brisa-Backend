@@ -1,4 +1,4 @@
-import { CalculoUbicacionTemporalException } from '../../../domain/exeption/cronograma/calculo-ubicacion-temporal.exception';
+import { CalculoUbicacionTemporalException } from '../../ports/calculo-ubicacion-temporal.exception';
 import { FechaInicioUsuarioNoRegistradaException } from '../../../domain/exeption/cronograma/fecha-inicio-usuario-no-registrada.exception';
 import { UbicacionTemporalUsuario } from '../../../domain/entities/ubicacion-temporal-usuario.entity';
 import { UbicacionTemporalUsuarioRepository } from '../../../domain/repositories/ubicacion-temporal-usuario.repository';

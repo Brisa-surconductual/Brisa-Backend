@@ -75,7 +75,9 @@ export class PrismaInformacionTemporalUsuarioRepository implements InformacionTe
         detalle.includes('rf23_cronograma_activo_no_asignado') ||
         detalle.includes('no tiene un cronograma activo asignado')
       ) {
-        throw new CronogramaActivoUsuarioNoEncontradoException();
+        throw new CronogramaActivoUsuarioNoEncontradoException().conCausa(
+          error,
+        );
       }
 
       throw error;

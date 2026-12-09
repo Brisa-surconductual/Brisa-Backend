@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
@@ -88,6 +89,7 @@ conPostgres('Nube de palabras por HTTP con dev_backend', () => {
       ],
     }).compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     await app.init();
   });

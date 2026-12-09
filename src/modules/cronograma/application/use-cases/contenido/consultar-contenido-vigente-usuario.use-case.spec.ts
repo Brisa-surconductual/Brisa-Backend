@@ -1,7 +1,7 @@
 import { ContenidoVigenteUsuario } from '../../../domain/entities/contenido-vigente-usuario.entity';
 import { EstadoContenido } from '../../../domain/enums/estado-contenido.enum';
 import { TipoContenido } from '../../../domain/enums/tipo-contenido.enum';
-import { ConsultaContenidoVigenteException } from '../../../domain/exeption/contenido/consulta-contenido-vigente.exception';
+import { ConsultaContenidoVigenteException } from '../../ports/consulta-contenido-vigente.exception';
 import { CronogramaUsuarioNoAsignadoException } from '../../../domain/exeption/cronograma/cronograma-usuario-no-asignado.exception';
 import { ContenidoVigenteUsuarioRepository } from '../../../domain/repositories/contenido-vigente-usuario.repository';
 import { ConsultarContenidoVigenteUsuarioUseCase } from './consultar-contenido-vigente-usuario.use-case';

@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { ContenidoEstadoPendiente } from './contenido-estado-pendiente.entity';
 import {
   EventoContenido,
@@ -48,7 +49,11 @@ describe('EventoContenido y transiciones de estado (RF-15)', () => {
     expect(() => pendiente.obtenerTransicionesPendientes()).toThrow(
       CambioEstadoContenidoInvalidoException,
     );
-    expect(new CambioEstadoContenidoInvalidoException().getStatus()).toBe(400);
+    expect(
+      comoHttpException(
+        new CambioEstadoContenidoInvalidoException(),
+      ).getStatus(),
+    ).toBe(400);
   });
 
   it('impide crear directamente un evento que salte estados', () => {
@@ -106,7 +111,11 @@ describe('EventoContenido y transiciones de estado (RF-15)', () => {
         new Date('2026-08-26T14:00:00.000Z'),
       ),
     ).toThrow(DatosEventoContenidoInvalidosException);
-    expect(new DatosEventoContenidoInvalidosException().getStatus()).toBe(422);
+    expect(
+      comoHttpException(
+        new DatosEventoContenidoInvalidosException(),
+      ).getStatus(),
+    ).toBe(422);
   });
 
   it('no permite generar un evento sin módulos destino', () => {

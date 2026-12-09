@@ -1,5 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { DomainException } from '../../../domain/exceptions';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import { ContenidoVigenteChatRepository } from '../../../domain/repositories/contenido-vigente-chat.repository';
 import { ContenidoVigenteChatDtoResponse } from '../../dto/contenido-vigente-chat.dto-response';
 import { ConsultaContenidoVigenteChatException } from '../../exceptions/consulta-contenido-vigente-chat.exception';
@@ -15,9 +15,8 @@ export class ConsultarMiContenidoVigenteUseCase {
         (contenido) => ContenidoVigenteChatDtoResponse.crear(contenido),
       );
     } catch (error: unknown) {
-      if (error instanceof HttpException || error instanceof DomainException)
-        throw error;
-      throw new ConsultaContenidoVigenteChatException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ConsultaContenidoVigenteChatException(error);
     }
   }
 }

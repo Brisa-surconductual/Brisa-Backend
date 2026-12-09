@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { RegistroAuditoria } from '../../../domain/entities/auditoria/registro-auditoria.entity';
@@ -228,7 +229,7 @@ describe('ListarAlertasPendientesUseCase (RF-146)', () => {
     const error = await useCase
       .execute(ctx, COHORTE, { offset: 0, limit: 20 })
       .catch((e: unknown) => e);
-    expect((error as HttpException).getStatus()).toBe(404);
+    expect(comoHttpException(error).getStatus()).toBe(404);
     expect(obtenerAlertasActivasLote).not.toHaveBeenCalled();
     expect(registros()[0]).toMatchObject({ estado_accion: 'FALLIDA' });
   });
@@ -238,7 +239,7 @@ describe('ListarAlertasPendientesUseCase (RF-146)', () => {
     const error = await useCase
       .execute(ctx, COHORTE, { offset: 0, limit: 20 })
       .catch((e: unknown) => e);
-    expect((error as HttpException).getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 503,
       codigo: 'M05_NO_DISPONIBLE',
       mensaje:
@@ -253,7 +254,9 @@ describe('ListarAlertasPendientesUseCase (RF-146)', () => {
       .execute(ctx, COHORTE, { offset: 0, limit: 20 })
       .catch((e: unknown) => e);
     await jest.advanceTimersByTimeAsync(2_000);
-    expect(((await resultado) as HttpException).getStatus()).toBe(503);
+    expect(
+      comoHttpException((await resultado) as HttpException).getStatus(),
+    ).toBe(503);
   });
 
   it('sin N+1: membresías, M05 y anti-join se consultan una sola vez para 500 participantes', async () => {

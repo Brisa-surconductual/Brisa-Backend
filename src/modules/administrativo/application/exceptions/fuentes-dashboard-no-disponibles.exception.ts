@@ -1,13 +1,16 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ExcepcionInfraestructura } from '../../../../shared/domain/exceptions';
 import type { DashboardPrincipal } from '../../domain/results/dashboard-principal';
 
 /** Ninguna fuente del panel respondió; se devuelve el panel degradado (RF-140). */
-export class FuentesDashboardNoDisponiblesException extends ServiceUnavailableException {
+export class FuentesDashboardNoDisponiblesException extends ExcepcionInfraestructura {
+  readonly tipo = 'NO_DISPONIBLE' as const;
+
   constructor(dashboard: DashboardPrincipal) {
-    super({
-      statusCode: 503,
-      codigo: 'FUENTES_DASHBOARD_NO_DISPONIBLES',
-      ...dashboard,
-    });
+    super(
+      'Fuentes Dashboard No Disponibles Exception',
+      'FUENTES_DASHBOARD_NO_DISPONIBLES',
+      undefined,
+      dashboard,
+    );
   }
 }

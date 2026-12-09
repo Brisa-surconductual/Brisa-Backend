@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { CronogramaAsignadoUsuario } from '../../../domain/results/cronograma-asignado-usuario';
@@ -46,7 +47,8 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
 
   /** El GET muestra el mismo texto que rechazaría el POST. */
   function mensajeDelPost(error: PausaAdministrativaException): string {
-    return (error.getResponse() as { mensaje: string }).mensaje;
+    return (comoHttpException(error).getResponse() as { mensaje: string })
+      .mensaje;
   }
 
   beforeEach(() => jest.clearAllMocks());
@@ -138,7 +140,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
       .catch((e: unknown) => e)) as PausaAdministrativaException;
 
     expect(error).toBeInstanceOf(PausaAdministrativaException);
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 404,
       codigo: 'PARTICIPANTE_NO_ENCONTRADO',
       mensaje: 'El participante seleccionado no existe o no es un estudiante.',
@@ -152,7 +154,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
       .execute(idUsuario)
       .catch((e: unknown) => e)) as PausaAdministrativaException;
 
-    expect(error.getResponse()).toMatchObject({
+    expect(comoHttpException(error).getResponse()).toMatchObject({
       status: 500,
       codigo: 'ERROR_CONSULTA_CRONOGRAMA_ASIGNADO',
     });

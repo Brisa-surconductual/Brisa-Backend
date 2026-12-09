@@ -1,4 +1,8 @@
 import {
+  comoHttpException,
+  operacionHttp,
+} from '../../../../../test/support/excepciones-http';
+import {
   BadRequestException,
   ConflictException,
   UnprocessableEntityException,
@@ -62,7 +66,7 @@ describe('Consistencia global antes de activar', () => {
         contenido.recursos_contenido[0].recursos_modulos_destino = [];
       if (caso === 'módulos inactivos')
         contenido.recursos_contenido[0].recursos_modulos_destino[0].modulos_sistema.activo = false;
-      expect(() => validador.validar(estructura)).toThrow(
+      expect(operacionHttp(() => validador.validar(estructura))).toThrow(
         UnprocessableEntityException,
       );
     },
@@ -80,7 +84,7 @@ describe('Consistencia global antes de activar', () => {
   ])('rechaza con %s y nombra la unidad', (codigo, flujos) => {
     const estructura = estructuraValida();
     estructura.unidades[0].flujos = flujos;
-    expect(() => validador.validar(estructura)).toThrow(
+    expect(operacionHttp(() => validador.validar(estructura))).toThrow(
       expect.objectContaining({
         status: 422,
         response: expect.objectContaining({
@@ -99,24 +103,30 @@ describe('Consistencia global antes de activar', () => {
       ...estructura.cronograma,
       estado: EstadoCronograma.ACTIVO,
     };
-    expect(() => validador.validar(estructura)).toThrow(ConflictException);
+    expect(operacionHttp(() => validador.validar(estructura))).toThrow(
+      ConflictException,
+    );
   });
   it('rechaza cronograma sin unidades', () => {
-    expect(() =>
-      validador.validar({ ...estructuraValida(), unidades: [] }),
+    expect(
+      operacionHttp(() =>
+        validador.validar({ ...estructuraValida(), unidades: [] }),
+      ),
     ).toThrow(UnprocessableEntityException);
   });
   it('rechaza cronograma sin contenido', () => {
     const estructura = estructuraValida();
     estructura.unidades[0].contenidos_cronograma = [];
-    expect(() => validador.validar(estructura)).toThrow(
+    expect(operacionHttp(() => validador.validar(estructura))).toThrow(
       UnprocessableEntityException,
     );
   });
   it('rechaza unidades solapadas', () => {
     const estructura = estructuraValida();
     estructura.unidades.push({ ...estructura.unidades[0], orden_unidad: 2 });
-    expect(() => validador.validar(estructura)).toThrow(ConflictException);
+    expect(operacionHttp(() => validador.validar(estructura))).toThrow(
+      ConflictException,
+    );
   });
   function conSegundaUnidad(inicio: string, fin: string) {
     const estructura = estructuraValida();
@@ -155,9 +165,11 @@ describe('Consistencia global antes de activar', () => {
     ).not.toThrow();
   });
   it('rechaza que la siguiente unidad empiece el mismo día en que termina la anterior', () => {
-    expect(() =>
-      validador.validar(
-        conSegundaUnidad('2026-01-08T00:00:00Z', '2026-01-15T00:00:00Z'),
+    expect(
+      operacionHttp(() =>
+        validador.validar(
+          conSegundaUnidad('2026-01-08T00:00:00Z', '2026-01-15T00:00:00Z'),
+        ),
       ),
     ).toThrow(ConflictException);
   });
@@ -170,8 +182,12 @@ describe('Consistencia global antes de activar', () => {
     } catch (e) {
       error = e;
     }
-    expect(error).toBeInstanceOf(UnprocessableEntityException);
-    expect((error as UnprocessableEntityException).getResponse()).toEqual(
+    expect(comoHttpException(error)).toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    expect(
+      comoHttpException(error as UnprocessableEntityException).getResponse(),
+    ).toEqual(
       expect.objectContaining({
         codigo: 'UNIDADES_TEMPORALES_NO_CONTINUAS',
         message:
@@ -208,6 +224,8 @@ describe('Consistencia global antes de activar', () => {
   it('rechaza fechas inválidas de unidad', () => {
     const estructura = estructuraValida();
     estructura.unidades[0].fecha_fin = estructura.unidades[0].fecha_inicio;
-    expect(() => validador.validar(estructura)).toThrow(BadRequestException);
+    expect(operacionHttp(() => validador.validar(estructura))).toThrow(
+      BadRequestException,
+    );
   });
 });

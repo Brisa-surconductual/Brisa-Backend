@@ -1,15 +1,13 @@
-import { NotFoundException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
 /**
  * La cohorte consultada no existe o no está activa (RF-132 a RF-134, RF-141).
  * El mensaje depende de la vista que se intentaba mostrar.
  */
-export class CohorteActivaNoEncontradaException extends NotFoundException {
+export class CohorteActivaNoEncontradaException extends ExcepcionDominio {
+  readonly tipo = 'NO_ENCONTRADO' as const;
+
   constructor(mensaje: string) {
-    super({
-      statusCode: 404,
-      codigo: 'COHORTE_ACTIVA_NO_ENCONTRADA',
-      mensaje,
-    });
+    super(mensaje, 'COHORTE_ACTIVA_NO_ENCONTRADA');
   }
 }

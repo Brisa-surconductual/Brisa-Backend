@@ -1,3 +1,7 @@
+import {
+  instalarFiltroGlobalDeBrisa,
+  rechazoHttp,
+} from '../support/excepciones-http';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -90,6 +94,7 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
       ],
     }).compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({
@@ -528,30 +533,34 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
       ],
       [datosValidos(), 403, 'ROL_INVALIDO', estudiante],
     ] as const) {
-      await expect(crearDirecto(datos, actor)).rejects.toMatchObject({
+      await expect(
+        rechazoHttp(crearDirecto(datos, actor)),
+      ).rejects.toMatchObject({
         status,
         response: { codigo },
       });
     }
     const ocupada = await crearBorrador();
     await expect(
-      crearDirecto(datosValidos(ocupada.id_cronograma)),
+      rechazoHttp(crearDirecto(datosValidos(ocupada.id_cronograma))),
     ).rejects.toMatchObject({
       status: 409,
       response: { codigo: 'CRONOGRAMA_YA_ASIGNADO_A_COHORTE' },
     });
     await expect(
-      crearDirecto(datosValidos(await cronogramaBase())),
+      rechazoHttp(crearDirecto(datosValidos(await cronogramaBase()))),
     ).rejects.toMatchObject({
       status: 422,
       response: { codigo: 'CRONOGRAMA_BASE_NO_ASIGNABLE' },
     });
     await expect(
-      prisma.$transaction((tx) =>
-        repo.actualizar(
-          tx,
+      rechazoHttp(
+        prisma.$transaction((tx) =>
+          repo.actualizar(
+            tx,
           { ...ocupada, fecha_inicio_programa: '2026-11-20' },
-          admin.idUsuario,
+            admin.idUsuario,
+          ),
         ),
       ),
     ).rejects.toMatchObject({
@@ -560,11 +569,13 @@ conPostgres('RF-124 gestión de cohortes con PostgreSQL y sesión real', () => {
     });
     const cohorte = await crearBorrador();
     await expect(
-      prisma.$transaction((tx) =>
-        repo.actualizar(
-          tx,
+      rechazoHttp(
+        prisma.$transaction((tx) =>
+          repo.actualizar(
+            tx,
           { ...cohorte, estado: 'INACTIVA' },
-          admin.idUsuario,
+            admin.idUsuario,
+          ),
         ),
       ),
     ).rejects.toMatchObject({

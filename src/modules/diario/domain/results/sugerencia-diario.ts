@@ -1,3 +1,5 @@
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+
 export type EventoSugerenciaDiario =
   | 'CONSUMO_REPORTADO'
   | 'SESION_COMPLETADA'
@@ -37,11 +39,17 @@ export interface SugerenciaRespondidaDiario {
   fecha_respuesta: string;
 }
 
-export class SugerenciaDiarioError extends Error {
+export class SugerenciaDiarioError extends ExcepcionDominio {
+  readonly tipo: 'NO_ENCONTRADO' | 'CONFLICTO';
+
   constructor(
     readonly codigo:
       'DIARIO_SUGERENCIA_INVALIDA' | 'DIARIO_SUGERENCIA_NO_ENCONTRADA',
   ) {
-    super(codigo);
+    super(codigo, codigo);
+    this.tipo =
+      codigo === 'DIARIO_SUGERENCIA_NO_ENCONTRADA'
+        ? 'NO_ENCONTRADO'
+        : 'CONFLICTO';
   }
 }

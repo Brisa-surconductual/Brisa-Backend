@@ -1,8 +1,8 @@
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
 import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
-  HttpException,
   Injectable,
 } from '@nestjs/common';
 import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
@@ -31,7 +31,7 @@ export class AccesoBitacoraGuard implements CanActivate {
         return true;
       throw new ForbiddenException();
     } catch (error) {
-      const status = error instanceof HttpException ? error.getStatus() : 500;
+      const status = estadoErrorHttp(error);
       const request = context
         .switchToHttp()
         .getRequest<AuthenticatedSessionRequest>();

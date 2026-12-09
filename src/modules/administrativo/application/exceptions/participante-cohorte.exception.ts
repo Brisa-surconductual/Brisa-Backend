@@ -1,35 +1,17 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 
 const ERRORES_PARTICIPANTE_COHORTE = {
-  COHORTE_NO_ACTIVA: [
-    422,
-    'Solo se pueden asignar participantes a una cohorte activa.',
-  ],
-  PARTICIPANTE_NO_ENCONTRADO: [404, 'El participante seleccionado no existe.'],
-  PARTICIPANTE_NO_ASIGNADO: [
-    404,
-    'El participante no tiene una asignación vigente en esta cohorte.',
-  ],
-  PARTICIPANTE_YA_ASIGNADO: [
-    409,
-    'El participante ya se encuentra asignado a esta cohorte.',
-  ],
-  PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA: [
-    409,
-    'El participante ya pertenece a otra cohorte activa.',
-  ],
-  PARTICIPANTE_NO_CUMPLE_REQUISITOS: [
-    422,
-    'El participante no cumple los requisitos para quedar activo.',
-  ],
-  CRONOGRAMA_BASE_NO_DISPONIBLE: [
-    409,
-    'No hay un cronograma base activo al que devolver al participante.',
-  ],
-  ERROR_PERSISTENCIA_PARTICIPANTES: [
-    500,
-    'No fue posible completar la operación de participantes de la cohorte.',
-  ],
+  COHORTE_NO_ACTIVA: 'NO_PROCESABLE',
+  PARTICIPANTE_NO_ENCONTRADO: 'NO_ENCONTRADO',
+  PARTICIPANTE_NO_ASIGNADO: 'NO_ENCONTRADO',
+  PARTICIPANTE_YA_ASIGNADO: 'CONFLICTO',
+  PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA: 'CONFLICTO',
+  PARTICIPANTE_NO_CUMPLE_REQUISITOS: 'NO_PROCESABLE',
+  CRONOGRAMA_BASE_NO_DISPONIBLE: 'CONFLICTO',
+  ERROR_PERSISTENCIA_PARTICIPANTES: 'FALLO_INTERNO',
 } as const;
 
 export type CodigoErrorParticipanteCohorte =
@@ -41,19 +23,21 @@ export interface OpcionesParticipanteCohorteException {
 }
 
 /** Errores de consulta, asignación y retiro de participantes (RF-125). */
-export class ParticipanteCohorteException extends HttpException {
+export class ParticipanteCohorteException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+
   constructor(
     codigo: CodigoErrorParticipanteCohorte,
     opciones: OpcionesParticipanteCohorteException = {},
   ) {
-    const [statusCode, mensaje] = ERRORES_PARTICIPANTE_COHORTE[codigo];
-    const detalles = opciones.codigoParticipante
-      ? { codigo_participante: opciones.codigoParticipante }
-      : undefined;
     super(
-      { statusCode, codigo, mensaje, ...(detalles && { detalles }) },
-      statusCode,
+      codigo,
+      codigo,
+      opciones.codigoParticipante
+        ? { codigo_participante: opciones.codigoParticipante }
+        : undefined,
       { cause: opciones.cause },
     );
+    this.tipo = ERRORES_PARTICIPANTE_COHORTE[codigo];
   }
 }

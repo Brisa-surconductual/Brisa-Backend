@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import {
   All,
   Controller,
@@ -87,6 +88,7 @@ describe('SoloLecturaParticipantesMiddleware (RF-148)', () => {
       imports: [PruebaSoloLecturaModule],
     }).compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
     http = app.getHttpServer() as Server;
   });

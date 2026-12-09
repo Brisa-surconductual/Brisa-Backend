@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import { AlcancePermiso } from '../../../../administrativo/domain/enums/alcance-permiso.enum';
 import { RequierePermisoIndividual } from '../../../../administrativo/presentation/decorators/requiere-permiso-individual.decorator';
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
@@ -14,6 +16,7 @@ import { CodigoParticipantePipe } from '../../pipes/codigo-participante.pipe';
  * psicología. Solo lectura; no existe ninguna operación de escritura.
  */
 @Controller('/chat/admin/participantes')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoAdministrativoAuditado(
   OperacionConsultaTrazabilidad.LISTAR_SESIONES_PARTICIPANTE,
 )

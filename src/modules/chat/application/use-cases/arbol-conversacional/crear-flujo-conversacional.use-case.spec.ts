@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { BadRequestException } from '@nestjs/common';
 import { EstadoFlujoConversacional } from '../../../domain/enums/estado-flujo-conversacional.enum';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
@@ -111,13 +112,15 @@ describe('CrearFlujoConversacionalUseCase (RF-25 / RF-25C)', () => {
 
   it('rechaza el perfil clínico en un flujo grupal', async () => {
     await expect(
-      useCase.execute(
-        {
-          nombre: 'Grupal',
+      rechazoHttp(
+        useCase.execute(
+          {
+            nombre: 'Grupal',
           modalidad: ModalidadConversacional.GRUPAL,
           tipo_dependencia: TipoDependenciaClinica.TOLERANCIA,
-        },
-        ids.actor,
+          },
+          ids.actor,
+        ),
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(repository.guardarFlujo).not.toHaveBeenCalled();

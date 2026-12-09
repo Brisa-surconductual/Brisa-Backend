@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { TipoRecurso } from '../../../domain/enums/tipo-recurso.enum';
 import { RecursoContenido } from '../../../domain/entities/recurso-contenido.entity';
 import { RecursoContenidoActivoException } from '../../../domain/exeption/recurso-contenido/recurso-contenido-activo.exception';
@@ -64,7 +65,7 @@ describe('Gestión de recursos', () => {
   });
 
   it('rechaza PATCH vacío antes de acceder a persistencia', async () => {
-    await expect(useCase.execute(id, {})).rejects.toMatchObject({
+    await expect(rechazoHttp(useCase.execute(id, {}))).rejects.toMatchObject({
       status: 400,
     });
     expect(recursos.buscarDetalle).not.toHaveBeenCalled();
@@ -73,7 +74,7 @@ describe('Gestión de recursos', () => {
   it('devuelve 404 para un recurso inexistente', async () => {
     recursos.buscarDetalle.mockResolvedValue(null);
     await expect(
-      useCase.execute(id, { texto_contenido: 'Texto' }),
+      rechazoHttp(useCase.execute(id, { texto_contenido: 'Texto' })),
     ).rejects.toMatchObject({ status: 404 });
   });
 
@@ -82,7 +83,7 @@ describe('Gestión de recursos', () => {
       new RecursoContenidoActivoException(),
     );
     await expect(
-      useCase.execute(id, { texto_contenido: 'Texto' }),
+      rechazoHttp(useCase.execute(id, { texto_contenido: 'Texto' })),
     ).rejects.toMatchObject({ status: 403 });
     expect(recursos.actualizar).not.toHaveBeenCalled();
     expect(almacenamiento.obtenerMetadatos).not.toHaveBeenCalled();
@@ -90,18 +91,20 @@ describe('Gestión de recursos', () => {
 
   it('impide convertir texto en multimedia', async () => {
     await expect(
-      useCase.execute(id, {
-        clave_almacenamiento: 'clave',
-        mime_type: 'image/png',
-        tamano_bytes: 100,
-      }),
+      rechazoHttp(
+        useCase.execute(id, {
+          clave_almacenamiento: 'clave',
+          mime_type: 'image/png',
+          tamano_bytes: 100,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 400 });
   });
 
   it('rechaza una sustitución parcial de archivo', async () => {
     recursos.buscarDetalle.mockResolvedValue(detalle(TipoRecurso.IMAGEN));
     await expect(
-      useCase.execute(id, { clave_almacenamiento: 'nueva' }),
+      rechazoHttp(useCase.execute(id, { clave_almacenamiento: 'nueva' })),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -138,11 +141,13 @@ describe('Gestión de recursos', () => {
     recursos.buscarDetalle.mockResolvedValue(detalle(TipoRecurso.IMAGEN));
     almacenamiento.obtenerMetadatos.mockResolvedValue(metadatos);
     await expect(
-      useCase.execute(id, {
-        clave_almacenamiento: 'nueva',
-        mime_type: 'image/png',
-        tamano_bytes: 100,
-      }),
+      rechazoHttp(
+        useCase.execute(id, {
+          clave_almacenamiento: 'nueva',
+          mime_type: 'image/png',
+          tamano_bytes: 100,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 400 });
     expect(recursos.actualizar).not.toHaveBeenCalled();
   });
@@ -162,7 +167,7 @@ describe('Gestión de recursos', () => {
     );
     await expect(listar.execute(contenido)).resolves.toEqual([]);
     contenidos.buscarPorId.mockResolvedValue(null);
-    await expect(listar.execute(contenido)).rejects.toMatchObject({
+    await expect(rechazoHttp(listar.execute(contenido))).rejects.toMatchObject({
       status: 404,
     });
   });

@@ -1,3 +1,8 @@
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+
+export type TipoRechazoConfiguracion =
+  'SOLICITUD_INVALIDA' | 'NO_ENCONTRADO' | 'CONFLICTO';
+
 /**
  * Rechazo de validación de una configuración por parte del módulo dueño (M05
  * para RF-79, M07 para RF-87 / RF-88 / RF-89). Forma parte del contrato de
@@ -6,13 +11,13 @@
  *
  * Cualquier otro error del puerto se trata como fallo de persistencia (500).
  */
-export class RechazoConfiguracionError extends Error {
+export class RechazoConfiguracionError extends ExcepcionDominio {
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly tipo: TipoRechazoConfiguracion,
     readonly codigo: string,
     readonly mensaje: string,
   ) {
-    super(mensaje);
+    super(mensaje, codigo);
     this.name = 'RechazoConfiguracionError';
   }
 }

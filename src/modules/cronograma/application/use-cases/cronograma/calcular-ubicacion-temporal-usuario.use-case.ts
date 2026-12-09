@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { CalculoUbicacionTemporalException } from '../../../domain/exeption/cronograma/calculo-ubicacion-temporal.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { CalculoUbicacionTemporalException } from '../../ports/calculo-ubicacion-temporal.exception';
 import { UbicacionTemporalUsuarioRepository } from '../../../domain/repositories/ubicacion-temporal-usuario.repository';
 import { UbicacionTemporalUsuarioDtoResponse } from '../../dto/cronograma/ubicacion-temporal-usuario.dto-response';
 
@@ -21,11 +22,11 @@ export class CalcularUbicacionTemporalUsuarioUseCase {
 
       return UbicacionTemporalUsuarioDtoResponse.crear(ubicacion);
     } catch (error: unknown) {
-      if (error instanceof HttpException) {
+      if (error instanceof ExcepcionDominio) {
         throw error;
       }
 
-      throw new CalculoUbicacionTemporalException();
+      throw new CalculoUbicacionTemporalException(error);
     }
   }
 }

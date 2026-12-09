@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import type { RegistroAuditoria } from '../../domain/entities/auditoria/registro-auditoria.entity';
 import {
   type INestApplication,
@@ -132,6 +133,7 @@ async function iniciar(conFuentes: boolean) {
     modulo.overrideProvider(ContenidoNarrativoPort).useValue(narrativa);
   }
   const app = (await modulo.compile()).createNestApplication({ logger: false });
+  instalarFiltroGlobalDeBrisa(app);
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

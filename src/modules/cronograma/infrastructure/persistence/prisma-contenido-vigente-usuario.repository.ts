@@ -70,21 +70,21 @@ export class PrismaContenidoVigenteUsuarioRepository implements ContenidoVigente
       detalle.includes('rf21_cronograma_usuario_no_asignado') ||
       detalle.includes('no tiene un cronograma asignado')
     ) {
-      throw new CronogramaUsuarioNoAsignadoException();
+      throw new CronogramaUsuarioNoAsignadoException().conCausa(error);
     }
 
     if (
       detalle.includes('rf22_fecha_inicio_requerida') ||
       detalle.includes('no tiene una fecha de inicio registrada')
     ) {
-      throw new FechaInicioUsuarioNoRegistradaException();
+      throw new FechaInicioUsuarioNoRegistradaException().conCausa(error);
     }
 
     if (
       detalle.includes('rf22_cronograma_sin_unidades') ||
       detalle.includes('no cuenta con unidades temporales definidas')
     ) {
-      throw new CronogramaSinUnidadesTemporalesException();
+      throw new CronogramaSinUnidadesTemporalesException().conCausa(error);
     }
 
     throw error;

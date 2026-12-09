@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { NodoConversacional } from '../../../domain/entities/flujo/nodo-conversacional.entity';
 import {
   SesionConversacional,
@@ -192,7 +193,9 @@ describe('ConsultarNodoActualUseCase (RF-26)', () => {
         ? sesiones.buscarPorIdYUsuario
         : arboles.buscarNodo
       ).mockRejectedValue(new Error('detalle privado del driver'));
-      await expect(caso.execute('sesion', 'usuario')).rejects.toMatchObject({
+      await expect(
+        rechazoHttp(caso.execute('sesion', 'usuario')),
+      ).rejects.toMatchObject({
         status: 500,
         response: {
           codigo: 'CONTENIDO_NO_DISPONIBLE',

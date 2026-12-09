@@ -1,65 +1,26 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 import type { AdministrativoDomainException } from '../../domain/exceptions/domain.exception';
 
 const ERRORES_COHORTE = {
-  ERROR_CONSULTA_COHORTE: [
-    500,
-    'No fue posible consultar las cohortes en este momento.',
-  ],
-  NOMBRE_COHORTE_DUPLICADO: [
-    409,
-    'Ya existe una cohorte vigente con ese nombre.',
-  ],
-  COHORTE_SIN_CAMBIOS: [
-    400,
-    'Envía al menos un campo para actualizar la cohorte.',
-  ],
-  COHORTE_NO_ENCONTRADA: [404, 'La cohorte seleccionada no existe.'],
-  NOMBRE_COHORTE_INVALIDO: [
-    400,
-    'El nombre de la cohorte no puede estar vacío.',
-  ],
-  FECHAS_COHORTE_INVALIDAS: [
-    400,
-    'La fecha de finalización del programa no puede ser anterior a la fecha de inicio.',
-  ],
-  CRONOGRAMA_NO_ENCONTRADO: [
-    404,
-    'El cronograma psicoeducativo seleccionado no existe.',
-  ],
-  CRONOGRAMA_NO_ACTIVO: [
-    422,
-    'La cohorte debe asociarse a un cronograma psicoeducativo activo.',
-  ],
-  CRONOGRAMA_BASE_NO_ASIGNABLE: [
-    422,
-    'El cronograma base no se puede asignar a una cohorte.',
-  ],
-  CRONOGRAMA_YA_ASIGNADO_A_COHORTE: [
-    409,
-    'El cronograma psicoeducativo seleccionado ya pertenece a otra cohorte.',
-  ],
-  FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA: [
-    422,
-    'Las fechas del programa no coinciden con la duración del cronograma seleccionado.',
-  ],
-  FECHA_INICIO_COHORTE_NO_EDITABLE: [
-    409,
-    'La fecha de inicio solo se puede cambiar antes de que empiece el programa.',
-  ],
-  TRANSICION_COHORTE_INVALIDA: [
-    409,
-    'La cohorte ya no está en un estado que permita esta acción.',
-  ],
-  PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA: [
-    409,
-    'No se puede activar la cohorte porque uno o más participantes pertenecen a otra cohorte activa.',
-  ],
-  ROL_INVALIDO: [403, 'No tiene permisos para gestionar cohortes.'],
-  ERROR_PERSISTENCIA_COHORTE: [
-    500,
-    'No fue posible guardar la cohorte en este momento.',
-  ],
+  ERROR_CONSULTA_COHORTE: 'FALLO_INTERNO',
+  NOMBRE_COHORTE_DUPLICADO: 'CONFLICTO',
+  COHORTE_SIN_CAMBIOS: 'SOLICITUD_INVALIDA',
+  COHORTE_NO_ENCONTRADA: 'NO_ENCONTRADO',
+  NOMBRE_COHORTE_INVALIDO: 'SOLICITUD_INVALIDA',
+  FECHAS_COHORTE_INVALIDAS: 'SOLICITUD_INVALIDA',
+  CRONOGRAMA_NO_ENCONTRADO: 'NO_ENCONTRADO',
+  CRONOGRAMA_NO_ACTIVO: 'NO_PROCESABLE',
+  CRONOGRAMA_BASE_NO_ASIGNABLE: 'NO_PROCESABLE',
+  CRONOGRAMA_YA_ASIGNADO_A_COHORTE: 'CONFLICTO',
+  FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA: 'NO_PROCESABLE',
+  FECHA_INICIO_COHORTE_NO_EDITABLE: 'CONFLICTO',
+  TRANSICION_COHORTE_INVALIDA: 'CONFLICTO',
+  PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA: 'CONFLICTO',
+  ROL_INVALIDO: 'PROHIBIDO',
+  ERROR_PERSISTENCIA_COHORTE: 'FALLO_INTERNO',
 } as const;
 
 export type CodigoErrorCohorte = keyof typeof ERRORES_COHORTE;
@@ -75,23 +36,18 @@ export interface DetalleCohorteException {
 }
 
 /** Errores de gestión y consulta de cohortes (RF-124). */
-export class CohorteException extends HttpException {
+export class CohorteException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+  readonly mensajePersonalizado?: string;
+
   constructor(
     codigo: CodigoErrorCohorte,
     cause?: unknown,
     { mensaje, detalles }: DetalleCohorteException = {},
   ) {
-    const [statusCode, mensajeCatalogo] = ERRORES_COHORTE[codigo];
-    super(
-      {
-        statusCode,
-        codigo,
-        mensaje: mensaje ?? mensajeCatalogo,
-        ...(detalles !== undefined && { detalles }),
-      },
-      statusCode,
-      { cause },
-    );
+    super(mensaje ?? codigo, codigo, detalles, { cause });
+    this.mensajePersonalizado = mensaje;
+    this.tipo = ERRORES_COHORTE[codigo];
   }
 
   /** Traduce una regla de dominio incumplida a su respuesta HTTP vigente. */

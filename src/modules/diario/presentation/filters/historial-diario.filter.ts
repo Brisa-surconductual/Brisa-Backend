@@ -1,3 +1,4 @@
+import { HistorialDiarioNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import {
   ArgumentsHost,
   Catch,
@@ -41,11 +42,16 @@ const ERRORES: Record<
   },
 };
 
-@Catch(HistorialDiarioException)
-export class HistorialDiarioFilter implements ExceptionFilter<HistorialDiarioException> {
+@Catch(HistorialDiarioException, HistorialDiarioNoDisponibleException)
+export class HistorialDiarioFilter implements ExceptionFilter<
+  HistorialDiarioException | HistorialDiarioNoDisponibleException
+> {
   private readonly logger = new Logger(HistorialDiarioFilter.name);
 
-  catch(error: HistorialDiarioException, host: ArgumentsHost): void {
+  catch(
+    error: HistorialDiarioException | HistorialDiarioNoDisponibleException,
+    host: ArgumentsHost,
+  ): void {
     const { status, mensaje } = ERRORES[error.codigo];
     if (status >= 500) {
       // Solo la causa técnica: nunca datos de la consulta ni de las entradas.
