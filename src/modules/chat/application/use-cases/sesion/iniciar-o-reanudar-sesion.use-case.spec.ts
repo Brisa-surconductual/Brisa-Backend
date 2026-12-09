@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { CalcularUbicacionTemporalUsuarioUseCase } from '../../../../cronograma/application/use-cases/cronograma/calcular-ubicacion-temporal-usuario.use-case';
 import { UbicacionTemporalUsuarioDtoResponse } from '../../../../cronograma/application/dto/cronograma/ubicacion-temporal-usuario.dto-response';
 import { ArbolConversacional } from '../../../domain/entities/flujo/arbol-conversacional.entity';
@@ -257,7 +258,9 @@ describe('IniciarOReanudarSesionUseCase', () => {
     sesiones.buscarUltimaNoCompletada.mockResolvedValue(null);
     asignacionCronograma.existeAsignacion.mockResolvedValue(false);
 
-    await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(casoDeUso.execute(ids.usuario)),
+    ).rejects.toMatchObject({
       status: 422,
       response: {
         codigo: 'SIN_CRONOGRAMA',
@@ -404,7 +407,9 @@ describe('IniciarOReanudarSesionUseCase', () => {
     it('sin flujo publicado en la unidad responde SIN_FLUJO_PUBLICADO (404)', async () => {
       arboles.buscarPublicadoDeUnidad.mockResolvedValue(null);
 
-      await expect(casoDeUso.execute(ids.usuario)).rejects.toMatchObject({
+      await expect(
+        rechazoHttp(casoDeUso.execute(ids.usuario)),
+      ).rejects.toMatchObject({
         status: 404,
         response: { codigo: 'SIN_FLUJO_PUBLICADO' },
       });

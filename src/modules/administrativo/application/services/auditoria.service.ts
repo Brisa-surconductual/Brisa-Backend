@@ -1,9 +1,5 @@
-import {
-  HttpException,
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
@@ -50,8 +46,8 @@ export class AuditoriaService implements OnModuleDestroy {
       if (opciones.modo === ModoRegistroAuditoria.SINCRONO)
         await this.bitacora.insertar(opciones.tx, registro, false);
       else await this.cola.encolar(registro);
-    } catch {
-      throw new RegistroAuditoriaException();
+    } catch (causa) {
+      throw new RegistroAuditoriaException(causa);
     }
     return registro.id_auditoria;
   }
@@ -130,13 +126,13 @@ export class AuditoriaService implements OnModuleDestroy {
         return resultado;
       });
     } catch (error) {
-      const status = error instanceof HttpException ? error.getStatus() : 500;
+      const denegada =
+        error instanceof ExcepcionDominio &&
+        (error.tipo === 'NO_AUTENTICADO' || error.tipo === 'PROHIBIDO');
       await this.registrarIntento(
         ctx,
         accion,
-        status === 401 || status === 403
-          ? EstadoAccion.DENEGADA
-          : EstadoAccion.FALLIDA,
+        denegada ? EstadoAccion.DENEGADA : EstadoAccion.FALLIDA,
       );
       throw error;
     }

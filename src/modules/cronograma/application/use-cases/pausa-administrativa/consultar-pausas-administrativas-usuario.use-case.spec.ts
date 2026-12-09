@@ -1,6 +1,6 @@
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
 import { EstadoPausa } from '../../../domain/enums/estado-pausa.enum';
-import { ConsultaPausasAdministrativasException } from '../../../domain/exeption/pausa-administrativa/consulta-pausas-administrativas.exception';
+import { ConsultaPausasAdministrativasException } from '../../ports/consulta-pausas-administrativas.exception';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { ConsultarPausasAdministrativasUsuarioUseCase } from './consultar-pausas-administrativas-usuario.use-case';
 

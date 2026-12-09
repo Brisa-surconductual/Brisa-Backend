@@ -1,0 +1,2695 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva el contrato conversacional limite-reportes: limite-reportes 1`] = `
+{
+  "auditoria": [],
+  "cuerpo": "{"statusCode":429,"codigo":"LIMITE_REPORTES","mensaje":"Has enviado varios reportes en poco tiempo. Espera un momento para volver a intentarlo."}",
+  "reintento": "60",
+  "solicitud": "6605d3a9-50a4-47af-8c3a-461495887197",
+  "status": 429,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva el contrato conversacional respuesta-conversacional: respuesta-conversacional 1`] = `
+{
+  "auditoria": [
+    [
+      {
+        "codigo": "HTTP_400",
+        "idSesion": "27ef1004-0337-40b0-9490-1886fe863d07",
+        "idUsuario": null,
+        "statusHttp": 400,
+        "xRequestId": "6605d3a9-50a4-47af-8c3a-461495887197",
+      },
+    ],
+  ],
+  "cuerpo": "{"statusCode":400,"codigo":null,"mensaje":"Revisa los datos de la solicitud e inténtalo de nuevo.","campo":"valor"}",
+  "reintento": undefined,
+  "solicitud": "6605d3a9-50a4-47af-8c3a-461495887197",
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ActualizacionRecursoInvalidaException 1`] = `
+{
+  "cuerpo": "{"message":"Los campos de actualización del recurso no son válidos.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de AlcanceSesionInsuficienteException 1`] = `
+{
+  "cuerpo": "{"message":"La sesión actual no tiene alcance para acceder a esta funcionalidad.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de AlmacenamientoRecursoNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"message":"El almacenamiento de recursos no está disponible temporalmente.","error":"Service Unavailable","statusCode":503}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de AnulacionPausaAdministrativaException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible anular la pausa administrativa en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ArbolYaCompletadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"ARBOL_YA_COMPLETADO","message":"El usuario ya completó el árbol conversacional publicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de AsignacionNoVigenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"ASIGNACION_NO_VIGENTE","message":"La asignación de modalidad ya no se encuentra vigente."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CalculoUbicacionTemporalException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible calcular la ubicación temporal del usuario en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CambioEstadoContenidoInvalidoException 1`] = `
+{
+  "cuerpo": "{"message":"El cambio de estado no es válido según las reglas del sistema.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CapturaPerfilInvalidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"CAPTURA_PERFIL_INVALIDA","message":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CicloConversacionalNoPermitidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","message":"El flujo conversacional contiene un ciclo no permitido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CoberturaTransicionesIncompletaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"COBERTURA_INCOMPLETA","message":"Hay respuestas posibles sin transición: el estudiante quedaría sin camino."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CodigoRecuperacionInvalidoException 1`] = `
+{
+  "cuerpo": "{"message":"El código de recuperación no es válido o ha expirado.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteActivaAmbiguaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"COHORTE_ACTIVA_AMBIGUA","mensaje":"Hay más de una cohorte activa. Revise la gestión de cohortes para determinar cuál corresponde al panel principal."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteActivaCambioException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"COHORTE_ACTIVA_CAMBIO","mensaje":"La cohorte activa cambió durante la consulta. Intente nuevamente."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteActivaNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"codigo":"COHORTE_ACTIVA_NO_ENCONTRADA","mensaje":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/COHORTE_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"codigo":"COHORTE_NO_ENCONTRADA","mensaje":"La cohorte seleccionada no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/COHORTE_SIN_CAMBIOS 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"codigo":"COHORTE_SIN_CAMBIOS","mensaje":"Envía al menos un campo para actualizar la cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/CRONOGRAMA_BASE_NO_ASIGNABLE 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"CRONOGRAMA_BASE_NO_ASIGNABLE","mensaje":"El cronograma base no se puede asignar a una cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/CRONOGRAMA_NO_ACTIVO 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"CRONOGRAMA_NO_ACTIVO","mensaje":"La cohorte debe asociarse a un cronograma psicoeducativo activo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/CRONOGRAMA_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"codigo":"CRONOGRAMA_NO_ENCONTRADO","mensaje":"El cronograma psicoeducativo seleccionado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/CRONOGRAMA_YA_ASIGNADO_A_COHORTE 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"CRONOGRAMA_YA_ASIGNADO_A_COHORTE","mensaje":"El cronograma psicoeducativo seleccionado ya pertenece a otra cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/ERROR_CONSULTA_COHORTE 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_CONSULTA_COHORTE","mensaje":"No fue posible consultar las cohortes en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/ERROR_PERSISTENCIA_COHORTE 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_PERSISTENCIA_COHORTE","mensaje":"No fue posible guardar la cohorte en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/FECHA_INICIO_COHORTE_NO_EDITABLE 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"FECHA_INICIO_COHORTE_NO_EDITABLE","mensaje":"La fecha de inicio solo se puede cambiar antes de que empiece el programa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/FECHAS_COHORTE_INVALIDAS 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"codigo":"FECHAS_COHORTE_INVALIDAS","mensaje":"La fecha de finalización del programa no puede ser anterior a la fecha de inicio."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"FECHAS_COHORTE_NO_COINCIDEN_CRONOGRAMA","mensaje":"Las fechas del programa no coinciden con la duración del cronograma seleccionado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/NOMBRE_COHORTE_DUPLICADO 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"NOMBRE_COHORTE_DUPLICADO","mensaje":"Ya existe una cohorte vigente con ese nombre."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/NOMBRE_COHORTE_INVALIDO 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"codigo":"NOMBRE_COHORTE_INVALIDO","mensaje":"El nombre de la cohorte no puede estar vacío."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA","mensaje":"No se puede activar la cohorte porque uno o más participantes pertenecen a otra cohorte activa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/ROL_INVALIDO 1`] = `
+{
+  "cuerpo": "{"statusCode":403,"codigo":"ROL_INVALIDO","mensaje":"No tiene permisos para gestionar cohortes."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CohorteException/TRANSICION_COHORTE_INVALIDA 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"TRANSICION_COHORTE_INVALIDA","mensaje":"La cohorte ya no está en un estado que permita esta acción."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CondicionesInicioIncompletasException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario no cumple con las condiciones necesarias para iniciar el programa.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConflictoRespuestaConversacionalException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":""}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsentimientoDesactualizadoException 1`] = `
+{
+  "cuerpo": "{"message":"Debe aceptar la actualización del consentimiento para continuar.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConstruccionSerieTemporalException 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_CONSTRUCCION_SERIE_TEMPORAL","mensaje":"No fue posible construir la evolución temporal de indicadores en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaContenidoVigenteChatException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible consultar el contenido vigente para el chat.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaContenidoVigenteException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible consultar el contenido vigente en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaDashboardException 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_CONSULTA_DASHBOARD","mensaje":"No fue posible generar el panel principal en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaDiarioInvalidaException 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"PARAMETRO_INVALIDO","mensaje":"Los parámetros de la consulta del diario no son válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/COHORTE_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"COHORTE_NO_ENCONTRADA","mensaje":"Una de las cohortes seleccionadas no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/COHORTES_INSUFICIENTES 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"COHORTES_INSUFICIENTES","mensaje":"Debe seleccionar al menos dos cohortes para poder realizar una comparación de indicadores."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/COHORTES_INVALIDAS 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"COHORTES_INVALIDAS","mensaje":"Los identificadores de las cohortes no son válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/COHORTES_SIN_INDICADORES 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"COHORTES_SIN_INDICADORES","mensaje":"Las cohortes seleccionadas aún no tienen indicadores calculados."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/ERROR_CONSULTA_FILTRADA 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_CONSULTA_FILTRADA","mensaje":"No fue posible aplicar el filtro seleccionado en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/FILTRO_MODALIDAD_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"FILTRO_MODALIDAD_INVALIDO","mensaje":"La modalidad terapéutica seleccionada no es válida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/INDICADORES_INVALIDOS 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"INDICADORES_INVALIDOS","mensaje":"Seleccione indicadores de progreso o adherencia."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/LIMITE_COHORTES_EXCEDIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"LIMITE_COHORTES_EXCEDIDO","mensaje":"Puede comparar un máximo de cinco cohortes."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/RANGO_FECHAS_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"RANGO_FECHAS_INVALIDO","mensaje":"El rango de fechas seleccionado no es válido. Verifique que la fecha de inicio sea anterior a la fecha de fin."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/UNIDAD_TEMPORAL_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"UNIDAD_TEMPORAL_NO_ENCONTRADA","mensaje":"La unidad temporal seleccionada no existe en el cronograma del programa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaFiltradaException/VISTA_OBJETIVO_INVALIDA 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"VISTA_OBJETIVO_INVALIDA","mensaje":"La vista objetivo seleccionada no es válida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaInformacionTemporalException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible consultar la información temporal en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaPausasAdministrativasException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible consultar las pausas administrativas en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaUbicacionesTemporalesParticipantesException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible consultar la ubicación temporal de los participantes en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConsultaVistaAgregadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_CONSULTA_VISTA_AGREGADA","mensaje":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoCronogramaActivoException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede modificar un contenido asociado a un cronograma activo.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoCronogramaContenidoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"Asociasion de contenido con la unidad temporal no encontrado","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoCronogramaNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El contenido asociado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoFueraDeUnidadException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"CONTENIDO_FUERA_DE_UNIDAD","message":"El contenido debe pertenecer a la unidad temporal del flujo y tener al menos un recurso para el chat."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoNoAsociadoException 1`] = `
+{
+  "cuerpo": "{"message":"El contenido no está asociado a una unidad temporal del cronograma.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"El contenido psicoeducativo no existe.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoNoProgramadoException 1`] = `
+{
+  "cuerpo": "{"message":"Solo se puede reprogramar la disponibilidad de contenido en estado PROGRAMADO.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoNodoNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"error":"Internal Server Error","codigo":"CONTENIDO_NO_DISPONIBLE","message":"El contenido del nodo no está disponible."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoUnicaUnidadTemporalException 1`] = `
+{
+  "cuerpo": "{"message":"Un contenido no puede estar asociado a más de una unidad temporal dentro del mismo cronograma.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ContenidoUsadoEnFlujoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"CONTENIDO_USADO_EN_FLUJO","message":"Un nodo de la conversación de la unidad usa este contenido. Quítalo del nodo antes de desvincularlo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ConteoElegibilidadInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","message":"Los conteos de perfiles activos son invalidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CredencialesInvalidasException 1`] = `
+{
+  "cuerpo": "{"message":"Credenciales inválidas. Verifique su correo electrónico y contraseña.","error":"Unauthorized","statusCode":401}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 401,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaActivoUsuarioNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario no tiene un cronograma activo asignado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaBaseInactivoException 1`] = `
+{
+  "cuerpo": "{"message":"No es posible inicializar el cronograma porque no se encuentra activo.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaBaseNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"message":"No se encontró un cronograma base disponible para asignar.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaNoActivoException 1`] = `
+{
+  "cuerpo": "{"message":"El cronograma está activo.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"Cronograma no encontrado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaNoInactivoException 1`] = `
+{
+  "cuerpo": "{"message":"El cronograma debe estar inactivo para poder validarse y activarse.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaSinContenidoProgramadoException 1`] = `
+{
+  "cuerpo": "{"message":"El cronograma no tiene contenido programado en ninguna de sus unidades temporales.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaSinUnidadesTemporalesException 1`] = `
+{
+  "cuerpo": "{"message":"El cronograma no tiene unidades temporales definidas.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaUsuarioActivoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario seleccionado no tiene un cronograma activo asignado.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaUsuarioNoAsignadoException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario no tiene un cronograma asignado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CronogramaUsuarioYaInicializadoException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario ya tiene un cronograma inicializado.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CsrfTokenInvalidoException 1`] = `
+{
+  "cuerpo": "{"message":"La solicitud no contiene un token CSRF válido para la sesión.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CursorBitacoraInvalidoException 1`] = `
+{
+  "cuerpo": "{"message":"El cursor debe ser un UUID.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CursorSesionesInvalidoException 1`] = `
+{
+  "cuerpo": "{"codigo":"PARAMETRO_INVALIDO","mensaje":"El cursor de paginación no es válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DatosEventoContenidoInvalidosException 1`] = `
+{
+  "cuerpo": "{"message":"Los datos del cambio de estado son incompletos o inválidos.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DatosRecursoIncoherentesException 1`] = `
+{
+  "cuerpo": "{"message":"Los datos del recurso no son coherentes con el tipo seleccionado.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DatosUsuarioInconsistentesException 1`] = `
+{
+  "cuerpo": "{"message":"Los datos del usuario son inconsistentes o incompletos.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DefinicionVariableInvalidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"DEFINICION_VARIABLE_INVALIDA","message":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DestinoIgualAlPorDefectoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"DESTINO_IGUAL_A_POR_DEFECTO","message":"El destino es el mismo de \\"cualquier otra respuesta\\" para este nodo: elige otro destino para que el camino tenga sentido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DiaUnidadFueraDeRangoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"DIA_UNIDAD_FUERA_DE_RANGO","message":"El día del nodo debe estar entre 1 y 2, los días de la unidad temporal.","detalles":{"dias_unidad":2}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de DisponibilidadFueraDeRangoException 1`] = `
+{
+  "cuerpo": "{"message":"La disponibilidad del contenido debe estar dentro del rango de la unidad temporal asignada.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de EliminacionArbolPersonalizadoProhibidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":403,"error":"Forbidden","message":"No es posible eliminar un árbol conversacional personalizado. Utilice la opción de archivado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de EstadoFlujoInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"ESTADO_INVALIDO","message":"El estado actual del flujo no permite esta operación."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de EstadoSesionInconsistenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"ESTADO_INCONSISTENTE","message":"El estado de la conversación es inconsistente. No fue posible recuperar la sesión."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de EventoContenidoDuplicadoException 1`] = `
+{
+  "cuerpo": "{"message":"El evento ya ha sido generado para este cambio de estado.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionCsvException/ACCESO_DENEGADO 1`] = `
+{
+  "cuerpo": "{"statusCode":403,"codigo":"ACCESO_DENEGADO","mensaje":"Acceso denegado. No cuenta con los privilegios necesarios para exportar datos del módulo administrativo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionCsvException/COHORTE_NO_ACTIVA 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"COHORTE_NO_ACTIVA","mensaje":"No se puede exportar. La cohorte seleccionada no está activa o no existe en el sistema."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionCsvException/ERROR_GENERACION_CSV 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_GENERACION_CSV","mensaje":"Ocurrió un error al generar el archivo CSV. Por favor, intente nuevamente o contacte a soporte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionCsvException/SIN_INDICADORES_CONSOLIDADOS 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"SIN_INDICADORES_CONSOLIDADOS","mensaje":"La cohorte activa no contiene datos de indicadores para exportar. Por favor, espere a que el sistema procese los datos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionIndividualException/EXPORTACION_ABORTADA 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"EXPORTACION_ABORTADA","mensaje":"Ocurrió un error al procesar la exportación. La acción ha sido abortada por seguridad."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionIndividualException/INCONSISTENCIA_PARTICIPANTE 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"INCONSISTENCIA_PARTICIPANTE","mensaje":"No fue posible mostrar la información solicitada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionIndividualException/M05_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M05_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionIndividualException/PARTICIPANTE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"PARTICIPANTE_NO_ENCONTRADO","mensaje":"El participante solicitado no existe en el sistema."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ExportacionIndividualException/SIN_INDICADORES 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"SIN_INDICADORES","mensaje":"El participante aún no tiene indicadores calculados para exportar."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechaInicioNoHayaPasoException 1`] = `
+{
+  "cuerpo": "{"message":"La fecha de inicio ya paso","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechaInicioPausaFueraRangoException 1`] = `
+{
+  "cuerpo": "{"message":"La fecha de inicio de la pausa debe encontrarse dentro del rango del cronograma activo del usuario.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechaInicioUsuarioNoRegistradaException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario no tiene una fecha de inicio registrada en el programa.","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechaNacimientoInvalidaException 1`] = `
+{
+  "cuerpo": "{"message":"La fecha de nacimiento debe ser una fecha válida y no futura.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechasInconsistentesException 1`] = `
+{
+  "cuerpo": "{"message":"La fecha de inicio debe ser menor que la fecha de fin.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FechasPausaInvalidasException 1`] = `
+{
+  "cuerpo": "{"message":"La fecha de finalización de la pausa no puede ser anterior a la fecha de inicio.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoConversacionalNoEditableException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"FLUJO_NO_EDITABLE","message":"Solo se pueden modificar flujos conversacionales en estado BORRADOR."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoConversacionalNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El flujo conversacional no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoNoAjustadoAUnidadException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"FLUJO_NO_AJUSTADO_A_UNIDAD","message":"El árbol no se ajusta a su unidad temporal: revisa los días, las transiciones y los contenidos señalados."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoPersonalizadoArchivadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"No es posible publicar un árbol archivado directamente. Debe crearse una nueva versión en estado borrador."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoPersonalizadoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El árbol conversacional personalizado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoPersonalizadoPublicadoExistenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"Ya existe un árbol personalizado publicado para esa combinación de perfil clínico."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoPersonalizadoYaArchivadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"El árbol conversacional personalizado ya se encuentra archivado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoPublicadoUnicoExistenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"Ya existe un flujo conversacional grupal publicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoSinUnidadTemporalException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"FLUJO_SIN_UNIDAD","message":"El flujo no está asociado a una unidad temporal."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoSosInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"FLUJO_SOS_INVALIDO","message":"El flujo SOS no puede capturar perfil clínico ni ligar nodos a contenido del cronograma."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FuentesDashboardNoDisponiblesException 1`] = `
+{
+  "cuerpo": "{"statusCode":503,"codigo":"FUENTES_DASHBOARD_NO_DISPONIBLES","id_cohorte":"cohorte","vista_conductual":null}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/ALERTA_NO_ACTIVA 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"ALERTA_NO_ACTIVA","mensaje":"La alerta no se encuentra activa y no puede marcarse como atendida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/ALERTA_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"ALERTA_NO_ENCONTRADA","mensaje":"La alerta especificada no existe en el sistema."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/ALERTA_YA_ATENDIDA 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"ALERTA_YA_ATENDIDA","mensaje":"La alerta ya se encuentra registrada como atendida y no puede ser modificada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/COHORTE_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"COHORTE_NO_ENCONTRADA","mensaje":"La cohorte solicitada no existe en el sistema."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/ERROR_TRANSACCION 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_TRANSACCION","mensaje":"No fue posible registrar la acción. La alerta conserva su estado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/M05_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M05_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionAlertaException/MOTIVO_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"MOTIVO_INVALIDO","mensaje":"El motivo es obligatorio y debe tener entre 10 y 500 caracteres."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/ARQUITECTURA_NARRATIVA_INVALIDA 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"ARQUITECTURA_NARRATIVA_INVALIDA","mensaje":"La configuración propuesta no respeta la arquitectura narrativa lineal del módulo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/CAPITULO_EN_USO 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"CAPITULO_EN_USO","mensaje":"No es posible modificar un capítulo que ya ha sido completado por usuarios del programa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/CAPITULO_INCOMPLETO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"CAPITULO_INCOMPLETO","mensaje":"El contenido obligatorio del capítulo está incompleto."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/CAPITULO_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"CAPITULO_NO_ENCONTRADO","mensaje":"El capítulo narrativo especificado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/CAPITULO_SIN_UNIDAD_TEMPORAL 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"CAPITULO_SIN_UNIDAD_TEMPORAL","mensaje":"El capítulo no tiene unidad temporal asociada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/LISTA_TERMINOS_INVALIDA 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"LISTA_TERMINOS_INVALIDA","mensaje":"La lista de términos restringidos propuesta no es válida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/LISTA_TERMINOS_NO_CONFIGURADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"LISTA_TERMINOS_NO_CONFIGURADA","mensaje":"No existe una lista de términos restringidos configurada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/LOGRO_INCOMPLETO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"LOGRO_INCOMPLETO","mensaje":"La información del logro narrativo está incompleta."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/LOGRO_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"LOGRO_NO_ENCONTRADO","mensaje":"El logro narrativo especificado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/MENSAJE_INCOMPLETO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"MENSAJE_INCOMPLETO","mensaje":"El contenido del mensaje está incompleto o el tipo de mensaje no es válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/MENSAJE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"MENSAJE_NO_ENCONTRADO","mensaje":"El mensaje de notificación especificado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/MODULO_NARRATIVO_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"MODULO_NARRATIVO_NO_DISPONIBLE","mensaje":"La gestión de contenido narrativo no está disponible."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/MODULO_NOTIFICACIONES_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"MODULO_NOTIFICACIONES_NO_DISPONIBLE","mensaje":"La gestión de mensajes de notificación no está disponible."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/ORDEN_CAPITULO_DUPLICADO 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"ORDEN_CAPITULO_DUPLICADO","mensaje":"Ya existe un capítulo con ese orden dentro de la fase seleccionada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/PARAMETRO_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"PARAMETRO_INVALIDO","mensaje":"Los parámetros de la operación no son válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/RECURSO_VISUAL_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"RECURSO_VISUAL_INVALIDO","mensaje":"El recurso visual asociado al logro narrativo no es válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/REFERENCIA_NARRATIVA_INVALIDA 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"REFERENCIA_NARRATIVA_INVALIDA","mensaje":"El capítulo o la fase asociada al logro narrativo no es válida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/REGLA_NIVEL_INCOMPLETA 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"REGLA_NIVEL_INCOMPLETA","mensaje":"La regla de correspondencia de nivel contiene información incompleta."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GestionContenidoException/TERMINOS_RESTRINGIDOS 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"TERMINOS_RESTRINGIDOS","mensaje":"El mensaje no puede activarse porque su contenido contiene términos restringidos.","terminos_detectados":[]}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de GrafoInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"GRAFO_INVALIDO","message":"El árbol no cumple las condiciones de integridad para publicarse."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de HistorialConversacionalInconsistenteException 1`] = `
+{
+  "cuerpo": "{"codigo":"HISTORIAL_INCONSISTENTE","mensaje":"El historial conversacional presenta inconsistencias."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de InicializacionCronogramaPersistenciaException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible inicializar el cronograma en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de IntervencionSosEnCursoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"INTERVENCION_EN_CURSO","message":"Ya hay una intervención SOS en curso.","detalles":{"id_intervencion":"dato de prueba","fin_maximo_servidor":"dato de prueba"}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de IntervencionSosFinalizadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"INTERVENCION_FINALIZADA","message":"La intervención SOS ya finalizó."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de IntervencionSosNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"INTERVENCION_NO_ENCONTRADA","message":"La intervención SOS no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de LimiteBitacoraInvalidoException 1`] = `
+{
+  "cuerpo": "{"message":"El límite debe estar entre 1 y 100.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ListaRecursosReordenamientoInvalidaException 1`] = `
+{
+  "cuerpo": "{"message":"La lista debe contener todos y únicamente los recursos del contenido.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ListadoIndicadoresException/COHORTE_NO_ENCONTRADA 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"COHORTE_NO_ENCONTRADA","mensaje":"La cohorte solicitada no existe en el sistema."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ListadoIndicadoresException/ERROR_LISTADO_INDICADORES 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_LISTADO_INDICADORES","mensaje":"No fue posible cargar el listado de participantes en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ListadoIndicadoresException/M05_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M05_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ListadoIndicadoresException/PARAMETRO_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"PARAMETRO_INVALIDO","mensaje":"Los parámetros de la consulta no son válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de MetadatosRecursoNoCoincidenException 1`] = `
+{
+  "cuerpo": "{"message":"El MIME type o el tamaño informado no coincide con el archivo almacenado.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de MimeTypeRecursoIncompatibleException 1`] = `
+{
+  "cuerpo": "{"message":"El MIME type no corresponde con el tipo de recurso seleccionado.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModalidadNoConfiguradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"MODALIDAD_NO_CONFIGURADA","message":"No se encontró una configuración de modalidad terapéutica para el programa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModalidadNoGrupalException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"MODALIDAD_NO_GRUPAL","message":"La transición solo aplica cuando todos los participantes están en modalidad grupal."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModalidadSosRutaPropiaException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"MODALIDAD_SOS_RUTA_PROPIA","message":"Los flujos SOS se crean con POST /chat/admin/flujos-sos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModalidadUsuarioYaInicializadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"MODALIDAD_YA_INICIALIZADA","message":"El usuario ya tiene una modalidad terapéutica asignada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModuloConsultaContenidoNoAutorizadoException 1`] = `
+{
+  "cuerpo": "{"message":"El módulo no está autorizado para consultar la disponibilidad de contenido.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModuloDestinoNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"message":"Uno o más módulos destino no existen o están inactivos.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ModuloEventoNoAutorizadoException 1`] = `
+{
+  "cuerpo": "{"message":"El módulo no está autorizado para consumir este tipo de eventos.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoActualNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"NODO_INEXISTENTE","message":"No se pudo recuperar el contenido del chat."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoCapturaPerfilInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","message":"El árbol conversacional grupal no tiene configurado un nodo para la captura de esta variable clínica.","detalles":[]}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoConversacionalDuplicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"El nodo conversacional ya se encuentra registrado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoConversacionalNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El nodo conversacional no existe en el flujo indicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoDestinoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El nodo destino definido no es válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoEnEsperaCronogramaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"NODO_EN_ESPERA_CRONOGRAMA","message":"Esta parte de tu terapia aún no está habilitada.","detalles":{"habilita_aprox":null}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFinalConCapturaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_FINAL_CON_CAPTURA","message":"El nodo final no puede capturar perfil clínico: el estudiante no responde en él."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFinalConEntradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_FINAL_CON_ENTRADA","message":"El nodo final no espera respuesta del estudiante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFinalConSalidasException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_FINAL_CON_SALIDAS","message":"El nodo final no puede tener transiciones de salida."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFinalConVariableException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_FINAL_CON_VARIABLE","message":"El nodo final no puede capturar variables: el estudiante no responde en él."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFinalDuplicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"NODO_FINAL_DUPLICADO","message":"El flujo conversacional ya tiene un nodo final."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoFueraDeFlujoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_FUERA_DE_FLUJO","message":"Los nodos de la transición deben pertenecer al flujo indicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoInicialDuplicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"El flujo conversacional ya tiene un nodo inicial."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoInicialInexistenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","message":"El flujo conversacional no tiene un nodo inicial válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoInicialYFinalException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODO_INICIAL_Y_FINAL","message":"Un nodo no puede ser el nodo inicial y el nodo final del flujo a la vez."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodoOrigenNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El nodo origen definido no es válido."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodosFueraDeUnidadException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"NODOS_FUERA_DE_UNIDAD","message":"La conversación publicada tiene nodos en días que no existen en: ."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de NodosHuerfanosException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","message":"Existen nodos sin conexión dentro del flujo conversacional."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OpcionesFueraDeTaxonomiaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"OPCIONES_FUERA_DE_TAXONOMIA","message":"Las opciones del nodo deben pertenecer a los valores de la variable."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OperadorCondicionIncompatibleException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","message":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OrdenNodoConSaltoException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"ORDEN_NODO_CON_SALTO","message":"El siguiente orden disponible es 2; no se pueden omitir números (se recibió 2).","detalles":{"orden_esperado":2,"orden_recibido":2}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OrdenNodoDuplicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"ORDEN_NODO_DUPLICADO","message":"El orden 2 ya está asignado a otro nodo de este flujo.","detalles":{"orden":2}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OrdenNodoInicialInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"ORDEN_NODO_INICIAL_INVALIDO","message":"El nodo inicial del flujo debe tener orden 1."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OrdenRecursoDuplicadoException 1`] = `
+{
+  "cuerpo": "{"message":"El orden del bloque ya está asignado dentro del contenido.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de OrdenTransicionDuplicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"El nodo origen ya tiene una transición con ese orden de evaluación."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/COHORTE_NO_ACTIVA 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"COHORTE_NO_ACTIVA","mensaje":"Solo se pueden asignar participantes a una cohorte activa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/CRONOGRAMA_BASE_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"CRONOGRAMA_BASE_NO_DISPONIBLE","mensaje":"No hay un cronograma base activo al que devolver al participante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/ERROR_PERSISTENCIA_PARTICIPANTES 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_PERSISTENCIA_PARTICIPANTES","mensaje":"No fue posible completar la operación de participantes de la cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"PARTICIPANTE_EN_OTRA_COHORTE_ACTIVA","mensaje":"El participante ya pertenece a otra cohorte activa."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/PARTICIPANTE_NO_ASIGNADO 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"codigo":"PARTICIPANTE_NO_ASIGNADO","mensaje":"El participante no tiene una asignación vigente en esta cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/PARTICIPANTE_NO_CUMPLE_REQUISITOS 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"codigo":"PARTICIPANTE_NO_CUMPLE_REQUISITOS","mensaje":"El participante no cumple los requisitos para quedar activo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/PARTICIPANTE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"codigo":"PARTICIPANTE_NO_ENCONTRADO","mensaje":"El participante seleccionado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteCohorteException/PARTICIPANTE_YA_ASIGNADO 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"codigo":"PARTICIPANTE_YA_ASIGNADO","mensaje":"El participante ya se encuentra asignado a esta cohorte."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ParticipanteNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"PARTICIPANTE_NO_ENCONTRADO","message":"No se encontró el participante solicitado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/CRONOGRAMA_NO_ACTIVO 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"CRONOGRAMA_NO_ACTIVO","mensaje":"El cronograma «Plantilla» del participante está INACTIVO; solo se pueden registrar pausas sobre un cronograma ACTIVO."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/CRONOGRAMA_SIN_UNIDADES 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"CRONOGRAMA_SIN_UNIDADES","mensaje":"El cronograma «Plantilla» del participante no tiene unidades temporales, por lo que no tiene un rango de fechas."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/ERROR_CONSULTA_CRONOGRAMA_ASIGNADO 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_CONSULTA_CRONOGRAMA_ASIGNADO","mensaje":"No fue posible consultar el cronograma del participante en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/ERROR_REGISTRO_PAUSA 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_REGISTRO_PAUSA","mensaje":"No fue posible registrar la pausa administrativa en este momento. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/FECHA_INICIO_FUERA_RANGO 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"FECHA_INICIO_FUERA_RANGO","mensaje":"La fecha de inicio de la pausa debe estar entre el 08/12/2026 y el 08/12/2026, rango del cronograma «Plantilla» del participante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/FECHAS_PAUSA_INVALIDAS 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"FECHAS_PAUSA_INVALIDAS","mensaje":"La fecha de finalización de la pausa no puede ser anterior a la fecha de inicio."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/PARTICIPANTE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"PARTICIPANTE_NO_ENCONTRADO","mensaje":"El participante seleccionado no existe o no es un estudiante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/PAUSA_SOLAPADA 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"PAUSA_SOLAPADA","mensaje":"La pausa se solapa con la pausa registrada del 08/12/2026 al 08/12/2026."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativa/SIN_CRONOGRAMA_ASIGNADO 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"SIN_CRONOGRAMA_ASIGNADO","mensaje":"El participante no tiene un cronograma asignado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativaNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"message":"La pausa administrativa no fue encontrada para el usuario indicado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PausaAdministrativaSolapadaException 1`] = `
+{
+  "cuerpo": "{"message":"La pausa administrativa se solapa con una pausa previamente registrada para este usuario.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PerfilClinicoArbolInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","message":"El árbol debe estar asociado a una combinación válida de perfil clínico antes de ser publicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PerfilClinicoIncompletoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"PERFIL_CLINICO_INCOMPLETO","message":"No es posible inicializar la sesión en modalidad personalizada porque el perfil clínico del usuario está incompleto."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PerfilesIncompletosException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"PERFILES_INCOMPLETOS","message":"Existen participantes activos sin perfil clínico completo.","detalles":{"sin_perfil_completo":2}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/AUTOCONCESION_NO_PERMITIDA 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"AUTOCONCESION_NO_PERMITIDA","mensaje":"No puede concederse permisos a sí mismo."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/ERROR_PERSISTENCIA_PERMISOS 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_PERSISTENCIA_PERMISOS","mensaje":"No fue posible completar la operación sobre el permiso individual."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/PARAMETRO_INVALIDO 1`] = `
+{
+  "cuerpo": "{"status":400,"codigo":"PARAMETRO_INVALIDO","mensaje":"Los parámetros de la operación no son válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/PARTICIPANTE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"PARTICIPANTE_NO_ENCONTRADO","mensaje":"El participante seleccionado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/PERMISO_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"PERMISO_NO_ENCONTRADO","mensaje":"El permiso solicitado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/PERMISO_YA_REVOCADO 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"PERMISO_YA_REVOCADO","mensaje":"El permiso ya fue revocado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/PERMISO_YA_VIGENTE 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"PERMISO_YA_VIGENTE","mensaje":"Ya existe un permiso vigente con ese alcance."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/ROL_INVALIDO_PARA_OPERACION 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"ROL_INVALIDO_PARA_OPERACION","mensaje":"El usuario indicado no tiene un rol válido para esta operación."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PermisoIndividualException/VIGENCIA_INVALIDA 1`] = `
+{
+  "cuerpo": "{"status":422,"codigo":"VIGENCIA_INVALIDA","mensaje":"La fecha de fin de vigencia debe ser posterior al momento actual."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PersistenciaArbolConversacionalException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible gestionar el árbol conversacional en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de PublicacionEventoContenidoException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible generar el evento en este momento. Intente nuevamente más tarde.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RecursoContenidoActivoException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede modificar un recurso de un cronograma activo.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RecursoConversacionalNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"codigo":"RECURSO_NO_DISPONIBLE"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RecursoMultimediaNoAlmacenadoException 1`] = `
+{
+  "cuerpo": "{"message":"El archivo no existe en el almacenamiento autorizado o aún no terminó de subir.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RecursoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"El recurso de contenido no existe.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RecursoSinModuloDestinoException 1`] = `
+{
+  "cuerpo": "{"message":"El recurso debe tener al menos un módulo destino asignado.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RegistroAuditoriaException 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"codigo":"ERROR_REGISTRO_AUDITORIA","mensaje":"No fue posible registrar la acción en la bitácora de auditoría."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ReglaValidacionInvalidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","message":"La regla de validación contiene valores incoherentes."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ReglaValidacionNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"La regla de validación indicada no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RespuestaConversacionalNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":""}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de RespuestaUsuarioInvalida 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"dato de prueba","message":"dato de prueba"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/ERROR_CONSULTA_NARRATIVA 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_CONSULTA_NARRATIVA","mensaje":"No fue posible cargar la progresión narrativa individual del participante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/ERROR_CONSULTA_NOTIFICACIONES 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_CONSULTA_NOTIFICACIONES","mensaje":"No fue posible cargar el historial de interacción con notificaciones del participante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/ERROR_CONSULTA_SEGUIMIENTO 1`] = `
+{
+  "cuerpo": "{"status":500,"codigo":"ERROR_CONSULTA_SEGUIMIENTO","mensaje":"No fue posible consultar el seguimiento individual del participante."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/INCONSISTENCIA_PARTICIPANTE 1`] = `
+{
+  "cuerpo": "{"status":409,"codigo":"INCONSISTENCIA_PARTICIPANTE","mensaje":"No fue posible mostrar la información solicitada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/M05_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M05_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/M06_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M06_NO_DISPONIBLE","mensaje":"El módulo de gamificación no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/M07_NO_DISPONIBLE 1`] = `
+{
+  "cuerpo": "{"status":503,"codigo":"M07_NO_DISPONIBLE","mensaje":"El módulo de notificaciones no se encuentra disponible en este momento."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoIndividualException/PARTICIPANTE_NO_ENCONTRADO 1`] = `
+{
+  "cuerpo": "{"status":404,"codigo":"PARTICIPANTE_NO_ENCONTRADO","mensaje":"El participante seleccionado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"statusCode":503,"codigo":"SEGUIMIENTO_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no está disponible en este momento. No es posible construir la evolución temporal de indicadores. Intente nuevamente más tarde."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionActivaExistenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SESION_ACTIVA_EXISTENTE","message":"El usuario ya tiene una sesión conversacional activa o pausada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionConversacionalNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"SESION_NO_ENCONTRADA","message":"No se pudo recuperar el contenido del chat."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionErrorConfiguracionException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SESION_ERROR_CONFIGURACION","message":"La sesión de chat tiene un error de configuración del árbol conversacional."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionNoActivaException 1`] = `
+{
+  "cuerpo": "{"message":"No existe una sesión activa. Por favor, inicie sesión nuevamente.","error":"Unauthorized","statusCode":401}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 401,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionNoPausableException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SESION_NO_PAUSABLE","message":"La sesión conversacional no se puede pausar en su estado actual."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SesionNoReanudableException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SESION_NO_REANUDABLE","message":"La sesión conversacional no se puede reanudar en su estado actual."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SinAsignacionesVigentesException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SIN_ASIGNACIONES_VIGENTES","message":"No hay asignaciones de modalidad vigentes."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SinFlujoSosException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"SIN_FLUJO_SOS","message":"No hay un flujo SOS publicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SinParticipantesActivosException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"SIN_PARTICIPANTES_ACTIVOS","message":"No hay participantes activos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SinSesionConversacionalException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"SIN_SESION_CONVERSACIONAL","message":"No existe una sesión conversacional disponible para obtener el perfil clínico del usuario."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SolapamientoConLimiteException 1`] = `
+{
+  "cuerpo": "{"message":"dato de prueba","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SolapamientoUnidadTemporalException 1`] = `
+{
+  "cuerpo": "{"message":"Esta unidad temporal se solapa con otra unidad temporal existente en el cronograma","error":"Unprocessable Entity","statusCode":422}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SolicitudActualizacionVaciaException 1`] = `
+{
+  "cuerpo": "{"message":"Debe proporcionar al menos un campo para actualizar.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TiempoSosAgotadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"TIEMPO_AGOTADO","message":"Se agotó el tiempo máximo de la intervención SOS."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TipoEntradaIncompatibleException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"TIPO_ENTRADA_INCOMPATIBLE","message":"El tipo de respuesta del nodo no es compatible con la variable seleccionada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TipoNodoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"El tipo de nodo indicado no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TipoRecursoNoMultimediaException 1`] = `
+{
+  "cuerpo": "{"message":"Los recursos de texto no requieren una URL de subida.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionAutorreferenciadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"TRANSICION_AUTORREFERENCIADA","message":"El nodo destino no puede ser el mismo nodo de origen."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionConcurrenteException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"TRANSICION_CONCURRENTE","message":"Las asignaciones cambiaron durante la transición. Intente nuevamente."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionConversacionalNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","message":"La transición conversacional no existe en el flujo indicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionHaciaNodoInicialException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"TRANSICION_HACIA_NODO_INICIAL","message":"El nodo inicial no puede ser destino de una transición."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionPorDefectoDuplicadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"TRANSICION_POR_DEFECTO_DUPLICADA","message":"Este nodo ya tiene una transición para \\"cualquier otra respuesta\\"."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de TransicionesAfectadasException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"TRANSICIONES_AFECTADAS","message":"Al cambiar el tipo de respuesta, las transiciones de salida de este nodo dejan de tener sentido y deben eliminarse.","detalles":[]}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadConFlujoPublicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"UNIDAD_CON_FLUJO_PUBLICADO","message":"La unidad temporal tiene una conversación publicada y no se puede eliminar."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadConNodosFueraDeRangoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"UNIDAD_CON_NODOS_FUERA_DE_RANGO","message":"La conversación de la unidad usa hasta el día 2: la unidad no puede durar menos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadNoIniciadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"UNIDAD_NO_INICIADA","message":"Tu programa todavía no ha comenzado.","detalles":{"habilita_aprox":"2026-12-08T12:00:00.000Z"}}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadSoloGrupalException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"UNIDAD_SOLO_GRUPAL","message":"La unidad temporal solo aplica a la modalidad GRUPAL."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadTemporalFlujoNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"UNIDAD_TEMPORAL_NO_ENCONTRADA","message":"La unidad temporal del flujo no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadTemporalNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"message":"Unidad Temporal No encontrada","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadTemporalNoPerteneceACronogramaException 1`] = `
+{
+  "cuerpo": "{"statusCode":403,"message":"La unidad temporal especificada no pertenece al cronograma indicado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadesSinFlujoPublicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"UNIDADES_SIN_FLUJO_PUBLICADO","message":"Antes de activar el cronograma, publica la conversación de: ."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UnidadesTemporalesNoContinuasException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"UNIDADES_TEMPORALES_NO_CONTINUAS","message":"Entre «Unidad» (termina el 2026-12-08) y «Unidad» (empieza el 2026-12-08) quedan undefined días sin unidad. Cada unidad debe empezar el día siguiente a la fecha de fin de la anterior."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UsuarioAsociadoNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"No se encontró un usuario asociado al código de recuperación proporcionado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UsuarioMenorEdadException 1`] = `
+{
+  "cuerpo": "{"message":"El usuario debe tener al menos 18 años cumplidos.","error":"Bad Request","statusCode":400}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de UsuarioNoEncontradoException 1`] = `
+{
+  "cuerpo": "{"message":"No se encontró un usuario con el ID proporcionado.","error":"Not Found","statusCode":404}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ValidacionConsistenciaCronogramaException 1`] = `
+{
+  "cuerpo": "{"message":"No fue posible validar la consistencia del cronograma.","error":"Internal Server Error","statusCode":500}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de ValorClinicoInvalidoException 1`] = `
+{
+  "cuerpo": "{"statusCode":400,"error":"Bad Request","codigo":"VALOR_CLINICO_INVALIDO","message":"El perfil clínico contiene valores no válidos."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 400,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableDeshabilitadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"VARIABLE_DESHABILITADA","message":"La variable indicada está deshabilitada."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableDuplicadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"VARIABLE_DUPLICADA","message":"Ya existe una variable con ese código."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableEnUsoPublicadoException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","codigo":"VARIABLE_EN_USO_PUBLICADO","message":"No se puede deshabilitar: un flujo publicado tiene nodos que capturan esta variable."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableNoEncontradaException 1`] = `
+{
+  "cuerpo": "{"statusCode":404,"error":"Not Found","codigo":"VARIABLE_NO_ENCONTRADA","message":"La variable indicada no existe."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 404,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableNoValidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"VARIABLE_NO_VALIDA","message":"La variable indicada no existe en la taxonomía."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VariableNodoInvalidaException 1`] = `
+{
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"VARIABLE_NODO_INVALIDA","message":"La variable del nodo debe ser un objeto con un código válido; un nodo captura como máximo una variable."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 422,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VersionPersonalizadaDuplicadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"Ya existe esa versión para la combinación de perfil clínico."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VersionPersonalizadaNoClonableException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"Solo se puede crear una nueva versión desde un árbol publicado o archivado."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VersionSosDuplicadaException 1`] = `
+{
+  "cuerpo": "{"statusCode":409,"error":"Conflict","message":"Ya existe esa versión del flujo SOS."}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de VistaAgregadaNoDisponibleException 1`] = `
+{
+  "cuerpo": "{"id_cohorte":"cohorte","estado":"NO_DISPONIBLE","datos":null}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 503,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de contenidoCronogramadoEstadoInavilitadoParaEliminacionException 1`] = `
+{
+  "cuerpo": "{"message":"El contenido psicoeducativo se encuentra en estado dato de prueba y no puede ser eliminado.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de fallo-desconocido 1`] = `
+{
+  "cuerpo": "{"statusCode":500,"message":"Internal server error"}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 500,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de unidadTemporalConContenidoException 1`] = `
+{
+  "cuerpo": "{"message":"La unidad temporal tiene contenidos asociados y no puede ser eliminada.","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de unidadTemporalEnEjecucionException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede actualizar la unidad temporal porque ya se encuentra en ejecución ","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de unidadTemporalFinalizadaException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede modificar la unidad temporal porque ya se encuentra finalizada o activa. Por favor, verifique las fechas de inicio y fin de la unidad temporal antes de intentar modificarla.","error":"Forbidden","statusCode":403}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 403,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de unidadTemporalUsadaPorUsuariosException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede actualizar la unidad temporal usada por usuarios ","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;
+
+exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de unidadTemporalUtilizadaPorUsuariosException 1`] = `
+{
+  "cuerpo": "{"message":"No se puede eliminar la unidad temporal porque ya ha sido utilizada por usuarios","error":"Conflict","statusCode":409}",
+  "reintento": undefined,
+  "solicitud": undefined,
+  "status": 409,
+}
+`;

@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import { SeguimientoIndividualException } from '../exceptions/seguimiento-individual.exception';
 import { SeguimientoIndividualService } from './seguimiento-individual.service';
@@ -123,8 +124,8 @@ describe('SeguimientoIndividualService', () => {
         }
       })();
       expect(error).toBeInstanceOf(SeguimientoIndividualException);
-      expect(error?.getStatus()).toBe(409);
-      expect(error?.getResponse()).toEqual({
+      expect(comoHttpException(error)?.getStatus()).toBe(409);
+      expect(comoHttpException(error)?.getResponse()).toEqual({
         status: 409,
         codigo: 'INCONSISTENCIA_PARTICIPANTE',
         mensaje: 'No fue posible mostrar la información solicitada.',

@@ -1,7 +1,9 @@
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
-export class CronogramaNoActivoException extends UnprocessableEntityException {
+export class CronogramaNoActivoException extends ExcepcionDominio {
+  readonly tipo = 'NO_PROCESABLE' as const;
+
   constructor() {
-    super('El cronograma está activo.');
+    super('El cronograma está activo.', 'CRONOGRAMA_NO_ACTIVO');
   }
 }

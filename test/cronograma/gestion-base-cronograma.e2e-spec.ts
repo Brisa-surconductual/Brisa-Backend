@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -65,6 +66,7 @@ describe('Cronograma base - HTTP, roles, sesión y CSRF', () => {
       })
       .compile();
     app = module.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

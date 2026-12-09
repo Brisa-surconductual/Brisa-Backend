@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { SIN_FLUJOS } from '../../../domain/repositories/activacion-cronograma.repository';
 import { UnidadTemporal } from '../../../domain/entities/unidad-temporal.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
@@ -149,7 +150,12 @@ describe('Unidad con conversación del chat', () => {
     const { useCase, unidades } = actualizar(EstadoCronograma.INACTIVO);
 
     await expect(
-      useCase.execute({ idUnidadTemporal: 'u3', fecha_fin: dia('2030-01-24') }),
+      rechazoHttp(
+        useCase.execute({
+          idUnidadTemporal: 'u3',
+          fecha_fin: dia('2030-01-24'),
+        }),
+      ),
     ).rejects.toMatchObject({
       status: 409,
       response: { codigo: 'UNIDAD_CON_NODOS_FUERA_DE_RANGO' },
@@ -166,7 +172,7 @@ describe('Unidad con conversación del chat', () => {
     const { useCase, unidades } = eliminar(EstadoCronograma.INACTIVO);
 
     await expect(
-      useCase.execute({ idUnidadTemporal: 'u3' }),
+      rechazoHttp(useCase.execute({ idUnidadTemporal: 'u3' })),
     ).rejects.toMatchObject({
       status: 409,
       response: { codigo: 'UNIDAD_CON_FLUJO_PUBLICADO' },

@@ -8,10 +8,12 @@ import {
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
 import { isUUID } from 'class-validator';
 import type { Response } from 'express';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
+import { cuerpoErrorDominio } from '../../../../shared/presentation/filters/excepciones-global.filter';
 import { CsrfTokenInvalidoException } from '../../../usuarios/domain/exeption/csrf-token-invalido.exception';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { VENTANA_REPORTES_CLIENTE_SEGUNDOS } from '../../application/errores-conversacionales';
-import { DomainException } from '../../domain/exceptions/domain.exception';
 import { UnidadNoIniciadaException } from '../../domain/exceptions/unidad.exceptions';
 import { RespuestaUsuarioInvalida } from '../../domain/exceptions/respuesta.exceptions';
 import { RegistroErroresConversacionalesRepository } from '../../domain/repositories/registro-errores-conversacionales.repository';
@@ -20,10 +22,7 @@ import {
   esCodigoConversacional,
   mensajeErrorConversacional,
 } from './catalogo-errores-conversacionales';
-import {
-  DomainExceptionFilter,
-  HTTP_ERRORES_DOMINIO,
-} from './domain-exception.filter';
+import { serializarExcepcionChat } from './contrato-excepciones';
 
 type Contrato =
   | 'iniciar'
@@ -79,7 +78,6 @@ function uuid(valor: unknown): string | null {
 
 @Catch()
 export class ErrorConversacionalFilter implements ExceptionFilter {
-  private readonly dominio = new DomainExceptionFilter();
   private readonly logger = new Logger(ErrorConversacionalFilter.name);
 
   constructor(
@@ -94,9 +92,7 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
       .getRequest<AuthenticatedSessionRequest>();
     const contrato = contratoConversacional(solicitud);
     if (contrato === null) {
-      if (error instanceof DomainException) this.dominio.catch(error, host);
-      else
-        new BaseExceptionFilter(this.adaptador.httpAdapter).catch(error, host);
+      new BaseExceptionFilter(this.adaptador.httpAdapter).catch(error, host);
       return;
     }
 
@@ -135,22 +131,19 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
   }
 
   private clasificar(error: unknown, contrato: Contrato) {
-    const status =
-      error instanceof DomainException
-        ? HTTP_ERRORES_DOMINIO[error.tipo].statusCode
-        : error instanceof HttpException
-          ? error.getStatus()
-          : 500;
+    const status = estadoErrorHttp(error);
     const statusCode = status >= 400 && status <= 599 ? status : 500;
-    const cuerpo = error instanceof HttpException ? error.getResponse() : null;
+    const cuerpo =
+      error instanceof ExcepcionDominio
+        ? cuerpoErrorDominio(error, [serializarExcepcionChat])
+        : error instanceof HttpException
+          ? error.getResponse()
+          : null;
     const datos =
       typeof cuerpo === 'object' && cuerpo !== null
         ? (cuerpo as { codigo?: unknown; campo?: unknown })
         : {};
-    const codigoInterno =
-      error instanceof DomainException ? error.codigo : datos.codigo;
-
-    let codigo = esCodigoConversacional(codigoInterno) ? codigoInterno : null;
+    let codigo = esCodigoConversacional(datos.codigo) ? datos.codigo : null;
     if (error instanceof CsrfTokenInvalidoException) codigo = 'CSRF_INVALIDO';
     else if (
       codigo === null &&

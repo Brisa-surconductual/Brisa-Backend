@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -15,7 +16,7 @@ import {
   permisoIndividualPrueba,
   autenticarPrueba,
 } from '../../support/testing/auditoria-consulta.fixture';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { TrazabilidadSesionController } from './trazabilidad-sesion.controller';
 
 const idSesion = '00000000-0000-4000-8000-000000000001';
@@ -50,6 +51,7 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [TrazabilidadSesionController],
       providers: [
+        registroErroresConversacionalesPrueba,
         RolesGuard,
         auditoria.provider,
         ...permiso.providers,
@@ -60,6 +62,7 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
       .useValue({ canActivate: autenticarPrueba })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -67,7 +70,6 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
         transform: true,
       }),
     );
-    instalarFiltroConversacionalPrueba(app);
     await app.init();
   });
   beforeEach(() => {

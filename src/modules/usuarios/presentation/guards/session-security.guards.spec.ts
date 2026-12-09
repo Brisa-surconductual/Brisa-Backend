@@ -1,3 +1,7 @@
+import {
+  operacionHttp,
+  rechazoHttp,
+} from '../../../../../test/support/excepciones-http';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SessionConfig } from '../../application/ports/session-config';
@@ -89,7 +93,7 @@ describe('Seguridad HTTP de sesiones PWA', () => {
       const request = crearRequest();
 
       await expect(
-        crearAuthGuard().canActivate(crearContexto(request)),
+        rechazoHttp(crearAuthGuard().canActivate(crearContexto(request))),
       ).rejects.toMatchObject({ status: 401 });
       expect(sesionRepository.buscarActivaPorTokenHash).not.toHaveBeenCalled();
     });
@@ -103,7 +107,7 @@ describe('Seguridad HTTP de sesiones PWA', () => {
       sesionRepository.cerrarActiva.mockResolvedValue(true);
 
       await expect(
-        crearAuthGuard().canActivate(crearContexto(request)),
+        rechazoHttp(crearAuthGuard().canActivate(crearContexto(request))),
       ).rejects.toMatchObject({ status: 401 });
 
       expect(sesionRepository.cerrarActiva).toHaveBeenCalledWith(
@@ -142,7 +146,9 @@ describe('Seguridad HTTP de sesiones PWA', () => {
       tokenHasher.compare.mockResolvedValue(false);
 
       await expect(
-        new CsrfSessionGuard(tokenHasher).canActivate(crearContexto(request)),
+        rechazoHttp(
+          new CsrfSessionGuard(tokenHasher).canActivate(crearContexto(request)),
+        ),
       ).rejects.toMatchObject({ status: 403 });
     });
   });
@@ -158,8 +164,10 @@ describe('Seguridad HTTP de sesiones PWA', () => {
         getAllAndOverride: jest.fn().mockReturnValue([AlcanceSesion.COMPLETA]),
       } as unknown as Reflector;
 
-      expect(() =>
-        new SessionScopeGuard(reflector).canActivate(crearContexto(request)),
+      expect(
+        operacionHttp(() =>
+          new SessionScopeGuard(reflector).canActivate(crearContexto(request)),
+        ),
       ).toThrow(expect.objectContaining({ status: 403 }));
       expect(reflector.getAllAndOverride).toHaveBeenCalledWith(
         ALCANCES_SESION_KEY,

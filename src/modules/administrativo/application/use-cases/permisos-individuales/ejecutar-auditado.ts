@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 import type { Prisma } from '@prisma/client';
 import { AdministrativoDomainException } from '../../../domain/exceptions/domain.exception';
 import type { AccionAuditable } from '../../../domain/results/accion-auditable';
@@ -17,9 +17,9 @@ export function ejecutarPermisoAuditado<T>(
   operacion: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return auditoria.ejecutar(ctx, accion, operacion).catch((error: unknown) => {
-    if (error instanceof HttpException) throw error;
     if (error instanceof AdministrativoDomainException)
       throw PermisoIndividualException.desdeDominio(error);
+    if (error instanceof ExcepcionDominio) throw error;
     throw new PermisoIndividualException('ERROR_PERSISTENCIA_PERMISOS', {
       cause: error,
     });

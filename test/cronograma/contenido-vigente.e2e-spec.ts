@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { createHash } from 'crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -54,6 +55,7 @@ describe('Cronograma - contenido vigente interno (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

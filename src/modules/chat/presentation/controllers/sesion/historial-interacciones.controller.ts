@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import {
   Controller,
   Get,
@@ -14,6 +16,7 @@ import { IdUsuarioSesion } from '../../decorators/id-usuario-sesion.decorator';
 
 /** RF-31 / RF-32: historial reciente de la sesión (solo lectura, sin CSRF). */
 @Controller('/chat/sesiones')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoEstudiante()
 export class HistorialInteraccionesController {
   constructor(

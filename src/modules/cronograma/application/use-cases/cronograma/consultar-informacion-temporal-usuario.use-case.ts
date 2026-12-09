@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { ConsultaInformacionTemporalException } from '../../../domain/exeption/cronograma/consulta-informacion-temporal.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { ConsultaInformacionTemporalException } from '../../ports/consulta-informacion-temporal.exception';
 import { InformacionTemporalUsuarioRepository } from '../../../domain/repositories/informacion-temporal-usuario.repository';
 import { InformacionTemporalUsuarioDtoResponse } from '../../dto/informacionTemporal/informacion-temporal-usuario.dto-response';
 
@@ -21,11 +22,11 @@ export class ConsultarInformacionTemporalUsuarioUseCase {
 
       return InformacionTemporalUsuarioDtoResponse.crear(informacion);
     } catch (error: unknown) {
-      if (error instanceof HttpException) {
+      if (error instanceof ExcepcionDominio) {
         throw error;
       }
 
-      throw new ConsultaInformacionTemporalException();
+      throw new ConsultaInformacionTemporalException(error);
     }
   }
 }

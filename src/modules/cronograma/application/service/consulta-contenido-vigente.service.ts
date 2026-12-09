@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { ConsultaContenidoVigenteException } from '../../domain/exeption/contenido/consulta-contenido-vigente.exception';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { ConsultaContenidoVigenteException } from '../ports/consulta-contenido-vigente.exception';
 import { ModuloConsultaContenidoNoAutorizadoException } from '../../domain/exeption/modulo/modulo-consulta-contenido-no-autorizado.exception';
 import { ModuloSistemaRepository } from '../../domain/repositories/modulo-sistema.repository';
 import { ContenidoVigenteDtoResponse } from '../dto/contenidoVigente/contenido-vigente.dto-response';
@@ -42,8 +43,8 @@ export class ConsultaContenidoVigenteService extends ConsultaContenidoVigentePor
 
       return await this.consultarContenido.execute(idUsuario);
     } catch (error: unknown) {
-      if (error instanceof HttpException) throw error;
-      throw new ConsultaContenidoVigenteException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ConsultaContenidoVigenteException(error);
     }
   }
 }

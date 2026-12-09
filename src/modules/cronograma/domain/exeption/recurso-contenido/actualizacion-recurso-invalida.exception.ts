@@ -1,9 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
-export class ActualizacionRecursoInvalidaException extends BadRequestException {
+export class ActualizacionRecursoInvalidaException extends ExcepcionDominio {
+  readonly tipo = 'SOLICITUD_INVALIDA' as const;
+
   constructor(
     mensaje = 'Los campos de actualización del recurso no son válidos.',
   ) {
-    super(mensaje);
+    super(mensaje, 'ACTUALIZACION_RECURSO_INVALIDA');
   }
 }

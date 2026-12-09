@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../support/excepciones-http';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
@@ -167,7 +168,7 @@ conPostgres('RF-39 desde el cierre de sesión hasta M05', () => {
     );
 
     await expect(
-      abortar.execute(sesion, usuario, respuesta),
+      rechazoHttp(abortar.execute(sesion, usuario, respuesta)),
     ).rejects.toMatchObject({ status: 500 });
     await expect(buscar(sesion)).resolves.toEqual([]);
     await expect(

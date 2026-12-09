@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { randomUUID } from 'node:crypto';
 import { PasoConversacional } from '../ports/estado-conversacional.port';
 import { EstadoConversacionalService } from './estado-conversacional.service';
@@ -59,7 +60,9 @@ describe('EstadoConversacionalService', () => {
   it('devuelve 422 si el historial no es consistente', async () => {
     const tx = transaccion();
     tx.validarHistorial.mockResolvedValue(false);
-    await expect(servicio.registrarPaso(tx, paso)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(servicio.registrarPaso(tx, paso)),
+    ).rejects.toMatchObject({
       status: 422,
       response: { codigo: 'HISTORIAL_INCONSISTENTE' },
     });

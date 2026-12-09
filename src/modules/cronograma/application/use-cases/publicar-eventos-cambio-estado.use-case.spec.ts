@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { ContenidoEstadoPendiente } from '../../domain/entities/contenido-estado-pendiente.entity';
 import { EventoContenido } from '../../domain/entities/evento-contenido.entity';
 import { EstadoContenido } from '../../domain/enums/estado-contenido.enum';
@@ -98,7 +99,9 @@ describe('PublicarEventosCambioEstadoUseCase (RF-15)', () => {
     expect(publisher.publicar).not.toHaveBeenCalled();
     expect(resultado.eventos_duplicados).toBe(1);
     expect(resultado.eventos_publicados).toBe(0);
-    expect(new EventoContenidoDuplicadoException().getStatus()).toBe(409);
+    expect(
+      comoHttpException(new EventoContenidoDuplicadoException()).getStatus(),
+    ).toBe(409);
   });
 
   it('omite una regresión inválida sin bloquear los demás contenidos', async () => {

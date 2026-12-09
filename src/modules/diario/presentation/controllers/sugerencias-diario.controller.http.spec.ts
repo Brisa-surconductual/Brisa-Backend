@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import { type INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
@@ -130,6 +131,7 @@ describe('Sugerencias del Diario', () => {
       ],
     }).compile();
     app = modulo.createNestApplication<INestApplication<Server>>();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({

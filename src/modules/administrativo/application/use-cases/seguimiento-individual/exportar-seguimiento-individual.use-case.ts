@@ -1,4 +1,5 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   accionExportacionIndividual,
   type FilaExportacionIndividual,
@@ -125,8 +126,9 @@ export class ExportarSeguimientoIndividualUseCase {
       // 4xx y M05 caído se informan tal cual; cualquier otro fallo (incluida la
       // auditoría) aborta la exportación sin enviar el archivo.
       if (
-        error instanceof HttpException &&
-        (error.getStatus() < 500 || error.getStatus() === 503)
+        error instanceof ExcepcionDominio &&
+        ((error.tipo !== 'FALLO_INTERNO' && error.tipo !== 'NO_DISPONIBLE') ||
+          error.tipo === 'NO_DISPONIBLE')
       )
         throw error;
       throw new ExportacionIndividualException('EXPORTACION_ABORTADA', {

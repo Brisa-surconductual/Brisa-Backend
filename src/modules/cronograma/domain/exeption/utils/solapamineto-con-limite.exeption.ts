@@ -1,8 +1,9 @@
-import { ConflictException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
+export class SolapamientoConLimiteException extends ExcepcionDominio {
+  readonly tipo = 'CONFLICTO' as const;
 
-export class SolapamientoConLimiteException extends ConflictException {
   constructor(mensaje: string) {
-    super(mensaje);
+    super(mensaje, 'SOLAPAMIENTO_CON_LIMITE');
   }
 }

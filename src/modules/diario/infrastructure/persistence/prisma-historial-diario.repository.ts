@@ -1,3 +1,4 @@
+import { HistorialDiarioNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
@@ -94,7 +95,9 @@ export class PrismaHistorialDiarioRepository implements HistorialDiarioRepositor
 
 // DR002: estado emocional inexistente; DR010: parámetros rechazados por la
 // función. Cualquier otro fallo es técnico y conserva su causa.
-function traducir(error: unknown): HistorialDiarioException {
+function traducir(
+  error: unknown,
+): HistorialDiarioException | HistorialDiarioNoDisponibleException {
   let codigo: unknown;
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -112,7 +115,5 @@ function traducir(error: unknown): HistorialDiarioException {
     return new HistorialDiarioException('DIARIO_CONSULTA_INVALIDA', {
       cause: error,
     });
-  return new HistorialDiarioException('DIARIO_HISTORIAL_NO_DISPONIBLE', {
-    cause: error,
-  });
+  return new HistorialDiarioNoDisponibleException(error);
 }

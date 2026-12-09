@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { createHash } from 'crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -80,6 +81,7 @@ describe('Contenido vigente - sesiones PWA de estudiante y administrativo (e2e)'
       .compile();
 
     app = fixture.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({

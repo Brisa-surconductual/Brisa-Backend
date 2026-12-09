@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import {
   DeleteObjectCommand,
   HeadObjectCommand,
@@ -95,10 +96,12 @@ describe('S3AlmacenamientoRecursosAdapter', () => {
   it('rechaza una eliminación fuera del contenido sin contactar AWS', async () => {
     const send = jest.spyOn(s3, 'send');
     await expect(
-      adapter.eliminarObjeto({
-        idContenido,
-        claveAlmacenamiento: 'otra/clave',
-      }),
+      rechazoHttp(
+        adapter.eliminarObjeto({
+          idContenido,
+          claveAlmacenamiento: 'otra/clave',
+        }),
+      ),
     ).rejects.toMatchObject({ status: 503 });
     expect(send).not.toHaveBeenCalled();
   });
@@ -113,10 +116,12 @@ describe('S3AlmacenamientoRecursosAdapter', () => {
     });
     expect(send).toHaveBeenCalledTimes(1);
     await expect(
-      adapter.eliminarObjeto({
-        idContenido: contenidoConLetras,
-        claveAlmacenamiento: `${clave}/archivo`,
-      }),
+      rechazoHttp(
+        adapter.eliminarObjeto({
+          idContenido: contenidoConLetras,
+          claveAlmacenamiento: `${clave}/archivo`,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 503 });
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -139,12 +144,14 @@ describe('S3AlmacenamientoRecursosAdapter', () => {
     delete process.env.AWS_S3_BUCKET;
 
     await expect(
-      adapter.crearUrlSubida({
-        idContenido,
-        tipoRecurso: TipoRecurso.IMAGEN,
-        mimeType: 'image/png',
-        tamanoBytes: 1024,
-      }),
+      rechazoHttp(
+        adapter.crearUrlSubida({
+          idContenido,
+          tipoRecurso: TipoRecurso.IMAGEN,
+          mimeType: 'image/png',
+          tamanoBytes: 1024,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 503 });
   });
 

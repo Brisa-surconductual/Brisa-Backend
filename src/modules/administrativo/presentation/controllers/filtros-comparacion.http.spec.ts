@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -206,6 +207,7 @@ describe('RF-135 y RF-143 por HTTP', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

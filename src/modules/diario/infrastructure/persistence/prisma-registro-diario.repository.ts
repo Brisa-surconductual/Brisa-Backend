@@ -1,3 +1,4 @@
+import { RegistroDiarioNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
@@ -68,7 +69,10 @@ export class PrismaRegistroDiarioRepository implements RegistroDiarioRepository 
       throw new RegistroDiarioException('DIARIO_CONSENTIMIENTO_NO_VIGENTE');
     }
     if (fila.version === null) {
-      throw new RegistroDiarioException('DIARIO_CATALOGO_NO_VIGENTE');
+      throw new RegistroDiarioNoDisponibleException(
+        'DIARIO_CATALOGO_NO_VIGENTE',
+        undefined,
+      );
     }
     return { version: fila.version, items: fila.items };
   }
@@ -98,7 +102,10 @@ export class PrismaRegistroDiarioRepository implements RegistroDiarioRepository 
         limite: fila.limite,
       });
     }
-    throw new RegistroDiarioException('DIARIO_NO_DISPONIBLE');
+    throw new RegistroDiarioNoDisponibleException(
+      'DIARIO_NO_DISPONIBLE',
+      undefined,
+    );
   }
 
   private async consultar<T>(consulta: Prisma.Sql): Promise<T[]> {
@@ -115,6 +122,12 @@ export class PrismaRegistroDiarioRepository implements RegistroDiarioRepository 
         const estado = adaptador?.cause?.originalCode ?? cause.meta?.code;
         if (typeof estado === 'string')
           codigo = ERROR_POR_SQLSTATE.get(estado) ?? codigo;
+      }
+      if (
+        codigo === 'DIARIO_NO_DISPONIBLE' ||
+        codigo === 'DIARIO_CATALOGO_NO_VIGENTE'
+      ) {
+        throw new RegistroDiarioNoDisponibleException(codigo, cause);
       }
       throw new RegistroDiarioException(codigo, undefined, { cause });
     }

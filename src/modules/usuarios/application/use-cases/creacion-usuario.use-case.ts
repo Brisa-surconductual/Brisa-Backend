@@ -60,7 +60,7 @@ export class CreacionUsuarioUseCase {
       await this.consentimientosRepository.obtenerIdConsitimientoVigente();
 
     if (!idConsentimiento) {
-      throw new Error('No se encontró un consentimiento vigente');
+      throw new ConsentimientoVigenteNoConfiguradoException();
     }
 
     const usuario = Usuario.crearEstudiante(correo, hash, idConsentimiento);
@@ -102,3 +102,4 @@ export class CreacionUsuarioUseCase {
     };
   }
 }
+import { ConsentimientoVigenteNoConfiguradoException } from '../ports/consentimiento-vigente-no-configurado.exception';

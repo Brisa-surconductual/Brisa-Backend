@@ -8,7 +8,7 @@ import type {
   DatosCohorte,
 } from '../../domain/entities/cohorte/cohorte.entity';
 import type { CohorteConsultada } from '../../domain/results/cohorte-consultada';
-import { errorSqlPrisma } from '../expetions/error-sql-prisma';
+import { errorSqlPrisma } from './error-sql-prisma';
 
 type FilaCohorte = Omit<Cohorte, 'fecha_actualizacion'> & {
   fecha_actualizacion: Date;
@@ -178,7 +178,7 @@ export class PrismaCohortesRepository implements CohortesRepository {
       if (db && typeof db.mensaje === 'string') {
         for (const [token, [estado, codigo]] of Object.entries(ERRORES_SQL)) {
           if (estado === db.estado && db.mensaje.includes(token))
-            throw new CohorteException(codigo);
+            throw new CohorteException(codigo).conCausa(error);
         }
       }
       throw new CohorteException(codigoFallo, error);

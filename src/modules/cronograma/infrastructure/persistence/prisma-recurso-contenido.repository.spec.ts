@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Prisma } from '@prisma/client';
 import { RecursoContenido } from '../../domain/entities/recurso-contenido.entity';
 import { TipoRecurso } from '../../domain/enums/tipo-recurso.enum';
@@ -73,7 +74,12 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
     tx.modulos_sistema.findMany.mockResolvedValue([{ id_modulo: idModuloUno }]);
 
     await expect(
-      repository.crearConModulosDestino(recurso(), [idModuloUno, idModuloDos]),
+      rechazoHttp(
+        repository.crearConModulosDestino(recurso(), [
+          idModuloUno,
+          idModuloDos,
+        ]),
+      ),
     ).rejects.toMatchObject({ status: 404 });
     expect(tx.recursos_contenido.create.mock.calls).toHaveLength(0);
     expect(tx.recursos_modulos_destino.createMany.mock.calls).toHaveLength(0);
@@ -86,7 +92,7 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
     });
 
     await expect(
-      repository.crearConModulosDestino(recurso(), [idModuloUno]),
+      rechazoHttp(repository.crearConModulosDestino(recurso(), [idModuloUno])),
     ).rejects.toMatchObject({
       status: 409,
       message: 'El orden del bloque ya está asignado dentro del contenido.',
@@ -107,7 +113,7 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
     });
 
     await expect(
-      repository.crearConModulosDestino(recurso(), [idModuloUno]),
+      rechazoHttp(repository.crearConModulosDestino(recurso(), [idModuloUno])),
     ).rejects.toMatchObject({
       status: 400,
       message: 'El recurso debe tener al menos un módulo destino asignado.',
@@ -121,7 +127,7 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
     });
 
     await expect(
-      repository.crearConModulosDestino(recurso(), [idModuloUno]),
+      rechazoHttp(repository.crearConModulosDestino(recurso(), [idModuloUno])),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -167,7 +173,7 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
 
   it('rechaza un orden parcial o con recursos ajenos', async () => {
     await expect(
-      repository.reordenar(idContenido, [idRecurso]),
+      rechazoHttp(repository.reordenar(idContenido, [idRecurso])),
     ).rejects.toMatchObject({ status: 400 });
     expect(tx.recursos_contenido.update.mock.calls).toHaveLength(0);
   });
@@ -178,16 +184,20 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
       id_contenido_cronograma: idContenido,
     });
     await expect(
-      repository.actualizar(idRecurso, { textoContenido: 'Nuevo' }),
+      rechazoHttp(
+        repository.actualizar(idRecurso, { textoContenido: 'Nuevo' }),
+      ),
     ).rejects.toMatchObject({ status: 403 });
-    await expect(repository.eliminar(idRecurso)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.eliminar(idRecurso)),
+    ).rejects.toMatchObject({
       status: 403,
     });
     await expect(
-      repository.crearConModulosDestino(recurso(), [idModuloUno]),
+      rechazoHttp(repository.crearConModulosDestino(recurso(), [idModuloUno])),
     ).rejects.toMatchObject({ status: 403 });
     await expect(
-      repository.reordenar(idContenido, [idRecurso, idModuloDos]),
+      rechazoHttp(repository.reordenar(idContenido, [idRecurso, idModuloDos])),
     ).rejects.toMatchObject({ status: 403 });
     expect(tx.recursos_contenido.update).not.toHaveBeenCalled();
     expect(tx.recursos_contenido.delete).not.toHaveBeenCalled();
@@ -195,7 +205,9 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
 
   it('devuelve 404 para un recurso inexistente', async () => {
     tx.recursos_contenido.findUnique.mockResolvedValue(null);
-    await expect(repository.eliminar(idRecurso)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.eliminar(idRecurso)),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -223,11 +235,13 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
   it('impide dejar recursos sin destinos o con destinos inactivos', async () => {
     tx.recursos_contenido.findUnique.mockResolvedValue(recursoPrisma());
     await expect(
-      repository.actualizar(idRecurso, { idModulos: [] }),
+      rechazoHttp(repository.actualizar(idRecurso, { idModulos: [] })),
     ).rejects.toMatchObject({ status: 400 });
     tx.modulos_sistema.count.mockResolvedValue(0);
     await expect(
-      repository.actualizar(idRecurso, { idModulos: [idModuloUno] }),
+      rechazoHttp(
+        repository.actualizar(idRecurso, { idModulos: [idModuloUno] }),
+      ),
     ).rejects.toMatchObject({ status: 404 });
     expect(tx.recursos_modulos_destino.deleteMany).not.toHaveBeenCalled();
   });
@@ -255,7 +269,9 @@ describe('PrismaRecursoContenidoRepository (RF-153/RF-154)', () => {
     'traduce conflictos de archivo y concurrencia a 409: %p',
     async (error) => {
       prisma.$transaction.mockRejectedValue(error);
-      await expect(repository.eliminar(idRecurso)).rejects.toMatchObject({
+      await expect(
+        rechazoHttp(repository.eliminar(idRecurso)),
+      ).rejects.toMatchObject({
         status: 409,
       });
     },

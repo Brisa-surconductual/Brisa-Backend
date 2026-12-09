@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
 import { UsersModule } from '../usuarios/users.module';
@@ -28,7 +27,7 @@ import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/
       provide: EventosDiarioChatPort,
       useClass: PrismaEventosDiarioChatAdapter,
     },
-    { provide: APP_FILTER, useClass: ErrorConversacionalFilter },
+    ErrorConversacionalFilter,
   ],
   exports: [
     ConsultarPublicadoPersonalizadoUseCase,

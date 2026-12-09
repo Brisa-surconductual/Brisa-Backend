@@ -1,5 +1,5 @@
 import { ModuloSistema } from '../../domain/entities/modulo-sistema.entity';
-import { ConsultaContenidoVigenteException } from '../../domain/exeption/contenido/consulta-contenido-vigente.exception';
+import { ConsultaContenidoVigenteException } from '../ports/consulta-contenido-vigente.exception';
 import { CronogramaUsuarioNoAsignadoException } from '../../domain/exeption/cronograma/cronograma-usuario-no-asignado.exception';
 import { ModuloConsultaContenidoNoAutorizadoException } from '../../domain/exeption/modulo/modulo-consulta-contenido-no-autorizado.exception';
 import { ContenidoVigenteUsuarioRepository } from '../../domain/repositories/contenido-vigente-usuario.repository';

@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import {
   Body,
   Controller,
@@ -29,6 +31,7 @@ class ReportarErrorClienteDto {
 }
 
 @Controller('/chat')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoEstudiante()
 export class ErroresClienteChatController {
   constructor(private readonly reportar: ReportarErrorConversacionalUseCase) {}

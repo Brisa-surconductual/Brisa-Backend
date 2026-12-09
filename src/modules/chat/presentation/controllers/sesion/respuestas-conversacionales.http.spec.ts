@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -35,7 +36,7 @@ import { OperadorCondicion as Op } from '../../../domain/enums/operador-condicio
 import { TipoDatoValidacion as Dato } from '../../../domain/enums/tipo-dato-validacion-enum';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import { FormatoRespuestaAdapter } from '../../../infrastructure/validation/formato-respuesta.adapter';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { RespuestasConversacionalesController } from './respuestas-conversacionales.controller';
 import { SesionConversacional } from '../../../domain/entities/sesion/sesion-conversacional.entity';
 
@@ -101,6 +102,7 @@ describe('RF-30 POST respuestas (HTTP)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [RespuestasConversacionalesController],
       providers: [
+        registroErroresConversacionalesPrueba,
         ProcesarRespuestaUseCase,
         EstadoConversacionalService,
         HabilitacionNodoService,
@@ -124,6 +126,7 @@ describe('RF-30 POST respuestas (HTTP)', () => {
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -131,7 +134,6 @@ describe('RF-30 POST respuestas (HTTP)', () => {
         transform: true,
       }),
     );
-    instalarFiltroConversacionalPrueba(app);
     await app.init();
   });
   beforeEach(() => {

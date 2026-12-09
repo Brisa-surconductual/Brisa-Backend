@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { RegistroAuditoria } from '../../../domain/entities/auditoria/registro-auditoria.entity';
@@ -109,8 +110,8 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
   const registros = () => insertar.mock.calls.map(([, registro]) => registro);
   const errorDe = async (promesa: Promise<unknown>) => {
     const error = await promesa.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(HttpException);
-    const http = error as HttpException;
+    expect(comoHttpException(error)).toBeInstanceOf(HttpException);
+    const http = comoHttpException(error);
     return { status: http.getStatus(), cuerpo: http.getResponse() };
   };
 

@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../test/support/excepciones-http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
@@ -81,6 +82,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
       ],
     }).compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
   });
 

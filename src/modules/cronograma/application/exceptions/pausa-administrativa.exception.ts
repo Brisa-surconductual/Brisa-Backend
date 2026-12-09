@@ -1,4 +1,7 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 import { MotivoPausaNoDisponible } from '../../domain/enums/motivo-pausa-no-disponible.enum';
 
 export type CodigoErrorPausaAdministrativa =
@@ -50,20 +53,20 @@ export function mensajeCronogramaNoDisponible(
  * Errores del registro de pausas administrativas y de la consulta del
  * cronograma asignado (RF-22B), con sobre `{ status, codigo, mensaje }`.
  */
-export class PausaAdministrativaException extends HttpException {
+export class PausaAdministrativaException extends ExcepcionDominio {
   private constructor(
     readonly codigo: CodigoErrorPausaAdministrativa,
-    status: number,
+    readonly tipo: TipoErrorDominio,
     mensaje: string,
     cause?: unknown,
   ) {
-    super({ status, codigo, mensaje }, status, { cause });
+    super(mensaje, codigo, undefined, { cause });
   }
 
   static participanteNoEncontrado(): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'PARTICIPANTE_NO_ENCONTRADO',
-      404,
+      'NO_ENCONTRADO',
       'El participante seleccionado no existe o no es un estudiante.',
     );
   }
@@ -71,7 +74,7 @@ export class PausaAdministrativaException extends HttpException {
   static sinCronogramaAsignado(): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'SIN_CRONOGRAMA_ASIGNADO',
-      422,
+      'NO_PROCESABLE',
       mensajeCronogramaNoDisponible(
         MotivoPausaNoDisponible.SIN_CRONOGRAMA_ASIGNADO,
         null,
@@ -85,7 +88,7 @@ export class PausaAdministrativaException extends HttpException {
   ): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'CRONOGRAMA_NO_ACTIVO',
-      422,
+      'NO_PROCESABLE',
       mensajeCronogramaNoDisponible(
         MotivoPausaNoDisponible.CRONOGRAMA_NO_ACTIVO,
         { nombreCronograma, estadoCronograma: estado },
@@ -98,7 +101,7 @@ export class PausaAdministrativaException extends HttpException {
   ): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'CRONOGRAMA_SIN_UNIDADES',
-      422,
+      'NO_PROCESABLE',
       mensajeCronogramaNoDisponible(
         MotivoPausaNoDisponible.CRONOGRAMA_SIN_UNIDADES,
         { nombreCronograma, estadoCronograma: '' },
@@ -113,7 +116,7 @@ export class PausaAdministrativaException extends HttpException {
   ): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'FECHA_INICIO_FUERA_RANGO',
-      422,
+      'NO_PROCESABLE',
       `La fecha de inicio de la pausa debe estar entre el ${formatearFecha(inicio)} y el ${formatearFecha(fin)}, rango del cronograma «${nombreCronograma}» del participante.`,
     );
   }
@@ -125,7 +128,7 @@ export class PausaAdministrativaException extends HttpException {
   }): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'PAUSA_SOLAPADA',
-      409,
+      'CONFLICTO',
       intervalo
         ? `La pausa se solapa con la pausa registrada del ${formatearFecha(intervalo.fechaInicio)} al ${formatearFecha(intervalo.fechaFin)}.`
         : 'La pausa se solapa con una pausa previamente registrada para este participante.',
@@ -135,7 +138,7 @@ export class PausaAdministrativaException extends HttpException {
   static fechasPausaInvalidas(): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'FECHAS_PAUSA_INVALIDAS',
-      400,
+      'SOLICITUD_INVALIDA',
       'La fecha de finalización de la pausa no puede ser anterior a la fecha de inicio.',
     );
   }
@@ -143,7 +146,7 @@ export class PausaAdministrativaException extends HttpException {
   static errorRegistro(cause?: unknown): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'ERROR_REGISTRO_PAUSA',
-      500,
+      'FALLO_INTERNO',
       'No fue posible registrar la pausa administrativa en este momento. Intente nuevamente más tarde.',
       cause,
     );
@@ -154,7 +157,7 @@ export class PausaAdministrativaException extends HttpException {
   ): PausaAdministrativaException {
     return new PausaAdministrativaException(
       'ERROR_CONSULTA_CRONOGRAMA_ASIGNADO',
-      500,
+      'FALLO_INTERNO',
       'No fue posible consultar el cronograma del participante en este momento. Intente nuevamente más tarde.',
       cause,
     );

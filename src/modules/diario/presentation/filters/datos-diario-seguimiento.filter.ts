@@ -1,3 +1,4 @@
+import { DatosDiarioSeguimientoNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import {
   ArgumentsHost,
   Catch,
@@ -20,11 +21,21 @@ const STATUS: Record<CodigoDatosDiarioSeguimiento, number> = {
   DIARIO_SEGUIMIENTO_NO_DISPONIBLE: 503,
 };
 
-@Catch(DatosDiarioSeguimientoException)
-export class DatosDiarioSeguimientoFilter implements ExceptionFilter<DatosDiarioSeguimientoException> {
+@Catch(
+  DatosDiarioSeguimientoException,
+  DatosDiarioSeguimientoNoDisponibleException,
+)
+export class DatosDiarioSeguimientoFilter implements ExceptionFilter<
+  DatosDiarioSeguimientoException | DatosDiarioSeguimientoNoDisponibleException
+> {
   private readonly logger = new Logger(DatosDiarioSeguimientoFilter.name);
 
-  catch(error: DatosDiarioSeguimientoException, host: ArgumentsHost): void {
+  catch(
+    error:
+      | DatosDiarioSeguimientoException
+      | DatosDiarioSeguimientoNoDisponibleException,
+    host: ArgumentsHost,
+  ): void {
     const status = STATUS[error.codigo];
     if (status >= 500) {
       // Solo la causa técnica: nunca datos del participante.

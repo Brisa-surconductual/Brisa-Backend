@@ -1,6 +1,6 @@
 import { UbicacionTemporalParticipante } from '../../../domain/entities/ubicacion-temporal-participante.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
-import { ConsultaUbicacionesTemporalesParticipantesException } from '../../../domain/exeption/cronograma/consulta-ubicaciones-temporales-participantes.exception';
+import { ConsultaUbicacionesTemporalesParticipantesException } from '../../ports/consulta-ubicaciones-temporales-participantes.exception';
 import { UbicacionesTemporalesParticipantesRepository } from '../../../domain/repositories/ubicaciones-temporales-participantes.repository';
 import { ConsultarUbicacionesTemporalesParticipantesUseCase } from './consultar-ubicaciones-temporales-participantes.use-case';
 

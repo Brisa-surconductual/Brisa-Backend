@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { FalloOperacionUsuarioException } from '../ports/errores-operacion-usuarios';
+import { Injectable } from '@nestjs/common';
 import { UsuarioRepository } from '../../domain/repositories/user.repository';
 import { SesionRepository } from '../../domain/repositories/sesion.repository';
 import { PasswordHasher } from '../ports/password-hasher';
@@ -60,8 +61,11 @@ export class IniciarSesionUseCase {
 
     const rol = String(usuario.rol);
     if (!(Object.values(Rol) as string[]).includes(rol)) {
-      throw new InternalServerErrorException(
+      throw new FalloOperacionUsuarioException(
+        'FALLO_INTERNO',
         'Error en la configuración de roles del usuario. Contacte al administrador del sistema.',
+        'ROL_SESION_INVALIDO',
+        undefined,
       );
     }
 
@@ -128,8 +132,11 @@ export class IniciarSesionUseCase {
       };
     }
 
-    throw new InternalServerErrorException(
+    throw new FalloOperacionUsuarioException(
+      'FALLO_INTERNO',
       'No fue posible procesar la solicitud en este momento. Intente nuevamente más tarde.',
+      'REGISTRO_SESION_INVALIDO',
+      undefined,
     );
   }
 }

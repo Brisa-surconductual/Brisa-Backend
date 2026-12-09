@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { ReglaOperacionChatException } from '../../exceptions/errores-operacion-chat';
+import { Injectable } from '@nestjs/common';
 import { FlujoConversacional } from '../../../domain/entities/flujo/flujo-conversacional.entity';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
@@ -39,8 +40,10 @@ export class CrearFlujoConversacionalUseCase {
 
       if (dto.modalidad === ModalidadConversacional.GRUPAL) {
         if (dto.tipo_dependencia != null || dto.tipo_craving != null) {
-          throw new BadRequestException(
+          throw new ReglaOperacionChatException(
+            'SOLICITUD_INVALIDA',
             'El perfil clínico solo aplica a la modalidad PERSONALIZADA.',
+            'PERFIL_INCOMPATIBLE_CON_MODALIDAD',
           );
         }
         const idUnidad = dto.id_unidad_temporal ?? null;

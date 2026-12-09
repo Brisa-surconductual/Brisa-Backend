@@ -1,5 +1,5 @@
+import { DatosDiarioSeguimientoNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import { Injectable } from '@nestjs/common';
-import { DatosDiarioSeguimientoException } from '../../application/exceptions/datos-diario-seguimiento.exception';
 import { DatosDiarioSeguimientoPort } from '../../application/ports/datos-diario-seguimiento.port';
 import {
   CODIGO_MODULO_SEGUIMIENTO,
@@ -29,10 +29,7 @@ export class DatosDiarioSeguimientoInternoAdapter implements DatosDiarioSeguimie
     try {
       idModulo = await this.datos.buscarModuloActivo(CODIGO_MODULO_SEGUIMIENTO);
     } catch (error) {
-      throw new DatosDiarioSeguimientoException(
-        'DIARIO_SEGUIMIENTO_NO_DISPONIBLE',
-        { cause: error },
-      );
+      throw new DatosDiarioSeguimientoNoDisponibleException(error);
     }
     return this.consultarDatos.execute(
       { id: idModulo, codigo: CODIGO_MODULO_SEGUIMIENTO },

@@ -1,5 +1,4 @@
-import { HttpException } from '@nestjs/common';
-import { DomainException } from '../../domain/exceptions';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 import { PersistenciaArbolConversacionalException } from '../exceptions/persistencia-arbol-conversacional.exception';
 
 /**
@@ -12,8 +11,7 @@ export async function ejecutarSeguro<T>(
   try {
     return await operacion();
   } catch (error: unknown) {
-    if (error instanceof HttpException || error instanceof DomainException)
-      throw error;
-    throw new PersistenciaArbolConversacionalException();
+    if (error instanceof ExcepcionDominio) throw error;
+    throw new PersistenciaArbolConversacionalException(error);
   }
 }

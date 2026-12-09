@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../test/support/excepciones-http';
 import { BadRequestException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ROLES_KEY } from '../../../shared/presentation/decorators/roles.decorator';
@@ -62,7 +63,9 @@ describe('ContenidoVigenteAdministrativoController', () => {
     'rechaza el parámetro %s antes de consultar',
     async (campo) => {
       await expect(
-        controller.consultar(idUsuario, { [campo]: 'valor' }, {} as never),
+        rechazoHttp(
+          controller.consultar(idUsuario, { [campo]: 'valor' }, {} as never),
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(execute).not.toHaveBeenCalled();
     },

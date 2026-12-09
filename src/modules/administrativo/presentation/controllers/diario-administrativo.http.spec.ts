@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -140,6 +141,7 @@ describe('GET /admin/participantes/:codigo_participante/diario (RF-48, RF-52)', 
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

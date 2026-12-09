@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Contenido } from '../../domain/entities/contenido.entity';
 import { TipoContenido } from '../../domain/enums/tipo-contenido.enum';
 import { ContenidoCronogramaActivoException } from '../../domain/exeption/contenido-cronograma/contenido-cronograma-activo.exception';
@@ -73,7 +74,9 @@ describe('Casos de uso de contenido psicoeducativo (RF-152)', () => {
   it('retorna 400 cuando no se indica ningún campo para actualizar', async () => {
     const useCase = new ActualizarContenidoUseCase(contenidoRepository);
 
-    await expect(useCase.execute(idContenido, {})).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idContenido, {})),
+    ).rejects.toMatchObject({
       status: 400,
     });
     expect(contenidoRepository.buscarPorId.mock.calls).toHaveLength(0);
@@ -84,9 +87,11 @@ describe('Casos de uso de contenido psicoeducativo (RF-152)', () => {
     const useCase = new ActualizarContenidoUseCase(contenidoRepository);
 
     await expect(
-      useCase.execute(idContenido, {
-        tipo_contenido: TipoContenido.MULTIMEDIA,
-      }),
+      rechazoHttp(
+        useCase.execute(idContenido, {
+          tipo_contenido: TipoContenido.MULTIMEDIA,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 404 });
   });
 
@@ -94,7 +99,9 @@ describe('Casos de uso de contenido psicoeducativo (RF-152)', () => {
     contenidoRepository.buscarPorId.mockResolvedValue(null);
     const useCase = new EliminarContenidoUseCase(contenidoRepository);
 
-    await expect(useCase.execute(idContenido)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idContenido)),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -107,9 +114,11 @@ describe('Casos de uso de contenido psicoeducativo (RF-152)', () => {
     const useCase = new ActualizarContenidoUseCase(contenidoRepository);
 
     await expect(
-      useCase.execute(idContenido, {
-        tipo_contenido: TipoContenido.MULTIMEDIA,
-      }),
+      rechazoHttp(
+        useCase.execute(idContenido, {
+          tipo_contenido: TipoContenido.MULTIMEDIA,
+        }),
+      ),
     ).rejects.toMatchObject({
       status: 409,
       message:

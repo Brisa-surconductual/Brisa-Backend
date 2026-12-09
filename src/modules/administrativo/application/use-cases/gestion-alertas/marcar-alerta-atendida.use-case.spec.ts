@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { EstadoResolucionAlerta } from '../../../domain/enums/estado-resolucion-alerta.enum';
@@ -90,8 +91,8 @@ describe('MarcarAlertaAtendidaUseCase (RF-147)', () => {
     const error = await useCase
       .execute(ctx, ID_ALERTA, motivo)
       .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(HttpException);
-    const http = error as HttpException;
+    expect(comoHttpException(error)).toBeInstanceOf(HttpException);
+    const http = comoHttpException(error);
     return {
       status: http.getStatus(),
       cuerpo: http.getResponse() as { codigo: string; mensaje: string },

@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -48,6 +49,7 @@ describe('Estadísticas agregadas del dashboard administrativo (HTTP)', () => {
       })
       .compile();
     app = module.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
   });
   beforeEach(() => {

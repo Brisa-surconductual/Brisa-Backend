@@ -1,8 +1,5 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ReglaOperacionCronogramaException } from '../../application/exceptions/errores-operacion-cronograma';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ContenidoCronogramaRepository } from '../../domain/repositories/contenido-cronograma.repository';
 import { PrismaService } from '../../../../../prisma/prisma.service';
@@ -282,10 +279,16 @@ export class PrismaContenidoCronogramaRepository implements ContenidoCronogramaR
         WHERE u.id_unidad_temporal = ${idUnidad}::uuid FOR UPDATE OF c
       `);
     if (!estados.length)
-      throw new NotFoundException('La unidad temporal no existe.');
+      throw new ReglaOperacionCronogramaException(
+        'NO_ENCONTRADO',
+        'La unidad temporal no existe.',
+        'UNIDAD_TEMPORAL_INEXISTENTE',
+      );
     if (estados[0].estado !== 'INACTIVO')
-      throw new ConflictException(
+      throw new ReglaOperacionCronogramaException(
+        'CONFLICTO',
         'El cronograma está activo. Su contenido y programación son de solo lectura.',
+        'PROGRAMACION_DE_SOLO_LECTURA',
       );
     return estados[0].id_cronograma;
   }

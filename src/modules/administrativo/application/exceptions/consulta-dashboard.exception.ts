@@ -1,16 +1,14 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { ExcepcionInfraestructura } from '../../../../shared/domain/exceptions';
 
 /** Fallo técnico al generar el panel principal (RF-140). */
-export class ConsultaDashboardException extends InternalServerErrorException {
+export class ConsultaDashboardException extends ExcepcionInfraestructura {
+  readonly tipo = 'FALLO_INTERNO' as const;
+
   constructor(cause?: unknown) {
     super(
-      {
-        statusCode: 500,
-        codigo: 'ERROR_CONSULTA_DASHBOARD',
-        mensaje:
-          'No fue posible generar el panel principal en este momento. Intente nuevamente más tarde.',
-      },
-      { cause },
+      'No fue posible generar el panel principal en este momento. Intente nuevamente más tarde.',
+      'ERROR_CONSULTA_DASHBOARD',
+      cause,
     );
   }
 }

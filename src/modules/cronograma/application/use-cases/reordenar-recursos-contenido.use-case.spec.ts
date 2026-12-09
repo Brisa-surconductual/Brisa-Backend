@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Contenido } from '../../domain/entities/contenido.entity';
 import { TipoContenido } from '../../domain/enums/tipo-contenido.enum';
 import { ContenidoRepository } from '../../domain/repositories/contenido.repository';
@@ -62,7 +63,7 @@ describe('ReordenarRecursosContenidoUseCase (RF-153)', () => {
     contenidoRepository.buscarPorId.mockResolvedValue(null);
 
     await expect(
-      useCase.execute(idContenido, { id_recursos: idRecursos }),
+      rechazoHttp(useCase.execute(idContenido, { id_recursos: idRecursos })),
     ).rejects.toMatchObject({ status: 404 });
     expect(recursoRepository.reordenar.mock.calls).toHaveLength(0);
   });

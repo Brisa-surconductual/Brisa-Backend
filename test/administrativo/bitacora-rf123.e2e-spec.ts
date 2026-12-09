@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -111,6 +112,7 @@ conBase('RF-123 bitácora administrativa con PostgreSQL', () => {
       })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
     auditoria = app.get(AuditoriaService);
   });

@@ -10,7 +10,7 @@ import { PermisosIndividualesRepository } from '../../domain/repositories/permis
 import type { ContextoAuditoria } from '../../domain/results/contexto-auditoria';
 import type { FiltroPermisosIndividuales } from '../../domain/results/filtro-permisos-individuales';
 import type { NuevoPermisoIndividual } from '../../domain/results/nuevo-permiso-individual';
-import { errorSqlPrisma } from '../expetions/error-sql-prisma';
+import { errorSqlPrisma } from './error-sql-prisma';
 
 interface FilaPermiso {
   id_permiso: string;

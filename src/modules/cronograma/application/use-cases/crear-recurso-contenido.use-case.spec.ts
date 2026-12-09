@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Contenido } from '../../domain/entities/contenido.entity';
 import { TipoContenido } from '../../domain/enums/tipo-contenido.enum';
 import { TipoRecurso } from '../../domain/enums/tipo-recurso.enum';
@@ -98,13 +99,15 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
 
   it('retorna 400 antes de persistir cuando no hay módulos destino', async () => {
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.TEXTO,
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.TEXTO,
         orden_bloque: 1,
-        texto_contenido: 'Texto',
-        id_modulos: [],
-      }),
+          texto_contenido: 'Texto',
+          id_modulos: [],
+        }),
+      ),
     ).rejects.toMatchObject({
       status: 400,
       message: 'El recurso debe tener al menos un módulo destino asignado.',
@@ -141,12 +144,14 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
     ],
   ])('retorna 400 para %s', async (_, datos) => {
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        orden_bloque: 1,
-        id_modulos: [idModulo],
-        ...datos,
-      }),
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          orden_bloque: 1,
+          id_modulos: [idModulo],
+          ...datos,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 400 });
     expect(recursoRepository.crearConModulosDestino.mock.calls).toHaveLength(0);
   });
@@ -155,13 +160,15 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
     contenidoRepository.buscarPorId.mockResolvedValue(null);
 
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.TEXTO,
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.TEXTO,
         orden_bloque: 1,
-        texto_contenido: 'Texto',
-        id_modulos: [idModulo],
-      }),
+          texto_contenido: 'Texto',
+          id_modulos: [idModulo],
+        }),
+      ),
     ).rejects.toMatchObject({ status: 404 });
     expect(recursoRepository.crearConModulosDestino.mock.calls).toHaveLength(0);
   });
@@ -176,15 +183,17 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
     );
 
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.DOCUMENTO,
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.DOCUMENTO,
         orden_bloque: 3,
         clave_almacenamiento: `cronograma/recursos/${idContenido}/00000000-0000-4000-8000-000000000011`,
         mime_type: 'application/pdf',
-        tamano_bytes: 2048,
-        id_modulos: [idModulo],
-      }),
+          tamano_bytes: 2048,
+          id_modulos: [idModulo],
+        }),
+      ),
     ).rejects.toMatchObject({
       status: 404,
       message: 'Uno o más módulos destino no existen o están inactivos.',
@@ -194,7 +203,9 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
   it('no persiste multimedia si el objeto no existe en S3', async () => {
     almacenamientoRecursos.obtenerMetadatos.mockResolvedValue(null);
 
-    await expect(useCase.execute(recursoImagen())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(recursoImagen())),
+    ).rejects.toMatchObject({
       status: 400,
     });
     expect(recursoRepository.crearConModulosDestino.mock.calls).toHaveLength(0);
@@ -206,7 +217,9 @@ describe('CrearRecursoContenidoUseCase (RF-153/RF-154)', () => {
       tamanoBytes: 1024,
     });
 
-    await expect(useCase.execute(recursoImagen())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(recursoImagen())),
+    ).rejects.toMatchObject({
       status: 400,
       message:
         'El MIME type o el tamaño informado no coincide con el archivo almacenado.',

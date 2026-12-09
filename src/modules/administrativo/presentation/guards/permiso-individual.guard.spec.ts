@@ -1,3 +1,7 @@
+import {
+  rechazoHttp,
+  comoHttpException,
+} from '../../../../../test/support/excepciones-http';
 import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
@@ -125,7 +129,9 @@ describe('PermisoIndividualGuard', () => {
       )
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ForbiddenException);
-    expect((error as ForbiddenException).getResponse()).toEqual({
+    expect(
+      comoHttpException(error as ForbiddenException).getResponse(),
+    ).toEqual({
       status: 403,
       codigo: 'SIN_PERMISO_INDIVIDUAL',
       mensaje: MENSAJE_SIN_PERMISO_INDIVIDUAL,
@@ -150,7 +156,9 @@ describe('PermisoIndividualGuard', () => {
         }),
       )
       .catch((e: unknown) => e);
-    expect((error as ForbiddenException).getResponse()).toMatchObject({
+    expect(
+      comoHttpException(error as ForbiddenException).getResponse(),
+    ).toMatchObject({
       codigo: 'SIN_PERMISO_INDIVIDUAL',
       mensaje: 'Mensaje propio de la ruta.',
     });
@@ -174,7 +182,9 @@ describe('PermisoIndividualGuard', () => {
       { codigo: 'P-1' },
       AlcancePermiso.PROGRESION_NARRATIVA,
     );
-    expect((error as ForbiddenException).getResponse()).toEqual({
+    expect(
+      comoHttpException(error as ForbiddenException).getResponse(),
+    ).toEqual({
       status: 403,
       codigo: 'SIN_PERMISO_NARRATIVA',
       mensaje:
@@ -193,7 +203,7 @@ describe('PermisoIndividualGuard', () => {
 
   it('niega si no se puede identificar al participante', async () => {
     await expect(
-      guard.canActivate(contexto(Rol.ADMINISTRATIVO)),
+      rechazoHttp(guard.canActivate(contexto(Rol.ADMINISTRATIVO))),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(verificar.execute).not.toHaveBeenCalled();
   });
@@ -209,8 +219,10 @@ describe('PermisoIndividualGuard', () => {
 
   it('niega a cualquier otro rol', async () => {
     await expect(
-      guard.canActivate(
-        contexto(Rol.ESTUDIANTE, { params: { codigo_participante: 'P-1' } }),
+      rechazoHttp(
+        guard.canActivate(
+          contexto(Rol.ESTUDIANTE, { params: { codigo_participante: 'P-1' } }),
+        ),
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(verificar.execute).not.toHaveBeenCalled();

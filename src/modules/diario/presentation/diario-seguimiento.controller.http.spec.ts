@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../test/support/excepciones-http';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -70,6 +71,7 @@ describe('GET /internal/diario/usuarios/:id/seguimiento (RF-51)', () => {
       .useClass(ModuloDePrueba)
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
   });
 

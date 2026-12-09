@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { CronogramaUsuarioNoAsignadoException } from '../../../../cronograma/domain/exeption/cronograma/cronograma-usuario-no-asignado.exception';
 import { ContenidoVigenteChat } from '../../../domain/entities/contenido-vigente/contenido-vigente-chat.entity';
 import { ContenidoVigenteChatRepository } from '../../../domain/repositories/contenido-vigente-chat.repository';
 import { ConsultaContenidoVigenteChatException } from '../../exceptions/consulta-contenido-vigente-chat.exception';
@@ -43,8 +43,8 @@ describe('ConsultarMiContenidoVigenteUseCase', () => {
     ]);
   });
 
-  it('conserva los errores HTTP del proveedor', async () => {
-    const error = new NotFoundException('Sin cronograma');
+  it('conserva los errores conocidos del proveedor', async () => {
+    const error = new CronogramaUsuarioNoAsignadoException();
     repository.listarPorUsuario.mockRejectedValue(error);
     await expect(useCase.execute(idUsuario)).rejects.toBe(error);
   });

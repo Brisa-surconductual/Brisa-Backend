@@ -10,7 +10,7 @@ import {
   type NuevaAtencionAlerta,
 } from '../../domain/repositories/alertas-gestion.repository';
 import type { ContextoAuditoria } from '../../domain/results/contexto-auditoria';
-import { errorSqlPrisma } from '../expetions/error-sql-prisma';
+import { errorSqlPrisma } from './error-sql-prisma';
 
 /** SQLSTATE / mensaje de la base -> código de error de RF-147. */
 const ERRORES_SQL: [string, string | null, CodigoErrorGestionAlerta][] = [
