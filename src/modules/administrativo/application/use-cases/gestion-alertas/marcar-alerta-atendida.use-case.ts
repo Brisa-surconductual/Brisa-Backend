@@ -1,4 +1,5 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import { AccionAdministrativa } from '../../../domain/enums/accion-administrativa.enum';
 import { EstadoAccion } from '../../../domain/enums/estado-accion.enum';
 import { RecursoAuditado } from '../../../domain/enums/recurso-auditado.enum';
@@ -106,11 +107,11 @@ export class MarcarAlertaAtendidaUseCase {
       };
     } catch (error) {
       const traducido = this.traducir(error);
-      const status = traducido.getStatus();
+      const tipo = traducido.tipo;
       await this.auditoria.registrarIntento(
         ctx,
         accion,
-        status === 401 || status === 403
+        tipo === 'NO_AUTENTICADO' || tipo === 'PROHIBIDO'
           ? EstadoAccion.DENEGADA
           : EstadoAccion.FALLIDA,
       );
@@ -134,12 +135,17 @@ export class MarcarAlertaAtendidaUseCase {
     return respuesta;
   }
 
-  private traducir(error: unknown): HttpException {
+  private traducir(error: unknown): ExcepcionDominio {
     if (error instanceof AdministrativoDomainException)
       return GestionAlertaException.desdeDominio(error);
     // Incluye el fallo de la auditoría (RegistroAuditoriaException) y cualquier
     // error de la transacción: la alerta conserva su estado.
-    if (error instanceof HttpException && error.getStatus() < 500) return error;
+    if (
+      error instanceof ExcepcionDominio &&
+      error.tipo !== 'FALLO_INTERNO' &&
+      error.tipo !== 'NO_DISPONIBLE'
+    )
+      return error;
     if (error instanceof GestionAlertaException) return error;
     return new GestionAlertaException('ERROR_TRANSACCION', { cause: error });
   }

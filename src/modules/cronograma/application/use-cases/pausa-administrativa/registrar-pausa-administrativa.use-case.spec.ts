@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { CronogramaUsuarioActivoNoEncontradoException } from '../../../domain/exeption/cronograma/cronograma-usuario-activo-no-encontrado.exception';
@@ -97,8 +98,8 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getStatus()).toBe(404);
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getStatus()).toBe(404);
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 404,
       codigo: 'PARTICIPANTE_NO_ENCONTRADO',
       mensaje: 'El participante seleccionado no existe o no es un estudiante.',
@@ -114,7 +115,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 422,
       codigo: 'SIN_CRONOGRAMA_ASIGNADO',
       mensaje: 'El participante no tiene un cronograma asignado.',
@@ -129,7 +130,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 422,
       codigo: 'CRONOGRAMA_NO_ACTIVO',
       mensaje:
@@ -145,13 +146,13 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getResponse()).toMatchObject({
+    expect(comoHttpException(error).getResponse()).toMatchObject({
       status: 422,
       codigo: 'CRONOGRAMA_SIN_UNIDADES',
     });
-    expect((error.getResponse() as { mensaje: string }).mensaje).toContain(
-      '«Cohorte 2026-2»',
-    );
+    expect(
+      (comoHttpException(error).getResponse() as { mensaje: string }).mensaje,
+    ).toContain('«Cohorte 2026-2»');
   });
 
   it.each([
@@ -166,7 +167,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
         fecha_fin_pausa: new Date('2026-10-03T17:00:00.000Z'),
       });
 
-      expect(error.getResponse()).toEqual({
+      expect(comoHttpException(error).getResponse()).toEqual({
         status: 422,
         codigo: 'FECHA_INICIO_FUERA_RANGO',
         mensaje:
@@ -183,7 +184,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
       fecha_fin_pausa: new Date('2026-09-10T17:00:00.000Z'),
     });
 
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 400,
       codigo: 'FECHAS_PAUSA_INVALIDAS',
       mensaje:
@@ -200,7 +201,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 409,
       codigo: 'PAUSA_SOLAPADA',
       mensaje:
@@ -249,7 +250,10 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
       const error = await capturarError();
 
-      expect(error.getResponse()).toMatchObject({ status, codigo });
+      expect(comoHttpException(error).getResponse()).toMatchObject({
+        status,
+        codigo,
+      });
     },
   );
 
@@ -260,9 +264,9 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect((error.getResponse() as { mensaje: string }).mensaje).toContain(
-      'entre el 01/09/2026 y el 02/10/2026',
-    );
+    expect(
+      (comoHttpException(error).getResponse() as { mensaje: string }).mensaje,
+    ).toContain('entre el 01/09/2026 y el 02/10/2026');
   });
 
   it('oculta detalles internos con 500 ERROR_REGISTRO_PAUSA ante un error inesperado', async () => {
@@ -271,7 +275,7 @@ describe('RegistrarPausaAdministrativaUseCase (RF-22B)', () => {
 
     const error = await capturarError();
 
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 500,
       codigo: 'ERROR_REGISTRO_PAUSA',
       mensaje:

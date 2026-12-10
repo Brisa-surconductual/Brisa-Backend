@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { RegistroEstudiantePublisher } from '../ports/registro-estudiante.publisher';
 import { Sesion } from '../../domain/entities/sesiones.entity';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
@@ -74,7 +75,9 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
     );
 
     await expect(
-      casoUso.execute(crearDto(new Date('2008-08-29T00:00:00.000Z'))),
+      rechazoHttp(
+        casoUso.execute(crearDto(new Date('2008-08-29T00:00:00.000Z'))),
+      ),
     ).rejects.toMatchObject({ status: 400 });
 
     expect(passwordHasher.hash).not.toHaveBeenCalled();

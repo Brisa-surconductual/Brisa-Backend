@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { CondicionesInicializacionUsuario } from '../../domain/entities/condiciones-inicializacion-usuario.entity';
 import { Cronograma } from '../../domain/entities/cronograma.entity';
 import { CronogramaUsuario } from '../../domain/entities/cronograma-usuario.entity';
@@ -79,7 +80,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
   ])('retorna 400 cuando falta %s', async (_, condiciones) => {
     condicionesRepository.buscarPorUsuario.mockResolvedValue(condiciones);
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 400,
     });
     expect(cronogramaUsuarioRepository.crear.mock.calls).toHaveLength(0);
@@ -88,7 +91,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
   it('retorna 422 cuando el usuario no existe', async () => {
     condicionesRepository.buscarPorUsuario.mockResolvedValue(null);
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 422,
     });
   });
@@ -98,7 +103,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
       condicionesCompletas({ idConsentimiento: null }),
     );
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 422,
     });
   });
@@ -108,7 +115,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
       CronogramaUsuario.inicializar(idUsuario, idCronograma, ahora),
     );
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 409,
       message: 'El usuario ya tiene un cronograma inicializado.',
     });
@@ -119,7 +128,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
     cronogramaRepository.buscarBaseActiva.mockResolvedValue(null);
     cronogramaRepository.existeBaseConfigurado.mockResolvedValue(true);
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 409,
       message:
         'No es posible inicializar el cronograma porque no se encuentra activo.',
@@ -130,7 +141,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
     cronogramaRepository.buscarBaseActiva.mockResolvedValue(null);
     cronogramaRepository.existeBaseConfigurado.mockResolvedValue(false);
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -140,7 +153,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
       new CronogramaUsuarioYaInicializadoException(),
     );
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 409,
     });
   });
@@ -150,7 +165,9 @@ describe('InicializarCronogramaUsuarioUseCase (RF-17)', () => {
       new Error('database unavailable'),
     );
 
-    await expect(useCase.execute(idUsuario, ahora)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(idUsuario, ahora)),
+    ).rejects.toMatchObject({
       status: 500,
       message:
         'No fue posible inicializar el cronograma en este momento. Intente nuevamente más tarde.',

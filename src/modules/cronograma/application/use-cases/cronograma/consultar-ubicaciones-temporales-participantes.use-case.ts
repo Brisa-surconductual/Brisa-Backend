@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { ConsultaUbicacionesTemporalesParticipantesException } from '../../../domain/exeption/cronograma/consulta-ubicaciones-temporales-participantes.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { ConsultaUbicacionesTemporalesParticipantesException } from '../../ports/consulta-ubicaciones-temporales-participantes.exception';
 import { UbicacionesTemporalesParticipantesRepository } from '../../../domain/repositories/ubicaciones-temporales-participantes.repository';
 import { ConsultarUbicacionesTemporalesParticipantesDtoRequest } from '../../dto/cronograma/consultar-ubicaciones-temporales-participantes.dto-request';
 import { UbicacionesTemporalesParticipantesDtoResponse } from '../../dto/cronograma/ubicaciones-temporales-participantes.dto-response';
@@ -32,8 +33,8 @@ export class ConsultarUbicacionesTemporalesParticipantesUseCase {
         dto.page_size,
       );
     } catch (error: unknown) {
-      if (error instanceof HttpException) throw error;
-      throw new ConsultaUbicacionesTemporalesParticipantesException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ConsultaUbicacionesTemporalesParticipantesException(error);
     }
   }
 }

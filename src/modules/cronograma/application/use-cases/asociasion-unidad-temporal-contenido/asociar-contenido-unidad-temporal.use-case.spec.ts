@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { ContenidoCronograma } from '../../../domain/entities/contenido-cronograma.entity';
 import { AsociarContenidoUnidadTemporalUseCase } from './asociar-contenido-unidad-temporal.use-case';
 import { ReordenarContenidoTemporalService } from '../../service/reordenar-contenido-temporal.service';
@@ -73,7 +74,9 @@ describe('Asociación de contenidos a una unidad temporal', () => {
     obtenerPorIdContenido.mockResolvedValue({
       id_contenido_cronograma: 'existente',
     });
-    await expect(caso.execute(dto)).rejects.toMatchObject({ status: 409 });
+    await expect(rechazoHttp(caso.execute(dto))).rejects.toMatchObject({
+      status: 409,
+    });
     expect(crear).not.toHaveBeenCalled();
   });
   it('reutiliza un contenido de otro cronograma y rechaza el mismo cronograma con 409', async () => {
@@ -93,7 +96,7 @@ describe('Asociación de contenidos a una unidad temporal', () => {
 
     crear.mockClear();
     programadoEn.add('cronograma-a');
-    await expect(caso.execute(dto)).rejects.toMatchObject({
+    await expect(rechazoHttp(caso.execute(dto))).rejects.toMatchObject({
       status: 409,
       message:
         'Un contenido no puede estar asociado a más de una unidad temporal dentro del mismo cronograma.',

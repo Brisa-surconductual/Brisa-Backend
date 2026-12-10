@@ -1,3 +1,4 @@
+import { RegistroDiarioNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import { ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -40,9 +41,14 @@ const ERRORES: Record<
   },
 };
 
-@Catch(RegistroDiarioException)
-export class RegistroDiarioFilter implements ExceptionFilter<RegistroDiarioException> {
-  catch(error: RegistroDiarioException, host: ArgumentsHost): void {
+@Catch(RegistroDiarioException, RegistroDiarioNoDisponibleException)
+export class RegistroDiarioFilter implements ExceptionFilter<
+  RegistroDiarioException | RegistroDiarioNoDisponibleException
+> {
+  catch(
+    error: RegistroDiarioException | RegistroDiarioNoDisponibleException,
+    host: ArgumentsHost,
+  ): void {
     const { status, mensaje } = ERRORES[error.codigo];
     host
       .switchToHttp()

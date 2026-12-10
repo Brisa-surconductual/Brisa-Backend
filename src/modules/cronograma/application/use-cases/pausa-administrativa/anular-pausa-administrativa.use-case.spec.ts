@@ -1,6 +1,6 @@
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
 import { EstadoPausa } from '../../../domain/enums/estado-pausa.enum';
-import { AnulacionPausaAdministrativaException } from '../../../domain/exeption/pausa-administrativa/anulacion-pausa-administrativa.exception';
+import { AnulacionPausaAdministrativaException } from '../../ports/anulacion-pausa-administrativa.exception';
 import { PausaAdministrativaNoEncontradaException } from '../../../domain/exeption/pausa-administrativa/pausa-administrativa-no-encontrada.exception';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { AnularPausaAdministrativaUseCase } from './anular-pausa-administrativa.use-case';

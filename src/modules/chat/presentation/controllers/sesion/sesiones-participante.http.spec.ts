@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -15,7 +16,7 @@ import {
   permisoIndividualPrueba,
   autenticarPrueba,
 } from '../../support/testing/auditoria-consulta.fixture';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { SesionesParticipanteController } from './sesiones-participante.controller';
 
 const ruta = '/chat/admin/participantes/P-1A2B3C4D/sesiones';
@@ -44,6 +45,7 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
     const modulo = await Test.createTestingModule({
       controllers: [SesionesParticipanteController],
       providers: [
+        registroErroresConversacionalesPrueba,
         RolesGuard,
         auditoria.provider,
         ...permiso.providers,
@@ -54,6 +56,7 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
       .useValue({ canActivate: autenticarPrueba })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -61,7 +64,6 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
         transform: true,
       }),
     );
-    instalarFiltroConversacionalPrueba(app);
     await app.init();
   });
   beforeEach(() => {

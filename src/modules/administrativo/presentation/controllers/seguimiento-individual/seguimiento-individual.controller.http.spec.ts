@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -87,6 +88,7 @@ describe('Seguimiento individual RF-128 / RF-129 (HTTP)', () => {
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

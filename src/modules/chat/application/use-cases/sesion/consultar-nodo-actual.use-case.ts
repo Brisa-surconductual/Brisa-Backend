@@ -1,6 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import {
-  DomainException,
   NodoActualNoEncontradoException,
   SesionConversacionalNoEncontradaException,
   SesionErrorConfiguracionException,
@@ -44,9 +44,8 @@ export class ConsultarNodoActualUseCase {
         throw new ContenidoNodoNoDisponibleException();
       return await this.presentacion.preparar(sesion, nodo);
     } catch (error: unknown) {
-      if (error instanceof DomainException || error instanceof HttpException)
-        throw error;
-      throw new ContenidoNodoNoDisponibleException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ContenidoNodoNoDisponibleException(error);
     }
   }
 }

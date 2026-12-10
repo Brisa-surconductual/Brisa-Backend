@@ -1,5 +1,6 @@
+import { FalloOperacionChatException } from '../../ports/errores-operacion-chat';
 import { randomUUID } from 'node:crypto';
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SesionConversacional } from '../../../domain/entities/sesion/sesion-conversacional.entity';
 import { ContextoOrigenSos } from '../../../domain/entities/sos/intervencion-sos.entity';
 import {
@@ -57,10 +58,12 @@ export class ActivarSosUseCase {
     const arbol = await this.arboles.obtenerArbol(flujo.idFlujo);
     const nodoInicial = arbol?.nodos.find((nodo) => nodo.esNodoInicial);
     if (nodoInicial === undefined || nodoInicial.idFlujo !== flujo.idFlujo) {
-      throw new InternalServerErrorException({
-        codigo: 'NODO_INICIAL_NO_DISPONIBLE',
-        mensaje: 'El flujo SOS publicado no tiene un nodo inicial disponible.',
-      });
+      throw new FalloOperacionChatException(
+        'FALLO_INTERNO',
+        'El flujo SOS publicado no tiene un nodo inicial disponible.',
+        'NODO_INICIAL_NO_DISPONIBLE',
+        undefined,
+      );
     }
 
     const tipoCraving = await this.tipoCravingVigente(idUsuario);

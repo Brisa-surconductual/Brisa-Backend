@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Contenido } from '../../domain/entities/contenido.entity';
 import { TipoContenido } from '../../domain/enums/tipo-contenido.enum';
 import { TipoRecurso } from '../../domain/enums/tipo-recurso.enum';
@@ -65,12 +66,14 @@ describe('SolicitarUrlSubidaRecursoUseCase', () => {
 
   it('retorna 400 para texto porque no necesita almacenamiento', async () => {
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.TEXTO,
-        mime_type: 'text/plain',
-        tamano_bytes: 10,
-      }),
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.TEXTO,
+          mime_type: 'text/plain',
+          tamano_bytes: 10,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 400 });
     expect(contenidoRepository.buscarPorId.mock.calls).toHaveLength(0);
     expect(almacenamiento.crearUrlSubida.mock.calls).toHaveLength(0);
@@ -78,12 +81,14 @@ describe('SolicitarUrlSubidaRecursoUseCase', () => {
 
   it('retorna 400 cuando el MIME no corresponde al tipo', async () => {
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.IMAGEN,
-        mime_type: 'video/mp4',
-        tamano_bytes: 1024,
-      }),
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.IMAGEN,
+          mime_type: 'video/mp4',
+          tamano_bytes: 1024,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 400 });
     expect(almacenamiento.crearUrlSubida.mock.calls).toHaveLength(0);
   });
@@ -92,12 +97,14 @@ describe('SolicitarUrlSubidaRecursoUseCase', () => {
     contenidoRepository.buscarPorId.mockResolvedValue(null);
 
     await expect(
-      useCase.execute({
-        id_contenido: idContenido,
-        tipo_recurso: TipoRecurso.DOCUMENTO,
-        mime_type: 'application/pdf',
-        tamano_bytes: 2048,
-      }),
+      rechazoHttp(
+        useCase.execute({
+          id_contenido: idContenido,
+          tipo_recurso: TipoRecurso.DOCUMENTO,
+          mime_type: 'application/pdf',
+          tamano_bytes: 2048,
+        }),
+      ),
     ).rejects.toMatchObject({ status: 404 });
     expect(almacenamiento.crearUrlSubida.mock.calls).toHaveLength(0);
   });

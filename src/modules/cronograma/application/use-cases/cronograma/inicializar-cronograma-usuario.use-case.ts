@@ -1,4 +1,5 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import { InicializarCronogramaUsuarioDtoResponse } from '../../dto/cronograma/inicializar-cronograma-usuario.dto-response';
 import { CronogramaUsuario } from '../../../domain/entities/cronograma-usuario.entity';
 import { CondicionesInicializacionUsuarioRepository } from '../../../domain/repositories/condiciones-inicializacion-usuario.repository';
@@ -9,7 +10,7 @@ import { CronogramaBaseInactivoException } from '../../../domain/exeption/cronog
 import { CronogramaBaseNoDisponibleException } from '../../../domain/exeption/cronograma/cronograma-base-no-disponible.exception';
 import { CronogramaUsuarioYaInicializadoException } from '../../../domain/exeption/cronograma/cronograma-usuario-ya-inicializado.exception';
 import { DatosUsuarioInconsistentesException } from '../../../domain/exeption/utils/datos-usuario-inconsistentes.exception';
-import { InicializacionCronogramaPersistenciaException } from '../../../domain/exeption/cronograma/inicializacion-cronograma-persistencia.exception';
+import { InicializacionCronogramaPersistenciaException } from '../../ports/inicializacion-cronograma-persistencia.exception';
 
 @Injectable()
 export class InicializarCronogramaUsuarioUseCase {
@@ -80,11 +81,11 @@ export class InicializarCronogramaUsuarioUseCase {
         cronogramaBase,
       );
     } catch (error: unknown) {
-      if (error instanceof HttpException) {
+      if (error instanceof ExcepcionDominio) {
         throw error;
       }
 
-      throw new InicializacionCronogramaPersistenciaException();
+      throw new InicializacionCronogramaPersistenciaException(error);
     }
   }
 

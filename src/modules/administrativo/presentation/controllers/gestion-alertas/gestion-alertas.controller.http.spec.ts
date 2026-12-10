@@ -1,4 +1,8 @@
 import {
+  instalarFiltroGlobalDeBrisa,
+  comoHttpException,
+} from '../../../../../../test/support/excepciones-http';
+import {
   type ExecutionContext,
   type INestApplication,
   ValidationPipe,
@@ -87,6 +91,7 @@ describe('Gestión de alertas RF-146 / RF-147 (HTTP)', () => {
       .useValue({ canActivate: csrf })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,
@@ -236,7 +241,7 @@ describe('Gestión de alertas RF-146 / RF-147 (HTTP)', () => {
       const error = new GestionAlertaException(codigo);
       marcar.mockRejectedValue(error);
       const r = await atender().expect(status);
-      expect(r.body).toEqual(error.getResponse());
+      expect(r.body).toEqual(comoHttpException(error).getResponse());
     });
   });
 

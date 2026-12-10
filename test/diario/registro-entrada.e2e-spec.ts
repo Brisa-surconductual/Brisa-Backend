@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
@@ -84,6 +85,7 @@ conPostgres('Registro de Diario en PostgreSQL y HTTP', () => {
       ],
     }).compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({

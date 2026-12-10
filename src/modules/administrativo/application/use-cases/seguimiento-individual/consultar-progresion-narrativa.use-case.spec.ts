@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { RegistroAuditoria } from '../../../domain/entities/auditoria/registro-auditoria.entity';
@@ -77,8 +78,8 @@ describe('ConsultarProgresionNarrativaUseCase (RF-130)', () => {
   const registros = () => insertar.mock.calls.map(([, registro]) => registro);
   const errorDe = async (promesa: Promise<unknown>) => {
     const error = await promesa.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(HttpException);
-    return error as HttpException;
+    expect(comoHttpException(error)).toBeInstanceOf(HttpException);
+    return comoHttpException(error);
   };
 
   beforeEach(() => {
@@ -162,8 +163,8 @@ describe('ConsultarProgresionNarrativaUseCase (RF-130)', () => {
       progresionM06({ id_usuario: '00000000-0000-4000-8000-000000000006' }),
     );
     const error = await errorDe(useCase.execute(ctx, CODIGO));
-    expect(error.getStatus()).toBe(409);
-    expect(error.getResponse()).toMatchObject({
+    expect(comoHttpException(error).getStatus()).toBe(409);
+    expect(comoHttpException(error).getResponse()).toMatchObject({
       codigo: 'INCONSISTENCIA_PARTICIPANTE',
     });
     expect(registros()).toEqual([
@@ -179,14 +180,14 @@ describe('ConsultarProgresionNarrativaUseCase (RF-130)', () => {
   it('404 si el participante no existe, sin consultar M06', async () => {
     buscarIdParticipante.mockResolvedValue(null);
     const error = await errorDe(useCase.execute(ctx, CODIGO));
-    expect(error.getStatus()).toBe(404);
+    expect(comoHttpException(error).getStatus()).toBe(404);
     expect(obtenerProgresionNarrativa).not.toHaveBeenCalled();
   });
 
   it('503 M06_NO_DISPONIBLE si M06 falla', async () => {
     obtenerProgresionNarrativa.mockRejectedValue(new Error('caído'));
     const error = await errorDe(useCase.execute(ctx, CODIGO));
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 503,
       codigo: 'M06_NO_DISPONIBLE',
       mensaje:
@@ -201,14 +202,14 @@ describe('ConsultarProgresionNarrativaUseCase (RF-130)', () => {
     const resultado = useCase.execute(ctx, CODIGO).catch((e: unknown) => e);
     await jest.advanceTimersByTimeAsync(2_000);
     const error = (await resultado) as HttpException;
-    expect(error.getStatus()).toBe(503);
+    expect(comoHttpException(error).getStatus()).toBe(503);
   });
 
   it('500 sin datos si la auditoría síncrona falla', async () => {
     insertar.mockRejectedValue(new Error('bitácora caída'));
     const error = await errorDe(useCase.execute(ctx, CODIGO));
-    expect(error.getStatus()).toBe(500);
-    expect(error.getResponse()).toMatchObject({
+    expect(comoHttpException(error).getStatus()).toBe(500);
+    expect(comoHttpException(error).getResponse()).toMatchObject({
       codigo: 'ERROR_REGISTRO_AUDITORIA',
     });
   });
@@ -218,7 +219,7 @@ describe('ConsultarProgresionNarrativaUseCase (RF-130)', () => {
       throw new TypeError('fallo inesperado');
     });
     const error = await errorDe(useCase.execute(ctx, CODIGO));
-    expect(error.getResponse()).toEqual({
+    expect(comoHttpException(error).getResponse()).toEqual({
       status: 500,
       codigo: 'ERROR_CONSULTA_NARRATIVA',
       mensaje:

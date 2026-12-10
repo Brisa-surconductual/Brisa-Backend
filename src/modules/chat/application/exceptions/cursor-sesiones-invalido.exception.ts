@@ -1,11 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
 /** RF-38 (M-8): el cursor no lo generó este servicio o está alterado. */
-export class CursorSesionesInvalidoException extends BadRequestException {
+export class CursorSesionesInvalidoException extends ExcepcionDominio {
+  readonly tipo = 'SOLICITUD_INVALIDA' as const;
+
   constructor() {
-    super({
-      codigo: 'PARAMETRO_INVALIDO',
-      mensaje: 'El cursor de paginación no es válido.',
-    });
+    super('El cursor de paginación no es válido.', 'PARAMETRO_INVALIDO');
   }
 }

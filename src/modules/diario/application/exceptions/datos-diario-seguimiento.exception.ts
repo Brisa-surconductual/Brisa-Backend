@@ -1,3 +1,8 @@
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
+
 export type CodigoDatosDiarioSeguimiento =
   | 'DIARIO_PERIODO_INVALIDO'
   | 'DIARIO_CONSULTA_INVALIDA'
@@ -33,14 +38,27 @@ export const MENSAJE_METRICAS_NO_DISPONIBLES =
 export const MENSAJE_METRICAS_SIN_CALCULO =
   'Las métricas de actividad aún no se han calculado para el usuario; los valores corresponden al estado inicial.';
 
-export class DatosDiarioSeguimientoException extends Error {
+const TIPOS = {
+  DIARIO_PERIODO_INVALIDO: 'SOLICITUD_INVALIDA',
+  DIARIO_CONSULTA_INVALIDA: 'SOLICITUD_INVALIDA',
+  DIARIO_UNIDAD_TEMPORAL_INVALIDA: 'SOLICITUD_INVALIDA',
+  MODULO_NO_AUTORIZADO: 'PROHIBIDO',
+  DIARIO_USUARIO_NO_ENCONTRADO: 'NO_ENCONTRADO',
+  DIARIO_CONSENTIMIENTO_NO_VIGENTE: 'PROHIBIDO',
+  DIARIO_SEGUIMIENTO_NO_DISPONIBLE: 'NO_DISPONIBLE',
+} as const satisfies Record<CodigoDatosDiarioSeguimiento, TipoErrorDominio>;
+
+export class DatosDiarioSeguimientoException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+
   readonly mensaje: string;
 
   constructor(
     readonly codigo: CodigoDatosDiarioSeguimiento,
     options?: ErrorOptions,
   ) {
-    super(codigo, options);
+    super(codigo, codigo, undefined, options);
+    this.tipo = TIPOS[codigo];
     this.name = 'DatosDiarioSeguimientoException';
     this.mensaje = MENSAJES_DATOS_DIARIO_SEGUIMIENTO[codigo];
   }

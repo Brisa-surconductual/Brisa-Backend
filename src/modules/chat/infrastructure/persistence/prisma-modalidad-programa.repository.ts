@@ -66,7 +66,7 @@ export class PrismaModalidadProgramaRepository extends ModalidadProgramaReposito
         return;
       } catch (error: unknown) {
         if (this.esConflictoDeUnicidad(error)) {
-          throw new TransicionConcurrenteException();
+          throw new TransicionConcurrenteException().conCausa(error);
         }
 
         const conflictoSerializable =

@@ -1,7 +1,8 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import { ActivacionCronogramaRepository } from '../../../domain/repositories/activacion-cronograma.repository';
 import { ValidarConsistenciaCronogramaService } from '../../service/validad-consistencia-global-cronograma.service';
-import { ValidacionConsistenciaCronogramaException } from '../../../domain/exeption/cronograma/validar-consistencia-cronograma.exeption';
+import { ValidacionConsistenciaCronogramaException } from '../../ports/validar-consistencia-cronograma.exeption';
 
 @Injectable()
 export class ActivarCronogramaUseCase {
@@ -23,8 +24,8 @@ export class ActivarCronogramaUseCase {
         fecha_activacion: activo.fecha_activacion,
       };
     } catch (error: unknown) {
-      if (error instanceof HttpException) throw error;
-      throw new ValidacionConsistenciaCronogramaException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ValidacionConsistenciaCronogramaException(error);
     }
   }
 }

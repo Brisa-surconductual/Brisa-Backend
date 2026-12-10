@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Usuario } from '../../domain/entities/usuarios.entity';
 import { EstadoCuenta } from '../../domain/enums/estado-cuenta';
 import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
@@ -124,10 +125,12 @@ describe('Casos de uso de sesiones PWA', () => {
       passwordHasher.compare.mockResolvedValue(false);
 
       await expect(
-        crearCasoInicio().execute({
-          correoElectronico: 'usuario@example.com',
-          contrasena: 'incorrecta',
-        }),
+        rechazoHttp(
+          crearCasoInicio().execute({
+            correoElectronico: 'usuario@example.com',
+            contrasena: 'incorrecta',
+          }),
+        ),
       ).rejects.toMatchObject({ status: 401 });
       expect(sesionRepository.crear).not.toHaveBeenCalled();
     });
@@ -137,10 +140,12 @@ describe('Casos de uso de sesiones PWA', () => {
       passwordHasher.compare.mockResolvedValue(false);
 
       await expect(
-        crearCasoInicio().execute({
-          correoElectronico: 'inexistente@example.com',
-          contrasena: 'Segura1!',
-        }),
+        rechazoHttp(
+          crearCasoInicio().execute({
+            correoElectronico: 'inexistente@example.com',
+            contrasena: 'Segura1!',
+          }),
+        ),
       ).rejects.toMatchObject({ status: 401 });
       expect(passwordHasher.compare).toHaveBeenCalledWith(
         'Segura1!',
@@ -168,7 +173,9 @@ describe('Casos de uso de sesiones PWA', () => {
       sesionRepository.cerrarActiva.mockResolvedValue(false);
 
       await expect(
-        new CerrarSesionUseCase(sesionRepository).execute('sesion-id'),
+        rechazoHttp(
+          new CerrarSesionUseCase(sesionRepository).execute('sesion-id'),
+        ),
       ).rejects.toMatchObject({ status: 401 });
     });
   });

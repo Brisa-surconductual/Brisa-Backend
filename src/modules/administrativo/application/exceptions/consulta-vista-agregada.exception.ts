@@ -1,15 +1,10 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { ExcepcionInfraestructura } from '../../../../shared/domain/exceptions';
 
 /** Fallo técnico al consultar una vista agregada (RF-132 a RF-134). */
-export class ConsultaVistaAgregadaException extends InternalServerErrorException {
+export class ConsultaVistaAgregadaException extends ExcepcionInfraestructura {
+  readonly tipo = 'FALLO_INTERNO' as const;
+
   constructor(mensaje: string, cause?: unknown) {
-    super(
-      {
-        statusCode: 500,
-        codigo: 'ERROR_CONSULTA_VISTA_AGREGADA',
-        mensaje,
-      },
-      { cause },
-    );
+    super(mensaje, 'ERROR_CONSULTA_VISTA_AGREGADA', cause);
   }
 }

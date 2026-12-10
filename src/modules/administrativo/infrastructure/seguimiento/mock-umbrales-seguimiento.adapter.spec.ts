@@ -1,3 +1,4 @@
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
 import { RechazoConfiguracionError } from '../../application/ports/rechazo-configuracion';
 import type { UmbralesSeguimientoPort } from '../../application/ports/umbrales-seguimiento.port';
 import { MockUmbralesSeguimientoAdapter } from './mock-umbrales-seguimiento.adapter';
@@ -40,7 +41,8 @@ describe('MockUmbralesSeguimientoAdapter (M05, RF-79)', () => {
   const rechazoDe = async (promesa: Promise<unknown>) => {
     const error = await promesa.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RechazoConfiguracionError);
-    const { status, codigo } = error as RechazoConfiguracionError;
+    const { codigo } = error as RechazoConfiguracionError;
+    const status = estadoErrorHttp(error);
     return { status, codigo };
   };
 

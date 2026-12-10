@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 import type { Prisma } from '@prisma/client';
 import { AccionAdministrativa } from '../../../domain/enums/accion-administrativa.enum';
 import type { RecursoAuditado } from '../../../domain/enums/recurso-auditado.enum';
@@ -103,7 +103,7 @@ export async function consultarSeguimientoAuditado<M, R>(
       return consulta.construir(tx, datos, idParticipante);
     });
   } catch (error) {
-    if (error instanceof HttpException) throw error;
+    if (error instanceof ExcepcionDominio) throw error;
     throw new SeguimientoIndividualException(errores.errorCarga, {
       cause: error,
     });

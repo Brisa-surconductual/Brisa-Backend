@@ -1,4 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ReglaOperacionCronogramaException } from '../../application/exceptions/errores-operacion-cronograma';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { RecursoContenido } from '../../domain/entities/recurso-contenido.entity';
@@ -342,8 +343,11 @@ export class PrismaRecursoContenidoRepository implements RecursoContenidoReposit
     const detalle = this.obtenerDetalle(error);
 
     if (detalle.includes('ck_recurso_clave_retirada')) {
-      throw new ConflictException(
+      throw new ReglaOperacionCronogramaException(
+        'CONFLICTO',
         'La clave del archivo fue retirada. Solicite una nueva URL de subida.',
+        'CLAVE_ARCHIVO_RETIRADA',
+        { cause: error },
       );
     }
 
@@ -352,20 +356,23 @@ export class PrismaRecursoContenidoRepository implements RecursoContenidoReposit
       detalle.includes('could not serialize') ||
       detalle.includes('deadlock detected')
     ) {
-      throw new ConflictException(
+      throw new ReglaOperacionCronogramaException(
+        'CONFLICTO',
         'El contenido cambió durante la operación. Reintente la solicitud.',
+        'CONTENIDO_MODIFICADO',
+        { cause: error },
       );
     }
 
     if (detalle.includes('trg_recurso_bloqueo_cronograma_activo')) {
-      throw new RecursoContenidoActivoException();
+      throw new RecursoContenidoActivoException().conCausa(error);
     }
 
     if (
       detalle.includes('trg_recurso_requiere_modulo') ||
       detalle.includes('debe tener al menos un módulo destino asignado')
     ) {
-      throw new RecursoSinModuloDestinoException();
+      throw new RecursoSinModuloDestinoException().conCausa(error);
     }
 
     if (
@@ -373,27 +380,30 @@ export class PrismaRecursoContenidoRepository implements RecursoContenidoReposit
       (this.esErrorPrisma(error, 'P2004') &&
         detalle.includes('check constraint'))
     ) {
-      throw new DatosRecursoIncoherentesException();
+      throw new DatosRecursoIncoherentesException().conCausa(error);
     }
 
     if (this.esErrorPrisma(error, 'P2002')) {
       if (detalle.includes('clave_almacenamiento')) {
-        throw new ConflictException(
+        throw new ReglaOperacionCronogramaException(
+          'CONFLICTO',
           'El archivo ya está asociado a otro recurso.',
+          'ARCHIVO_YA_ASOCIADO',
+          { cause: error },
         );
       }
-      throw new OrdenRecursoDuplicadoException();
+      throw new OrdenRecursoDuplicadoException().conCausa(error);
     }
 
     if (this.esErrorPrisma(error, 'P2025')) {
-      throw new RecursoNoEncontradoException();
+      throw new RecursoNoEncontradoException().conCausa(error);
     }
 
     if (this.esErrorPrisma(error, 'P2003')) {
       if (detalle.includes('fk_rmd_modulo') || detalle.includes('id_modulo')) {
-        throw new ModuloDestinoNoDisponibleException();
+        throw new ModuloDestinoNoDisponibleException().conCausa(error);
       }
-      throw new ContenidoNoEncontradoException();
+      throw new ContenidoNoEncontradoException().conCausa(error);
     }
 
     throw error;

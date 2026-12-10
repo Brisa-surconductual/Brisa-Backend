@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { ConsultarMiCronogramaUseCase } from './consultar-mi-cronograma.use-case';
 import { CronogramaRepository } from '../../../domain/repositories/cronograma.repository';
 import { CronogramaUsuarioRepository } from '../../../domain/repositories/cronograma-usuario.repository';
@@ -34,9 +35,11 @@ describe('Consultar cronograma propio', () => {
   });
   it('retorna 404 sin asignación', async () => {
     buscarPorUsuario.mockResolvedValue(null);
-    await expect(caso.execute('estudiante')).rejects.toMatchObject({
-      status: 404,
-    });
+    await expect(rechazoHttp(caso.execute('estudiante'))).rejects.toMatchObject(
+      {
+        status: 404,
+      },
+    );
     expect(buscarPorId).not.toHaveBeenCalled();
   });
 });

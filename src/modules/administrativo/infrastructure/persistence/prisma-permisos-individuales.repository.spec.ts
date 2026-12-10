@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { Prisma } from '@prisma/client';
 import { PermisoIndividualException } from '../../application/exceptions/permiso-individual.exception';
 import { AlcancePermiso } from '../../domain/enums/alcance-permiso.enum';
@@ -33,7 +34,9 @@ describe('PrismaPermisosIndividualesRepository', () => {
     } as unknown as Prisma.TransactionClient;
     const error = await repo.otorgar(tx, nuevo).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PermisoIndividualException);
-    expect((error as PermisoIndividualException).getStatus()).toBe(status);
+    expect(
+      comoHttpException(error as PermisoIndividualException).getStatus(),
+    ).toBe(status);
     expect((error as PermisoIndividualException).codigo).toBe(codigo);
   });
 

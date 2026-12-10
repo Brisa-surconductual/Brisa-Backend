@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import { Test } from '@nestjs/testing';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { NestRegistroEstudiantePublisher } from '../../../usuarios/infrastructure/messaging/nest-registro-estudiante.publisher';
@@ -16,6 +17,7 @@ describe('Integración de eventos de registro en Nest', () => {
       ],
     }).compile();
     const app = module.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     try {
       await app.init();
       await module

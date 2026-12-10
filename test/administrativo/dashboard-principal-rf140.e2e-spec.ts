@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -109,6 +110,7 @@ conPostgres('Dashboard RF-140 con PostgreSQL y fuentes simuladas', () => {
       .useValue({ obtener: notificaciones })
       .compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     await app.init();
 

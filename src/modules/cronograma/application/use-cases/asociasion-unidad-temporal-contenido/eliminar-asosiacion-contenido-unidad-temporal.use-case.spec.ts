@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { ContenidoCronogramaRepository } from '../../../domain/repositories/contenido-cronograma.repository';
 import { ReordenarContenidoTemporalService } from '../../service/reordenar-contenido-temporal.service';
 import { EliminarAsociacionContenidoUnidadTemporalUseCase } from './eliminar-asosiacion-contenido-unidad-temporal.use-case';
@@ -24,7 +25,7 @@ describe('Desvincular un contenido de su unidad', () => {
     usaContenido.mockResolvedValue(true);
 
     await expect(
-      caso.execute({ id_contenido_cronograma: 'cc' }),
+      rechazoHttp(caso.execute({ id_contenido_cronograma: 'cc' })),
     ).rejects.toMatchObject({
       status: 409,
       response: { codigo: 'CONTENIDO_USADO_EN_FLUJO' },

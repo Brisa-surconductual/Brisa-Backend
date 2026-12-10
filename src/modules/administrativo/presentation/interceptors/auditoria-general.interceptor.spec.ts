@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import {
   BadRequestException,
   type CanActivate,
@@ -131,6 +132,7 @@ describe('AuditoriaGeneralInterceptor (RF-123)', () => {
       ],
     }).compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
     http = app.getHttpServer() as Server;
   });

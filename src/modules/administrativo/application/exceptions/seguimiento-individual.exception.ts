@@ -1,35 +1,17 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 
 const ERRORES_SEGUIMIENTO_INDIVIDUAL = {
-  PARTICIPANTE_NO_ENCONTRADO: [404, 'El participante seleccionado no existe.'],
-  INCONSISTENCIA_PARTICIPANTE: [
-    409,
-    'No fue posible mostrar la información solicitada.',
-  ],
-  M05_NO_DISPONIBLE: [
-    503,
-    'El módulo de seguimiento no se encuentra disponible en este momento.',
-  ],
-  M06_NO_DISPONIBLE: [
-    503,
-    'El módulo de gamificación no se encuentra disponible en este momento.',
-  ],
-  M07_NO_DISPONIBLE: [
-    503,
-    'El módulo de notificaciones no se encuentra disponible en este momento.',
-  ],
-  ERROR_CONSULTA_SEGUIMIENTO: [
-    500,
-    'No fue posible consultar el seguimiento individual del participante.',
-  ],
-  ERROR_CONSULTA_NARRATIVA: [
-    500,
-    'No fue posible cargar la progresión narrativa individual del participante.',
-  ],
-  ERROR_CONSULTA_NOTIFICACIONES: [
-    500,
-    'No fue posible cargar el historial de interacción con notificaciones del participante.',
-  ],
+  PARTICIPANTE_NO_ENCONTRADO: 'NO_ENCONTRADO',
+  INCONSISTENCIA_PARTICIPANTE: 'CONFLICTO',
+  M05_NO_DISPONIBLE: 'NO_DISPONIBLE',
+  M06_NO_DISPONIBLE: 'NO_DISPONIBLE',
+  M07_NO_DISPONIBLE: 'NO_DISPONIBLE',
+  ERROR_CONSULTA_SEGUIMIENTO: 'FALLO_INTERNO',
+  ERROR_CONSULTA_NARRATIVA: 'FALLO_INTERNO',
+  ERROR_CONSULTA_NOTIFICACIONES: 'FALLO_INTERNO',
 } as const;
 
 export type CodigoErrorSeguimientoIndividual =
@@ -40,12 +22,14 @@ export type CodigoErrorSeguimientoIndividual =
  * (RF-128, RF-129), progresión narrativa (RF-130) e interacción con
  * notificaciones (RF-131).
  */
-export class SeguimientoIndividualException extends HttpException {
+export class SeguimientoIndividualException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+
   constructor(
     readonly codigo: CodigoErrorSeguimientoIndividual,
     opciones: { cause?: unknown } = {},
   ) {
-    const [status, mensaje] = ERRORES_SEGUIMIENTO_INDIVIDUAL[codigo];
-    super({ status, codigo, mensaje }, status, { cause: opciones.cause });
+    super(codigo, codigo, undefined, { cause: opciones.cause });
+    this.tipo = ERRORES_SEGUIMIENTO_INDIVIDUAL[codigo];
   }
 }

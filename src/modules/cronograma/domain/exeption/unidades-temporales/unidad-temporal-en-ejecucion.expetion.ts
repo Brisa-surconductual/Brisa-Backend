@@ -1,8 +1,12 @@
-import { ForbiddenException } from "@nestjs/common";
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
+export class unidadTemporalEnEjecucionException extends ExcepcionDominio {
+  readonly tipo = 'PROHIBIDO' as const;
 
-export class unidadTemporalEnEjecucionException extends ForbiddenException {
-    constructor() {
-        super('No se puede actualizar la unidad temporal porque ya se encuentra en ejecución ');
-    }
+  constructor() {
+    super(
+      'No se puede actualizar la unidad temporal porque ya se encuentra en ejecución ',
+      'UNIDAD_TEMPORAL_EN_EJECUCION',
+    );
+  }
 }

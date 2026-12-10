@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -19,7 +20,6 @@ import {
   TaxonomiaVariablesTransaccion,
 } from '../../../domain/repositories/taxonomia-variables.repository';
 import { VersionTaxonomia } from '../../../domain/value-objects/version-taxonomia.vo';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { TaxonomiaVariablesController } from './taxonomia-variables.controller';
 
 describe('RF-30B /chat/taxonomia-variables (HTTP)', () => {
@@ -82,6 +82,7 @@ describe('RF-30B /chat/taxonomia-variables (HTTP)', () => {
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -89,7 +90,6 @@ describe('RF-30B /chat/taxonomia-variables (HTTP)', () => {
         transform: true,
       }),
     );
-    instalarFiltroConversacionalPrueba(app);
     await app.init();
   });
 

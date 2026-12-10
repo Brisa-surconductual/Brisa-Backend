@@ -1,4 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import {
   dashboardSinCohorte,
   ensamblarDashboard,
@@ -104,7 +105,7 @@ export class ConsultarDashboardPrincipalUseCase {
             : EstadoAccion.EXITOSA,
       );
     } catch (error) {
-      if (error instanceof HttpException) throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       throw new ConsultaDashboardException(error);
     }
 

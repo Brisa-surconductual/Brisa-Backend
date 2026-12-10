@@ -1,19 +1,4 @@
-export type TipoErrorDominio =
-  | 'NO_ENCONTRADO'
-  | 'CONFLICTO'
-  | 'NO_PROCESABLE'
-  | 'SOLICITUD_INVALIDA'
-  | 'PROHIBIDO';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+export type { TipoErrorDominio } from '../../../../shared/domain/exceptions';
 
-export abstract class DomainException extends Error {
-  abstract readonly tipo: TipoErrorDominio;
-
-  constructor(
-    mensaje: string,
-    readonly codigo?: string,
-    readonly detalles?: unknown,
-  ) {
-    super(mensaje);
-    this.name = new.target.name;
-  }
-}
+export abstract class DomainException extends ExcepcionDominio {}
