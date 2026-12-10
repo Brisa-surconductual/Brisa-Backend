@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import { ParticipanteNoEncontradoException } from '../../../domain/exceptions/sesion.exceptions';
 import {
@@ -59,6 +60,9 @@ describe('ListarSesionesParticipanteUseCase (RF-38, M-8)', () => {
     useCase = new ListarSesionesParticipanteUseCase(
       sesiones as unknown as SesionConversacionalRepository,
       seudonimos,
+      new CohorteParticipanteEnMemoria({
+        [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+      }),
     );
   });
 
@@ -87,6 +91,7 @@ describe('ListarSesionesParticipanteUseCase (RF-38, M-8)', () => {
       ],
       total: 2,
       siguiente_cursor: null,
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
     });
   });
 
@@ -119,6 +124,7 @@ describe('ListarSesionesParticipanteUseCase (RF-38, M-8)', () => {
       items: [],
       total: 0,
       siguiente_cursor: null,
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
     });
   });
 

@@ -1,6 +1,8 @@
 import type { PermisoIndividual } from '../../../domain/entities/permiso-individual/permiso-individual.entity';
 import type { AlcancePermiso } from '../../../domain/enums/alcance-permiso.enum';
 
+import type { CohorteParticipante } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 /** Respuesta 201 de `POST /admin/permisos-individuales`. */
 export interface PermisoOtorgadoDtoResponse {
   id_permiso: string;
@@ -20,7 +22,9 @@ export interface PermisoListadoDtoResponse extends PermisoOtorgadoDtoResponse {
 }
 
 export interface ListadoPermisosDtoResponse {
-  items: PermisoListadoDtoResponse[];
+  items: (PermisoListadoDtoResponse & {
+    cohorte: CohorteParticipante | null;
+  })[];
   total: number;
   offset: number;
   limit: number;

@@ -12,6 +12,8 @@ import { PermisoIndividualException } from '../../exceptions/permiso-individual.
 import { AuditoriaService } from '../../services/auditoria.service';
 import { ejecutarPermisoAuditado } from './ejecutar-auditado';
 
+import { CohorteParticipantePort } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 /**
  * RF-04: consulta paginada de permisos individuales. Como toda consulta del
  * módulo (RF-122), registra el acceso en la bitácora con la severidad por omisión.
@@ -24,13 +26,14 @@ export class ListarPermisosIndividualesUseCase {
   constructor(
     private readonly permisos: PermisosIndividualesRepository,
     private readonly auditoria: AuditoriaService,
+    private readonly cohortes: CohorteParticipantePort,
   ) {}
 
-  execute(
+  async execute(
     ctx: ContextoAuditoria,
     filtro: FiltroPermisosIndividuales,
   ): Promise<ListadoPermisosDtoResponse> {
-    return ejecutarPermisoAuditado(
+    const listado = await ejecutarPermisoAuditado(
       this.auditoria,
       ctx,
       {
@@ -57,5 +60,16 @@ export class ListarPermisosIndividualesUseCase {
         };
       },
     );
+    // Fuera de la transacción auditada: la lectura usa otra conexión.
+    const cohortes = await this.cohortes.porCodigos(
+      listado.items.map((item) => item.codigo_participante),
+    );
+    return {
+      ...listado,
+      items: listado.items.map((item) => ({
+        ...item,
+        cohorte: cohortes.get(item.codigo_participante) ?? null,
+      })),
+    };
   }
 }
