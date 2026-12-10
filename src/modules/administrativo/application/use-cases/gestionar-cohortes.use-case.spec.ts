@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import {
   CronogramaPort,
@@ -79,10 +80,13 @@ const rechazo = (promesa: Promise<unknown>) =>
     () => {
       throw new Error('Se esperaba un rechazo');
     },
-    (error: { getResponse(): CuerpoError; getStatus(): number }) => ({
-      status: error.getStatus(),
-      ...error.getResponse(),
-    }),
+    (error: unknown) => {
+      const http = comoHttpException(error);
+      return {
+        status: http.getStatus(),
+        ...(http.getResponse() as CuerpoError),
+      };
+    },
   );
 
 describe('GestionarCohortesUseCase: un cronograma por cohorte', () => {

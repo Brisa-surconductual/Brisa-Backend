@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import { PermisoIndividual } from '../../../domain/entities/permiso-individual/permiso-individual.entity';
 import { AlcancePermiso } from '../../../domain/enums/alcance-permiso.enum';
@@ -121,7 +122,7 @@ describe('OtorgarPermisoIndividualUseCase', () => {
     const error = await promesa.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PermisoIndividualException);
     return {
-      status: (error as PermisoIndividualException).getStatus(),
+      status: comoHttpException(error).getStatus(),
       codigo: (error as PermisoIndividualException).codigo,
     };
   };

@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { PrismaActivacionCronogramaRepository } from './prisma-activacion-cronograma.repository';
 import { ValidarConsistenciaCronogramaService } from '../../application/service/validad-consistencia-global-cronograma.service';
@@ -115,8 +116,10 @@ describe('Activación transaccional del cronograma base', () => {
       unidades_temporales: [],
     });
     await expect(
-      repository.activar('nuevo', (estructura) =>
-        validador.validar(estructura),
+      rechazoHttp(
+        repository.activar('nuevo', (estructura) =>
+          validador.validar(estructura),
+        ),
       ),
     ).rejects.toMatchObject({ status: 422 });
     expect(tx.cronogramas.updateMany).not.toHaveBeenCalled();
@@ -134,7 +137,9 @@ describe('Activación transaccional del cronograma base', () => {
   });
   it('retorna 404 si no existe', async () => {
     tx.cronogramas.findUnique.mockResolvedValue(null);
-    await expect(repository.activar('nuevo', jest.fn())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.activar('nuevo', jest.fn())),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -147,12 +152,16 @@ describe('Activación transaccional del cronograma base', () => {
   });
   it('traduce una colisión de índice a 409 y limita reintentos', async () => {
     transaction.mockRejectedValue({ code: 'P2034' });
-    await expect(repository.activar('nuevo', jest.fn())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.activar('nuevo', jest.fn())),
+    ).rejects.toMatchObject({
       status: 409,
     });
     expect(transaction).toHaveBeenCalledTimes(3);
     transaction.mockRejectedValue({ code: 'P2002' });
-    await expect(repository.activar('nuevo', jest.fn())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.activar('nuevo', jest.fn())),
+    ).rejects.toMatchObject({
       status: 409,
     });
   });

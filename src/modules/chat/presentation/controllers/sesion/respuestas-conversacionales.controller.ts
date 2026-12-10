@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import {
   Body,
   Controller,
@@ -17,6 +19,7 @@ import { IdUsuarioSesion } from '../../decorators/id-usuario-sesion.decorator';
 import { ValidarInteraccionPipe } from '../../pipes/validar-interaccion.pipe';
 
 @Controller('/chat/sesiones')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoEstudiante()
 export class RespuestasConversacionalesController {
   constructor(private readonly procesar: ProcesarRespuestaUseCase) {}

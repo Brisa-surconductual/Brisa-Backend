@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { FalloOperacionUsuarioException } from '../ports/errores-operacion-usuarios';
+import { Injectable } from '@nestjs/common';
 import { EstadisticasProgramaRepository } from '../../domain/repositories/estadisticas-programa.repository';
 import { EstadisticasProgramaDtoResponse } from '../dto/estadisticas-programa.dto-response';
 
@@ -16,8 +17,11 @@ export class ConsultarEstadisticasProgramaUseCase {
         diasCronogramaBase: resultado.diasCronogramaBase,
       };
     } catch {
-      throw new InternalServerErrorException(
+      throw new FalloOperacionUsuarioException(
+        'FALLO_INTERNO',
         'No fue posible consultar las estadísticas del programa.',
+        'ERROR_ESTADISTICAS_PROGRAMA',
+        undefined,
       );
     }
   }

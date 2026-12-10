@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { Contenido } from '../../domain/entities/contenido.entity';
 import { TipoContenido } from '../../domain/enums/tipo-contenido.enum';
 import { PrismaContenidoRepository } from './prisma-contenido.repository';
@@ -38,7 +39,7 @@ describe('PrismaContenidoRepository (RF-152)', () => {
           ? repository.actualizar(contenido())
           : repository.eliminar(idContenido);
 
-      await expect(resultado).rejects.toMatchObject({
+      await expect(rechazoHttp(resultado)).rejects.toMatchObject({
         status: 409,
         message:
           'No se puede modificar un contenido asociado a un cronograma activo.',
@@ -49,7 +50,9 @@ describe('PrismaContenidoRepository (RF-152)', () => {
   it('traduce una carrera por contenido inexistente a HTTP 404', async () => {
     prisma.contenidos.update.mockRejectedValue({ code: 'P2025' });
 
-    await expect(repository.actualizar(contenido())).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(repository.actualizar(contenido())),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });

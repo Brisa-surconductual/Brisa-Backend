@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { ReglaOperacionChatException } from '../../exceptions/errores-operacion-chat';
+import { Injectable } from '@nestjs/common';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
 import { ListarFlujosDtoRequest } from '../../dto/gestion-flujos.dto-request';
 import { ListadoFlujosDtoResponse } from '../../dto/gestion-flujos.dto-response';
@@ -11,8 +12,10 @@ export class ListarFlujosUseCase {
 
   execute(dto: ListarFlujosDtoRequest): Promise<ListadoFlujosDtoResponse> {
     if (!Number.isSafeInteger((dto.page - 1) * dto.page_size)) {
-      throw new BadRequestException(
+      throw new ReglaOperacionChatException(
+        'SOLICITUD_INVALIDA',
         'La paginación excede el rango de enteros admitido.',
+        'PAGINACION_FLUJOS_FUERA_DE_RANGO',
       );
     }
     return ejecutarSeguro(async () => {

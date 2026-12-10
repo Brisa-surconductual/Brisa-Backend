@@ -121,19 +121,19 @@ export class MockUmbralesSeguimientoAdapter implements UmbralesSeguimientoPort {
     const umbral = this.umbrales.get(tipoUmbral);
     if (!umbral)
       throw new RechazoConfiguracionError(
-        404,
+        'NO_ENCONTRADO',
         'TIPO_UMBRAL_INEXISTENTE',
         'El tipo de umbral seleccionado no existe.',
       );
     if (!sonValoresEquivalentes(umbral.valor, valorAnteriorEsperado))
       throw new RechazoConfiguracionError(
-        409,
+        'CONFLICTO',
         'CONFIGURACION_MODIFICADA',
         'El valor cambió desde que lo consultó. Recargue y vuelva a intentarlo.',
       );
     if (!VALIDACIONES[tipoUmbral](valorNuevo))
       throw new RechazoConfiguracionError(
-        400,
+        'SOLICITUD_INVALIDA',
         'VALOR_UMBRAL_INVALIDO',
         'El valor ingresado no es válido para este umbral. Verifique el rango permitido.',
       );

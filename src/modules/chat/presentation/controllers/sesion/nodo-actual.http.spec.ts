@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -15,7 +16,7 @@ import { SesionConversacional } from '../../../domain/entities/sesion/sesion-con
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
 import { SesionConversacionalRepository } from '../../../domain/repositories/sesion-conversacional.repository';
-import { instalarFiltroConversacionalPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
+import { registroErroresConversacionalesPrueba } from '../../support/testing/filtro-error-conversacional.fixture';
 import { NodoActualController } from './nodo-actual.controller';
 import { PresentarNodoActualService } from '../../../application/services/presentar-nodo-actual.service';
 import { presentadorNodoPrueba } from '../../../application/support/testing/presentacion-nodo.fixture';
@@ -66,6 +67,7 @@ describe('RF-26 GET /chat/sesiones/:id_sesion/nodo-actual (HTTP)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [NodoActualController],
       providers: [
+        registroErroresConversacionalesPrueba,
         ConsultarNodoActualUseCase,
         {
           provide: PresentarNodoActualService,
@@ -88,7 +90,7 @@ describe('RF-26 GET /chat/sesiones/:id_sesion/nodo-actual (HTTP)', () => {
       })
       .compile();
     app = modulo.createNestApplication();
-    instalarFiltroConversacionalPrueba(app);
+    instalarFiltroGlobalDeBrisa(app);
     await app.init();
   });
   beforeEach(() => {

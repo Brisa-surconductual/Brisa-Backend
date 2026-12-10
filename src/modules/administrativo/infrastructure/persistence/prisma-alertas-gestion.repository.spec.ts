@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { Prisma } from '@prisma/client';
 import { GestionAlertaException } from '../../application/exceptions/gestion-alerta.exception';
 import type { ContextoAuditoria } from '../../domain/results/contexto-auditoria';
@@ -52,7 +53,9 @@ describe('PrismaAlertasGestionRepository', () => {
       .registrarAtencion(tx, atencion, actor)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(GestionAlertaException);
-    expect((error as GestionAlertaException).getStatus()).toBe(status);
+    expect(comoHttpException(error as GestionAlertaException).getStatus()).toBe(
+      status,
+    );
     expect((error as GestionAlertaException).codigo).toBe(codigo);
   });
 

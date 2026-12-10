@@ -1,4 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import { CronogramaPort } from '../../../cronograma/application/ports/cronograma.port';
 import { construirEvolucionTemporal } from '../../domain/entities/evolucion-temporal/evolucion-temporal.entity';
 import { AccionAdministrativa } from '../../domain/enums/accion-administrativa.enum';
@@ -74,7 +75,7 @@ export class ConsultarEvolucionTemporalUseCase {
         },
       );
     } catch (error) {
-      if (error instanceof HttpException) throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       throw new ConstruccionSerieTemporalException(error);
     }
   }

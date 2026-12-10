@@ -1,9 +1,6 @@
-import {
-  HttpException,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
-import { DomainException } from '../../../domain/exceptions/domain.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { FalloOperacionChatException } from '../../ports/errores-operacion-chat';
+import { Injectable } from '@nestjs/common';
 import {
   IntervencionSosFinalizadaException,
   TiempoSosAgotadoException,
@@ -216,25 +213,21 @@ export class ProcesarRespuestaUseCase {
         return resultado;
       });
     } catch (error: unknown) {
-      if (error instanceof DomainException || error instanceof HttpException)
-        throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       if (error instanceof ConfiguracionRespuestaInvalida)
-        throw new InternalServerErrorException({
-          codigo:
-            error.codigo === 'DESTINO_INVALIDO'
-              ? error.codigo
-              : 'SIN_TRANSICION',
-          mensaje:
-            error.codigo === 'DESTINO_INVALIDO'
-              ? 'El nodo destino no es válido.'
-              : 'No se pudo determinar la siguiente acción en la conversación.',
-        });
-      throw new InternalServerErrorException(
-        {
-          codigo: 'ERROR_PERSISTENCIA',
-          mensaje: 'No fue posible registrar la interacción.',
-        },
-        { cause: error },
+        throw new FalloOperacionChatException(
+          'FALLO_INTERNO',
+          error.codigo === 'DESTINO_INVALIDO'
+            ? 'El nodo destino no es válido.'
+            : 'No se pudo determinar la siguiente acción en la conversación.',
+          error.codigo === 'DESTINO_INVALIDO' ? error.codigo : 'SIN_TRANSICION',
+          error,
+        );
+      throw new FalloOperacionChatException(
+        'FALLO_INTERNO',
+        'No fue posible registrar la interacción.',
+        'ERROR_PERSISTENCIA',
+        error,
       );
     }
   }

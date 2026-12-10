@@ -167,7 +167,7 @@ export class PrismaTaxonomiaVariablesRepository implements TaxonomiaVariablesRep
       } catch (error: unknown) {
         const detalle = detalleError(error);
         if (detalle.includes('uq_taxonomia_variable_codigo'))
-          throw new VariableDuplicadaException();
+          throw new VariableDuplicadaException().conCausa(error);
         const reintentable =
           codigoError(error) === 'P2034' ||
           detalle.includes('40001') ||

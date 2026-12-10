@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../../test/support/excepciones-http';
 import { BadRequestException } from '@nestjs/common';
 import { AsignacionModalidad } from '../../../domain/entities/modalidad/asignacion-modalidad.entity';
 import { AsignacionModalidadVigente } from '../../../domain/entities/modalidad/asignacion-modalidad-vigente';
@@ -109,7 +110,7 @@ describe('HabilitarModalidadPersonalizadaUseCase', () => {
     'rechaza un administrador vacio',
     async (administradorVacio) => {
       await expect(
-        casoDeUso.execute(dto, administradorVacio),
+        rechazoHttp(casoDeUso.execute(dto, administradorVacio)),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(guardarAsignaciones).not.toHaveBeenCalled();
@@ -118,7 +119,9 @@ describe('HabilitarModalidadPersonalizadaUseCase', () => {
 
   it('rechaza una transicion sin confirmacion explicita', async () => {
     await expect(
-      casoDeUso.execute({ confirmacion_transicion: false }, idAdministrador),
+      rechazoHttp(
+        casoDeUso.execute({ confirmacion_transicion: false }, idAdministrador),
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(guardarAsignaciones).not.toHaveBeenCalled();

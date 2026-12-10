@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -10,7 +11,7 @@ import { ContenidoEstadoPendiente } from '../../domain/entities/contenido-estado
 import { EventoContenido } from '../../domain/entities/evento-contenido.entity';
 import { EstadoContenido } from '../../domain/enums/estado-contenido.enum';
 import { ModuloEventoNoAutorizadoException } from '../../domain/exeption/modulo/modulo-evento-no-autorizado.exception';
-import { PublicacionEventoContenidoException } from '../../domain/exeption/contenido/publicacion-evento-contenido.exception';
+import { PublicacionEventoContenidoException } from '../../application/ports/publicacion-evento-contenido.exception';
 import { EventoContenidoRepository } from '../../domain/repositories/evento-contenido.repository';
 import { NestEventoContenidoPublisher } from './nest-evento-contenido.publisher';
 
@@ -126,7 +127,9 @@ describe('RF-15 - integración Nest con bus interno', () => {
     expect(() => autorizacion.validar('GAMIFI', eventoPublicado)).toThrow(
       ModuloEventoNoAutorizadoException,
     );
-    expect(new ModuloEventoNoAutorizadoException().getStatus()).toBe(403);
+    expect(
+      comoHttpException(new ModuloEventoNoAutorizadoException()).getStatus(),
+    ).toBe(403);
   });
 
   it('mantiene pendiente la entrega cuando el módulo no tiene consumidor registrado', async () => {

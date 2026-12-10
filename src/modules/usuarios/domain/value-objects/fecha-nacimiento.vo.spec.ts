@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../test/support/excepciones-http';
 import { FechaNacimientoInvalidaException } from '../exeption/fecha-nacimiento-invalida.exception';
 import { UsuarioMenorEdadException } from '../exeption/usuario-menor-edad.exception';
 import { FechaNacimiento } from './fecha-nacimiento.vo';
@@ -39,7 +40,7 @@ describe('FechaNacimiento', () => {
         fechaReferencia,
       );
     } catch (error) {
-      expect(error).toMatchObject({ status: 400 });
+      expect(comoHttpException(error)).toMatchObject({ status: 400 });
     }
   });
 

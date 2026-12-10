@@ -1,9 +1,12 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
-export class CredencialesInvalidasException extends UnauthorizedException {
+export class CredencialesInvalidasException extends ExcepcionDominio {
+  readonly tipo = 'NO_AUTENTICADO' as const;
+
   constructor() {
     super(
       'Credenciales inválidas. Verifique su correo electrónico y contraseña.',
+      'CREDENCIALES_INVALIDAS',
     );
   }
 }

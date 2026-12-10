@@ -1,3 +1,7 @@
+import {
+  rechazoHttp,
+  comoHttpException,
+} from '../../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import {
   type DatosPermisoIndividual,
@@ -89,7 +93,9 @@ describe('RevocarPermisoIndividualUseCase', () => {
 
   it('responde 404 si el permiso no existe', async () => {
     repo.buscarPorId.mockResolvedValue(null);
-    await expect(useCase.execute(ctx, idPermiso)).rejects.toMatchObject({
+    await expect(
+      rechazoHttp(useCase.execute(ctx, idPermiso)),
+    ).rejects.toMatchObject({
       codigo: 'PERMISO_NO_ENCONTRADO',
       status: 404,
     });
@@ -107,8 +113,12 @@ describe('RevocarPermisoIndividualUseCase', () => {
       .execute(ctx, idPermiso)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PermisoIndividualException);
-    expect((error as PermisoIndividualException).getStatus()).toBe(409);
-    expect((error as PermisoIndividualException).getResponse()).toEqual({
+    expect(
+      comoHttpException(error as PermisoIndividualException).getStatus(),
+    ).toBe(409);
+    expect(
+      comoHttpException(error as PermisoIndividualException).getResponse(),
+    ).toEqual({
       status: 409,
       codigo: 'PERMISO_YA_REVOCADO',
       mensaje: 'El permiso ya fue revocado.',

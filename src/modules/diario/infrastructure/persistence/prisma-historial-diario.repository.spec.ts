@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { HistorialDiarioException } from '../../application/exceptions/historial-diario.exception';
+import { HistorialDiarioNoDisponibleException } from '../../application/ports/fallos-persistencia-diario';
 import { PrismaHistorialDiarioRepository } from './prisma-historial-diario.repository';
 
 const idUsuario = '3d60816b-945b-4f85-91d3-5bfa1656e111';
@@ -60,12 +61,12 @@ describe('PrismaHistorialDiarioRepository (RF-47)', () => {
   });
 
   it.each([
-    ['DR002', 'DIARIO_FILTRO_INVALIDO'],
-    ['DR010', 'DIARIO_CONSULTA_INVALIDA'],
-    ['XX000', 'DIARIO_HISTORIAL_NO_DISPONIBLE'],
+    ['DR002', 'DIARIO_FILTRO_INVALIDO', HistorialDiarioException],
+    ['DR010', 'DIARIO_CONSULTA_INVALIDA', HistorialDiarioException],
+    ['XX000', 'DIARIO_HISTORIAL_NO_DISPONIBLE', HistorialDiarioNoDisponibleException],
   ])(
     'traduce el error %s de la función a %s con su causa',
-    async (sqlstate, codigo) => {
+    async (sqlstate, codigo, clase) => {
       const causa = errorSql(sqlstate);
       queryRaw.mockRejectedValue(causa);
 
@@ -73,7 +74,7 @@ describe('PrismaHistorialDiarioRepository (RF-47)', () => {
         .listar(idUsuario, 1, 20, sinFiltros)
         .catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(HistorialDiarioException);
+      expect(error).toBeInstanceOf(clase);
       expect(error).toMatchObject({ codigo, cause: causa });
     },
   );

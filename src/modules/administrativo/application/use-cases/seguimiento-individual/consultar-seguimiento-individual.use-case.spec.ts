@@ -1,3 +1,4 @@
+import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import { HttpException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { RegistroAuditoria } from '../../../domain/entities/auditoria/registro-auditoria.entity';
@@ -121,8 +122,8 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
   const registros = () => insertar.mock.calls.map(([, registro]) => registro);
   const errorDe = async (promesa: Promise<unknown>) => {
     const error = await promesa.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(HttpException);
-    return error as HttpException;
+    expect(comoHttpException(error)).toBeInstanceOf(HttpException);
+    return comoHttpException(error);
   };
 
   beforeEach(() => {
@@ -180,8 +181,8 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
     it('409 si M05 devuelve otro participante, auditado como FALLIDA con severidad ALTA', async () => {
       obtenerPerfilSeguimiento.mockResolvedValue(perfilM05('P-00000000'));
       const error = await errorDe(perfil.execute(ctx, CODIGO));
-      expect(error.getStatus()).toBe(409);
-      expect(error.getResponse()).toMatchObject({
+      expect(comoHttpException(error).getStatus()).toBe(409);
+      expect(comoHttpException(error).getResponse()).toMatchObject({
         codigo: 'INCONSISTENCIA_PARTICIPANTE',
       });
       expect(registros()).toEqual([
@@ -196,8 +197,8 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
     it('503 si M05 no responde', async () => {
       obtenerPerfilSeguimiento.mockRejectedValue(new Error('caído'));
       const error = await errorDe(perfil.execute(ctx, CODIGO));
-      expect(error.getStatus()).toBe(503);
-      expect(error.getResponse()).toEqual({
+      expect(comoHttpException(error).getStatus()).toBe(503);
+      expect(comoHttpException(error).getResponse()).toEqual({
         status: 503,
         codigo: 'M05_NO_DISPONIBLE',
         mensaje:
@@ -209,15 +210,15 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
     it('404 si el participante no existe, sin consultar M05', async () => {
       buscarIdParticipante.mockResolvedValue(null);
       const error = await errorDe(perfil.execute(ctx, CODIGO));
-      expect(error.getStatus()).toBe(404);
+      expect(comoHttpException(error).getStatus()).toBe(404);
       expect(obtenerPerfilSeguimiento).not.toHaveBeenCalled();
     });
 
     it('500 sin datos si la auditoría síncrona falla', async () => {
       insertar.mockRejectedValue(new Error('bitácora caída'));
       const error = await errorDe(perfil.execute(ctx, CODIGO));
-      expect(error.getStatus()).toBe(500);
-      expect(error.getResponse()).toMatchObject({
+      expect(comoHttpException(error).getStatus()).toBe(500);
+      expect(comoHttpException(error).getResponse()).toMatchObject({
         codigo: 'ERROR_REGISTRO_AUDITORIA',
       });
     });
@@ -278,7 +279,7 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
       const error = await errorDe(
         historial.execute(ctx, CODIGO, { offset: 0, limit: 20 }),
       );
-      expect(error.getStatus()).toBe(409);
+      expect(comoHttpException(error).getStatus()).toBe(409);
       expect(buscarAlertasAtendidas).not.toHaveBeenCalled();
     });
 
@@ -287,7 +288,7 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
       const error = await errorDe(
         historial.execute(ctx, CODIGO, { offset: 0, limit: 20 }),
       );
-      expect(error.getStatus()).toBe(503);
+      expect(comoHttpException(error).getStatus()).toBe(503);
     });
   });
 });

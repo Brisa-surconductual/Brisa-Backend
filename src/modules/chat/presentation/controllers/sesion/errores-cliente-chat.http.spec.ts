@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   BadRequestException,
   Controller,
@@ -7,10 +8,10 @@ import {
   Logger,
   ServiceUnavailableException,
   UnauthorizedException,
+  UseFilters,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -29,6 +30,7 @@ interface SolicitudPrueba {
 }
 
 @Controller()
+@UseFilters(ErrorConversacionalFilter)
 class RutasDePruebaController {
   @Get('/chat/sesiones/:idSesion/nodo-actual')
   @UseGuards(SessionAuthGuard)
@@ -69,7 +71,6 @@ describe('RF-37 — registro de errores conversacionales (HTTP)', () => {
       controllers: [ErroresClienteChatController, RutasDePruebaController],
       providers: [
         ReportarErrorConversacionalUseCase,
-        { provide: APP_FILTER, useClass: ErrorConversacionalFilter },
         {
           provide: RegistroErroresConversacionalesRepository,
           useValue: registro,
@@ -102,6 +103,7 @@ describe('RF-37 — registro de errores conversacionales (HTTP)', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

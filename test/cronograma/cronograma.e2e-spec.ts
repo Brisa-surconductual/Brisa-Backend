@@ -1,4 +1,8 @@
 import {
+  instalarFiltroGlobalDeBrisa,
+  comoHttpException,
+} from '../support/excepciones-http';
+import {
   ExecutionContext,
   INestApplication,
   ValidationPipe,
@@ -181,6 +185,7 @@ describe('Cronograma - endpoints propios (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,
@@ -552,9 +557,9 @@ describe('Cronograma - endpoints propios (e2e)', () => {
         fecha_fin_pausa: '2026-09-12T12:00:00.000Z',
         motivo_pausa: 'Incapacidad médica',
       })
-      .expect(error.getStatus());
+      .expect(comoHttpException(error).getStatus());
 
-    expect(respuesta.body).toEqual(error.getResponse());
+    expect(respuesta.body).toEqual(comoHttpException(error).getResponse());
     expect(Object.keys(respuesta.body as object).sort()).toEqual([
       'codigo',
       'mensaje',

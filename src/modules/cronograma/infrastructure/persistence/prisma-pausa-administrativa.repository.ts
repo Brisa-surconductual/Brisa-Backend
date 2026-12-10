@@ -174,7 +174,7 @@ export class PrismaPausaAdministrativaRepository implements PausaAdministrativaR
       detalle.includes('ex_pausa_sin_solape') ||
       detalle.includes('conflicting key value violates exclusion constraint')
     ) {
-      throw new PausaAdministrativaSolapadaException();
+      throw new PausaAdministrativaSolapadaException().conCausa(error);
     }
 
     if (
@@ -183,13 +183,13 @@ export class PrismaPausaAdministrativaRepository implements PausaAdministrativaR
         'fecha de finalización de la pausa no puede ser anterior',
       )
     ) {
-      throw new FechasPausaInvalidasException();
+      throw new FechasPausaInvalidasException().conCausa(error);
     }
 
     if (
       detalle.includes('fecha de inicio de la pausa debe encontrarse dentro')
     ) {
-      throw new FechaInicioPausaFueraRangoException();
+      throw new FechaInicioPausaFueraRangoException().conCausa(error);
     }
 
     if (
@@ -197,7 +197,7 @@ export class PrismaPausaAdministrativaRepository implements PausaAdministrativaR
       detalle.includes('no tiene un cronograma activo asignado') ||
       this.esErrorPrisma(error, 'P2003')
     ) {
-      throw new CronogramaUsuarioActivoNoEncontradoException();
+      throw new CronogramaUsuarioActivoNoEncontradoException().conCausa(error);
     }
 
     throw error;

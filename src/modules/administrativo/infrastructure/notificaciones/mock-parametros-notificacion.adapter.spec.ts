@@ -1,3 +1,4 @@
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
 import type {
   FranjaHoraria,
   ParametrosNotificacionPort,
@@ -56,7 +57,8 @@ describe('MockParametrosNotificacionAdapter (M07, RF-87/88/89)', () => {
   const rechazoDe = async (promesa: Promise<unknown>) => {
     const error = await promesa.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RechazoConfiguracionError);
-    const { status, codigo, mensaje } = error as RechazoConfiguracionError;
+    const { codigo, mensaje } = error as RechazoConfiguracionError;
+    const status = estadoErrorHttp(error);
     return { status, codigo, mensaje };
   };
 

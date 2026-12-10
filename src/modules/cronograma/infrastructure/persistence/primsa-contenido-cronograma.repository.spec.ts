@@ -1,3 +1,4 @@
+import { rechazoHttp } from '../../../../../test/support/excepciones-http';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { PrismaContenidoCronogramaRepository } from './primsa-contenido-cronograma.repository';
 import { ContenidoCronograma } from '../../domain/entities/contenido-cronograma.entity';
@@ -41,7 +42,7 @@ describe('Bloqueo transaccional de programación de cronogramas activos', () => 
                 new Date(),
               )
             : repository.eliminar('asociacion');
-      await expect(result).rejects.toMatchObject({ status: 409 });
+      await expect(rechazoHttp(result)).rejects.toMatchObject({ status: 409 });
       expect(tx.contenidos_cronograma.create).not.toHaveBeenCalled();
       expect(tx.contenidos_cronograma.update).not.toHaveBeenCalled();
       expect(tx.contenidos_cronograma.deleteMany).not.toHaveBeenCalled();

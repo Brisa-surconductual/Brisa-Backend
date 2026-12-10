@@ -1,8 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import {
-  DomainException,
-  SesionConversacionalNoEncontradaException,
-} from '../../../domain/exceptions';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { SesionConversacionalNoEncontradaException } from '../../../domain/exceptions';
 import { HistorialInteraccionesRepository } from '../../../domain/repositories/historial-interacciones.repository';
 import { SesionConversacionalRepository } from '../../../domain/repositories/sesion-conversacional.repository';
 import { ConsultarHistorialInteraccionesDtoRequest } from '../../dto/historial-interacciones.dto-request';
@@ -47,9 +45,8 @@ export class ConsultarHistorialInteraccionesUseCase {
         ),
       };
     } catch (error: unknown) {
-      if (error instanceof DomainException || error instanceof HttpException)
-        throw error;
-      throw new ContenidoNodoNoDisponibleException();
+      if (error instanceof ExcepcionDominio) throw error;
+      throw new ContenidoNodoNoDisponibleException(error);
     }
   }
 }

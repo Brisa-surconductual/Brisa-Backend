@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -72,6 +73,7 @@ describe('GET /admin/cohortes/:id_cohorte/participantes/indicadores (HTTP, RF-14
       .useValue({ canActivate: autenticar })
       .compile();
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     // Igual que main.ts: el pipe global rechaza campos no permitidos.
     app.useGlobalPipes(
       new ValidationPipe({

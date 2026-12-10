@@ -1,5 +1,6 @@
+import { ReglaOperacionChatException } from '../../exceptions/errores-operacion-chat';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import {
   PerfilesIncompletosException,
@@ -28,14 +29,18 @@ export class HabilitarModalidadPersonalizadaUseCase {
       typeof idAdministrador !== 'string' ||
       idAdministrador.trim().length === 0
     ) {
-      throw new BadRequestException(
+      throw new ReglaOperacionChatException(
+        'SOLICITUD_INVALIDA',
         'El administrador responsable es obligatorio.',
+        'ADMINISTRADOR_REQUERIDO',
       );
     }
 
     if (dto.confirmacion_transicion !== true) {
-      throw new BadRequestException(
+      throw new ReglaOperacionChatException(
+        'SOLICITUD_INVALIDA',
         'La transicion requiere confirmacion explicita.',
+        'CONFIRMACION_TRANSICION_REQUERIDA',
       );
     }
 

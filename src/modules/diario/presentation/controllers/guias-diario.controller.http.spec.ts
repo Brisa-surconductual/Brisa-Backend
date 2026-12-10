@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../test/support/excepciones-http';
 import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
@@ -107,6 +108,7 @@ describe('GET /diario/guias (RF-41)', () => {
       ],
     }).compile();
     app = modulo.createNestApplication<INestApplication<Server>>();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     await app.listen(0, '127.0.0.1');
   });

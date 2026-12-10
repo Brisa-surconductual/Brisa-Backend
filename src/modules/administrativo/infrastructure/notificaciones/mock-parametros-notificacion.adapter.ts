@@ -48,7 +48,17 @@ function franja(
 }
 
 const rechazo = (status: 400 | 409, codigo: string, mensaje: string) =>
-  new RechazoConfiguracionError(status, codigo, mensaje);
+  new RechazoConfiguracionError(
+    (
+      {
+        400: 'SOLICITUD_INVALIDA',
+        404: 'NO_ENCONTRADO',
+        409: 'CONFLICTO',
+      } as const
+    )[status],
+    codigo,
+    mensaje,
+  );
 
 const valorInvalido = () =>
   rechazo(

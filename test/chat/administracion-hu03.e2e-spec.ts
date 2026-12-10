@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { createHash } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -196,6 +197,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       })
       .compile();
     app = fixture.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({

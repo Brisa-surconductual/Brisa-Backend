@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 import { Logger } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -129,6 +130,7 @@ conPostgres('Exportación CSV RF-144 en PostgreSQL', () => {
       .useValue({ obtener: notificaciones })
       .compile();
     app = modulo.createNestApplication({ logger: false });
+    instalarFiltroGlobalDeBrisa(app);
     app.use(cookieParser());
     await app.init();
     prisma = app.get(PrismaService);

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ConsultaDiarioInvalidaException } from '../../application/exceptions/consulta-diario-invalida.exception';
+import { serializarExcepcionAdministrativo } from './contrato-excepciones';
 
 /**
  * RF-48: todo 400 de la consulta administrativa del diario (ruta, paginación,
@@ -21,6 +22,10 @@ export class ConsultaDiarioInvalidaFilter implements ExceptionFilter {
       .getResponse<Response>()
       .set('Cache-Control', 'no-store')
       .status(400)
-      .json(new ConsultaDiarioInvalidaException().getResponse());
+      .json(
+        serializarExcepcionAdministrativo(
+          new ConsultaDiarioInvalidaException(),
+        ),
+      );
   }
 }

@@ -1,9 +1,5 @@
-import {
-  HttpException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   accionExportacionCohorte,
@@ -83,7 +79,7 @@ export class ExportarIndicadoresCohorteUseCase {
         );
       if (
         error instanceof RegistroAuditoriaException ||
-        (error instanceof HttpException && error.getStatus() === 422)
+        (error instanceof ExcepcionDominio && error.tipo === 'NO_PROCESABLE')
       )
         throw error;
       throw new ExportacionCsvException('ERROR_GENERACION_CSV', error);
@@ -112,7 +108,10 @@ export class ExportarIndicadoresCohorteUseCase {
         throw vista.reason;
     }
     if (conductual.status === 'rejected') {
-      if (conductual.reason instanceof NotFoundException)
+      if (
+        conductual.reason instanceof ExcepcionDominio &&
+        conductual.reason.tipo === 'NO_ENCONTRADO'
+      )
         throw new ExportacionCsvException('COHORTE_NO_ACTIVA');
       throw new ExportacionCsvException('ERROR_GENERACION_CSV');
     }

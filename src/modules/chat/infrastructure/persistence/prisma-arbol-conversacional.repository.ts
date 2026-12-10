@@ -1,4 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { AuditoriaArbolConversacional } from '../../domain/entities/catalogos/auditoria-arbol-conversacional.entity';
@@ -23,7 +24,6 @@ import {
 } from '../../domain/enums/perfil-clinico.enum';
 import {
   ContenidoCronogramaNoEncontradoException,
-  DomainException,
   FlujoConversacionalNoEncontradoException,
   FlujoPublicadoUnicoExistenteException,
   VersionSosDuplicadaException,
@@ -682,23 +682,24 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     error: unknown,
     modalidad?: ModalidadConversacional,
   ): never {
-    if (error instanceof HttpException || error instanceof DomainException)
-      throw error;
+    if (error instanceof ExcepcionDominio) throw error;
     if (this.esErrorPrisma(error, 'P2002')) {
       const detalle = this.obtenerDetalle(error);
       // RF-43: índices parciales del flujo SOS (versión y único publicado).
       if (modalidad === ModalidadConversacional.SOS) {
         if (detalle.includes('uq_flujo_publicado_sos'))
-          throw new FlujoPublicadoUnicoExistenteException('SOS');
+          throw new FlujoPublicadoUnicoExistenteException('SOS').conCausa(
+            error,
+          );
         if (
           detalle.includes('uq_flujo_version_sos') ||
           detalle.includes('version')
         )
-          throw new VersionSosDuplicadaException();
-        throw new FlujoPublicadoUnicoExistenteException('SOS');
+          throw new VersionSosDuplicadaException().conCausa(error);
+        throw new FlujoPublicadoUnicoExistenteException('SOS').conCausa(error);
       }
       if (detalle.includes('uq_flujo_version_personalizada')) {
-        throw new VersionPersonalizadaDuplicadaException();
+        throw new VersionPersonalizadaDuplicadaException().conCausa(error);
       }
       if (
         detalle.includes('uq_flujo_publicado_grupal') ||
@@ -706,76 +707,74 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         detalle.includes('id_unidad_temporal') ||
         (detalle.includes('modalidad') && !detalle.includes('tipo_dependencia'))
       ) {
-        throw new FlujoPublicadoUnicoExistenteException();
+        throw new FlujoPublicadoUnicoExistenteException().conCausa(error);
       }
-      throw new FlujoPersonalizadoPublicadoExistenteException();
+      throw new FlujoPersonalizadoPublicadoExistenteException().conCausa(error);
     }
     throw error;
   }
 
   private traducirErrorNodo(error: unknown): never {
-    if (error instanceof HttpException || error instanceof DomainException)
-      throw error;
+    if (error instanceof ExcepcionDominio) throw error;
     if (this.esErrorPrisma(error, 'P2025')) {
-      throw new NodoConversacionalNoEncontradoException();
+      throw new NodoConversacionalNoEncontradoException().conCausa(error);
     }
     const detalle = this.obtenerDetalle(error);
     if (this.esErrorPrisma(error, 'P2002')) {
       if (detalle.includes('uq_nodo_inicial_por_flujo')) {
-        throw new NodoInicialDuplicadoException();
+        throw new NodoInicialDuplicadoException().conCausa(error);
       }
-      throw new NodoConversacionalDuplicadoException();
+      throw new NodoConversacionalDuplicadoException().conCausa(error);
     }
     // La marca de nodo final se escribe con SQL crudo: su violación llega como
     // error de consulta (P2010 / 23505), no como P2002.
     if (detalle.includes('uq_nodo_final_por_flujo')) {
-      throw new NodoFinalDuplicadoException();
+      throw new NodoFinalDuplicadoException().conCausa(error);
     }
     if (this.esErrorPrisma(error, 'P2003')) {
       if (
         detalle.includes('fk_nodo_tipo') ||
         detalle.includes('id_tipo_nodo')
       ) {
-        throw new TipoNodoNoEncontradoException();
+        throw new TipoNodoNoEncontradoException().conCausa(error);
       }
       if (
         detalle.includes('fk_nodo_contenido') ||
         detalle.includes('id_contenido')
       ) {
-        throw new ContenidoCronogramaNoEncontradoException();
+        throw new ContenidoCronogramaNoEncontradoException().conCausa(error);
       }
-      throw new FlujoConversacionalNoEncontradoException();
+      throw new FlujoConversacionalNoEncontradoException().conCausa(error);
     }
     throw error;
   }
 
   private traducirErrorTransicion(error: unknown): never {
-    if (error instanceof HttpException || error instanceof DomainException)
-      throw error;
+    if (error instanceof ExcepcionDominio) throw error;
     if (this.esErrorPrisma(error, 'P2025')) {
-      throw new TransicionConversacionalNoEncontradaException();
+      throw new TransicionConversacionalNoEncontradaException().conCausa(error);
     }
     const detalle = this.obtenerDetalle(error);
     if (this.esErrorPrisma(error, 'P2002')) {
       if (detalle.includes('uq_reglas_nodos_regla_validacion')) {
         throw new ReglaValidacionInvalidaException(
           'La regla de validación ya pertenece a otra transición.',
-        );
+        ).conCausa(error);
       }
-      throw new OrdenTransicionDuplicadoException();
+      throw new OrdenTransicionDuplicadoException().conCausa(error);
     }
     if (this.esErrorPrisma(error, 'P2003')) {
       if (
         detalle.includes('fk_regla_validacion') ||
         detalle.includes('id_regla_validacion')
       ) {
-        throw new ReglaValidacionNoEncontradaException();
+        throw new ReglaValidacionNoEncontradaException().conCausa(error);
       }
       if (detalle.includes('destino'))
-        throw new NodoDestinoNoEncontradoException();
+        throw new NodoDestinoNoEncontradoException().conCausa(error);
       if (detalle.includes('origen'))
-        throw new NodoOrigenNoEncontradoException();
-      throw new FlujoConversacionalNoEncontradoException();
+        throw new NodoOrigenNoEncontradoException().conCausa(error);
+      throw new FlujoConversacionalNoEncontradoException().conCausa(error);
     }
     throw error;
   }

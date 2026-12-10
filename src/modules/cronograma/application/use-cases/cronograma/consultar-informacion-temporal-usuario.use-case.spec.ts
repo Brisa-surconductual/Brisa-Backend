@@ -3,7 +3,7 @@ import { InformacionTemporalUsuario } from '../../../domain/entities/informacion
 import { UbicacionTemporalUsuario } from '../../../domain/entities/ubicacion-temporal-usuario.entity';
 import { EstadoContenido } from '../../../domain/enums/estado-contenido.enum';
 import { TipoContenido } from '../../../domain/enums/tipo-contenido.enum';
-import { ConsultaInformacionTemporalException } from '../../../domain/exeption/cronograma/consulta-informacion-temporal.exception';
+import { ConsultaInformacionTemporalException } from '../../ports/consulta-informacion-temporal.exception';
 import { CronogramaActivoUsuarioNoEncontradoException } from '../../../domain/exeption/cronograma/cronograma-activo-usuario-no-encontrado.exception';
 import { InformacionTemporalUsuarioRepository } from '../../../domain/repositories/informacion-temporal-usuario.repository';
 import { ConsultarInformacionTemporalUsuarioUseCase } from './consultar-informacion-temporal-usuario.use-case';

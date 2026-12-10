@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { ConsultaPausasAdministrativasException } from '../../../domain/exeption/pausa-administrativa/consulta-pausas-administrativas.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { ConsultaPausasAdministrativasException } from '../../ports/consulta-pausas-administrativas.exception';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { PausaAdministrativaDtoResponse } from '../../dto/pausaAdministrativa/pausa-administrativa.dto-response';
 
@@ -21,11 +22,11 @@ export class ConsultarPausasAdministrativasUsuarioUseCase {
 
       return pausas.map((pausa) => PausaAdministrativaDtoResponse.crear(pausa));
     } catch (error: unknown) {
-      if (error instanceof HttpException) {
+      if (error instanceof ExcepcionDominio) {
         throw error;
       }
 
-      throw new ConsultaPausasAdministrativasException();
+      throw new ConsultaPausasAdministrativasException(error);
     }
   }
 }

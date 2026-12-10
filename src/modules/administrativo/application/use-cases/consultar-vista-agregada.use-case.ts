@@ -1,4 +1,5 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
 import { AccionAdministrativa } from '../../domain/enums/accion-administrativa.enum';
 import { EstadoAccion } from '../../domain/enums/estado-accion.enum';
 import { EstadoAgregacion } from '../../domain/enums/estado-agregacion.enum';
@@ -168,7 +169,7 @@ export class ConsultarVistaAgregadaUseCase {
       }
       return vista;
     } catch (error) {
-      if (error instanceof HttpException) throw error;
+      if (error instanceof ExcepcionDominio) throw error;
       throw new ConsultaVistaAgregadaException(definicion.mensajeError, error);
     }
   }

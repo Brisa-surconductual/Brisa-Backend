@@ -1,3 +1,4 @@
+import { instalarFiltroGlobalDeBrisa } from '../../../../../../test/support/excepciones-http';
 import {
   ExecutionContext,
   INestApplication,
@@ -60,6 +61,7 @@ describe('RF-25B - GET /chat/admin/modalidad/elegibilidad (HTTP)', () => {
       .compile();
 
     app = modulo.createNestApplication();
+    instalarFiltroGlobalDeBrisa(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,

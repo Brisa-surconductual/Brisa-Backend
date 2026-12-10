@@ -1,76 +1,59 @@
-import {
-  ConflictException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
-
-const conflicto = (codigo: string, message: string) => ({
-  statusCode: 409,
-  error: 'Conflict',
-  codigo,
-  message,
-});
-
-const noProcesable = (codigo: string, message: string) => ({
-  statusCode: 422,
-  error: 'Unprocessable Entity',
-  codigo,
-  message,
-});
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
 const nombres = (unidades: readonly string[]) =>
   unidades.map((nombre) => `«${nombre}»`).join(', ');
 
-export class UnidadConNodosFueraDeRangoException extends ConflictException {
+export class UnidadConNodosFueraDeRangoException extends ExcepcionDominio {
+  readonly tipo = 'CONFLICTO' as const;
+
   constructor(ultimoDia: number) {
     super(
-      conflicto(
-        'UNIDAD_CON_NODOS_FUERA_DE_RANGO',
-        `La conversación de la unidad usa hasta el día ${ultimoDia}: la unidad no puede durar menos.`,
-      ),
+      `La conversación de la unidad usa hasta el día ${ultimoDia}: la unidad no puede durar menos.`,
+      'UNIDAD_CON_NODOS_FUERA_DE_RANGO',
     );
   }
 }
 
-export class UnidadConFlujoPublicadoException extends ConflictException {
+export class UnidadConFlujoPublicadoException extends ExcepcionDominio {
+  readonly tipo = 'CONFLICTO' as const;
+
   constructor() {
     super(
-      conflicto(
-        'UNIDAD_CON_FLUJO_PUBLICADO',
-        'La unidad temporal tiene una conversación publicada y no se puede eliminar.',
-      ),
+      'La unidad temporal tiene una conversación publicada y no se puede eliminar.',
+      'UNIDAD_CON_FLUJO_PUBLICADO',
     );
   }
 }
 
-export class ContenidoUsadoEnFlujoException extends ConflictException {
+export class ContenidoUsadoEnFlujoException extends ExcepcionDominio {
+  readonly tipo = 'CONFLICTO' as const;
+
   constructor() {
     super(
-      conflicto(
-        'CONTENIDO_USADO_EN_FLUJO',
-        'Un nodo de la conversación de la unidad usa este contenido. Quítalo del nodo antes de desvincularlo.',
-      ),
+      'Un nodo de la conversación de la unidad usa este contenido. Quítalo del nodo antes de desvincularlo.',
+      'CONTENIDO_USADO_EN_FLUJO',
     );
   }
 }
 
-export class UnidadesSinFlujoPublicadoException extends UnprocessableEntityException {
+export class UnidadesSinFlujoPublicadoException extends ExcepcionDominio {
+  readonly tipo = 'NO_PROCESABLE' as const;
+
   constructor(unidades: readonly string[]) {
     super(
-      noProcesable(
-        'UNIDADES_SIN_FLUJO_PUBLICADO',
-        `Antes de activar el cronograma, publica la conversación de: ${nombres(unidades)}.`,
-      ),
+      `Antes de activar el cronograma, publica la conversación de: ${nombres(unidades)}.`,
+      'UNIDADES_SIN_FLUJO_PUBLICADO',
     );
   }
 }
 
-export class NodosFueraDeUnidadException extends UnprocessableEntityException {
+export class NodosFueraDeUnidadException extends ExcepcionDominio {
+  readonly tipo = 'NO_PROCESABLE' as const;
+
   constructor(unidades: readonly string[]) {
     super(
-      noProcesable(
-        'NODOS_FUERA_DE_UNIDAD',
-        `La conversación publicada tiene nodos en días que no existen en: ${nombres(unidades)}.`,
-      ),
+      `La conversación publicada tiene nodos en días que no existen en: ${nombres(unidades)}.`,
+      'NODOS_FUERA_DE_UNIDAD',
     );
   }
 }

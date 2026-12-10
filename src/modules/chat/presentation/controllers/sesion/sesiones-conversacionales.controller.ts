@@ -1,3 +1,5 @@
+import { UseFilters } from '@nestjs/common';
+import { ErrorConversacionalFilter } from '../../filters/error-conversacional.filter';
 import {
   Controller,
   Header,
@@ -17,6 +19,7 @@ import { RespuestaHttp } from '../../interceptors/respuesta-http.interceptor';
 
 /** RF-24 / RF-32: inicialización y recuperación de la sesión del estudiante. */
 @Controller('/chat/sesiones')
+@UseFilters(ErrorConversacionalFilter)
 @AccesoEstudiante()
 export class SesionesConversacionalesController {
   constructor(

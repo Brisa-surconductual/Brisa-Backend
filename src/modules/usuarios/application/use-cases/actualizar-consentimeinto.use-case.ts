@@ -1,8 +1,5 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { ReglaOperacionUsuarioException } from '../exceptions/errores-operacion-usuarios';
+import { Injectable } from '@nestjs/common';
 import { UsuarioRepository } from '../../domain/repositories/user.repository';
 import { ActualizacionConsentimientoDtoResponse } from '../dto/actualizar-consentimiento.dto-response';
 
@@ -16,7 +13,11 @@ export class ActualizarConsentimientoUseCase {
   ): Promise<ActualizacionConsentimientoDtoResponse> {
     const usuario = await this.usuarioRepository.buscarPorId(idUsuario);
     if (!usuario) {
-      throw new NotFoundException('Usuario no encontrado');
+      throw new ReglaOperacionUsuarioException(
+        'NO_ENCONTRADO',
+        'Usuario no encontrado',
+        'USUARIO_NO_ENCONTRADO',
+      );
     }
 
     const actualizado =
@@ -25,8 +26,10 @@ export class ActualizarConsentimientoUseCase {
         idConsentimiento,
       );
     if (!actualizado) {
-      throw new BadRequestException(
+      throw new ReglaOperacionUsuarioException(
+        'SOLICITUD_INVALIDA',
         'El consentimiento seleccionado no es válido o ya no está vigente.',
+        'DOCUMENTO_CONSENTIMIENTO_INVALIDO',
       );
     }
 

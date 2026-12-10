@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { PermisoIndividualException } from '../../application/exceptions/permiso-individual.exception';
+import { serializarExcepcionAdministrativo } from './contrato-excepciones';
 
 /**
  * BE-336: los 400 de validación (cuerpo, query y `:id_permiso`) de los
@@ -18,9 +19,9 @@ import { PermisoIndividualException } from '../../application/exceptions/permiso
 @Catch(BadRequestException)
 export class SolicitudInvalidaPermisosFilter implements ExceptionFilter {
   catch(_excepcion: BadRequestException, host: ArgumentsHost): void {
-    const cuerpo = new PermisoIndividualException(
-      'PARAMETRO_INVALIDO',
-    ).getResponse();
+    const cuerpo = serializarExcepcionAdministrativo(
+      new PermisoIndividualException('PARAMETRO_INVALIDO'),
+    );
     host.switchToHttp().getResponse<Response>().status(400).json(cuerpo);
   }
 }

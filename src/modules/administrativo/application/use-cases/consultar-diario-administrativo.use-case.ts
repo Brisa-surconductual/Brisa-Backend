@@ -1,8 +1,6 @@
-import {
-  Injectable,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { ConsultaDiarioAdministrativoException } from '../exceptions/errores-operacion-administrativo';
+import { PersistenciaConsultaDiarioException } from '../ports/errores-operacion-administrativo';
+import { Injectable } from '@nestjs/common';
 import { AccionAdministrativa } from '../../domain/enums/accion-administrativa.enum';
 import { EstadoAccion } from '../../domain/enums/estado-accion.enum';
 import { ModoRegistroAuditoria } from '../../domain/enums/modo-registro-auditoria.enum';
@@ -103,19 +101,20 @@ export class ConsultarDiarioAdministrativoUseCase {
         { ...accion, detalle: { ...detalle, motivo: 'CONSULTA_FALLIDA' } },
         EstadoAccion.FALLIDA,
       );
-      throw new ServiceUnavailableException({
-        status: 503,
-        codigo: 'DIARIO_CONSULTA_NO_DISPONIBLE',
-        mensaje: 'No fue posible consultar el diario en este momento.',
-      });
+      throw new PersistenciaConsultaDiarioException(
+        'NO_DISPONIBLE',
+        'No fue posible consultar el diario en este momento.',
+        'DIARIO_CONSULTA_NO_DISPONIBLE',
+        error,
+      );
     }
 
     if (!resultado) {
-      throw new NotFoundException({
-        status: 404,
-        codigo: 'PARTICIPANTE_NO_DISPONIBLE',
-        mensaje: 'El participante no está disponible.',
-      });
+      throw new ConsultaDiarioAdministrativoException(
+        'NO_ENCONTRADO',
+        'El participante no está disponible.',
+        'PARTICIPANTE_NO_DISPONIBLE',
+      );
     }
     return resultado;
   }

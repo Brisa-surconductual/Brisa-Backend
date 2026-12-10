@@ -1,7 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
 
-export class ContenidoNoEncontradoException extends NotFoundException {
+export class ContenidoNoEncontradoException extends ExcepcionDominio {
+  readonly tipo = 'NO_ENCONTRADO' as const;
+
   constructor() {
-    super('El contenido psicoeducativo no existe.');
+    super('El contenido psicoeducativo no existe.', 'CONTENIDO_NO_ENCONTRADO');
   }
 }

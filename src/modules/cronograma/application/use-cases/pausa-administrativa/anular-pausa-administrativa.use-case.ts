@@ -1,5 +1,6 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { AnulacionPausaAdministrativaException } from '../../../domain/exeption/pausa-administrativa/anulacion-pausa-administrativa.exception';
+import { ExcepcionDominio } from '../../../../../shared/domain/exceptions';
+import { Injectable } from '@nestjs/common';
+import { AnulacionPausaAdministrativaException } from '../../ports/anulacion-pausa-administrativa.exception';
 import { PausaAdministrativaNoEncontradaException } from '../../../domain/exeption/pausa-administrativa/pausa-administrativa-no-encontrada.exception';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { AnularPausaAdministrativaDtoResponse } from '../../dto/pausaAdministrativa/anular-pausa-administrativa.dto-response';
@@ -23,11 +24,11 @@ export class AnularPausaAdministrativaUseCase {
 
       return AnularPausaAdministrativaDtoResponse.crear(pausa);
     } catch (error: unknown) {
-      if (error instanceof HttpException) {
+      if (error instanceof ExcepcionDominio) {
         throw error;
       }
 
-      throw new AnulacionPausaAdministrativaException();
+      throw new AnulacionPausaAdministrativaException(error);
     }
   }
 }

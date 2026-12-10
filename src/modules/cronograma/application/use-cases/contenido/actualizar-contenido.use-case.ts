@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { ReglaOperacionCronogramaException } from '../../exceptions/errores-operacion-cronograma';
+import { Injectable } from '@nestjs/common';
 import { ContenidoNoEncontradoException } from '../../../domain/exeption/contenido/contenido-no-encontrado.exception';
 import { ContenidoRepository } from '../../../domain/repositories/contenido.repository';
 import { ActualizarContenidoDtoRequest } from '../../dto/contenido/actualizar-contenido.dto-request';
@@ -16,8 +17,10 @@ export class ActualizarContenidoUseCase {
       dto.nombre_contenido === undefined &&
       dto.tipo_contenido === undefined
     ) {
-      throw new BadRequestException(
+      throw new ReglaOperacionCronogramaException(
+        'SOLICITUD_INVALIDA',
         'Debe proporcionar al menos un campo para actualizar.',
+        'ACTUALIZACION_CONTENIDO_VACIA',
       );
     }
 

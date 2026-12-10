@@ -1,4 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ReglaOperacionCronogramaException } from '../../application/exceptions/errores-operacion-cronograma';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import {
@@ -91,8 +92,11 @@ export class PrismaActivacionCronogramaRepository extends ActivacionCronogramaRe
             : undefined;
         if (codigo === 'P2034' && intento < 2) continue;
         if (codigo === 'P2002' || codigo === 'P2034') {
-          throw new ConflictException(
+          throw new ReglaOperacionCronogramaException(
+            'CONFLICTO',
             'El cronograma base cambió durante la activación. Actualiza el panel e intenta nuevamente.',
+            'CRONOGRAMA_BASE_CAMBIO',
+            { cause: error },
           );
         }
         throw error;

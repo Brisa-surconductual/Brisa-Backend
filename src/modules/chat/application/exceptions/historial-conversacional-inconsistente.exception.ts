@@ -1,10 +1,12 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
-export class HistorialConversacionalInconsistenteException extends UnprocessableEntityException {
+export class HistorialConversacionalInconsistenteException extends ExcepcionDominio {
+  readonly tipo = 'NO_PROCESABLE' as const;
+
   constructor() {
-    super({
-      codigo: 'HISTORIAL_INCONSISTENTE',
-      mensaje: 'El historial conversacional presenta inconsistencias.',
-    });
+    super(
+      'El historial conversacional presenta inconsistencias.',
+      'HISTORIAL_INCONSISTENTE',
+    );
   }
 }

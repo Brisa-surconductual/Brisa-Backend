@@ -1,7 +1,7 @@
+import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
 import {
   type CallHandler,
   type ExecutionContext,
-  HttpException,
   Injectable,
   type NestInterceptor,
 } from '@nestjs/common';
@@ -35,7 +35,7 @@ function plantillaDe(request: SolicitudAuditada): string {
 }
 
 function estadoDelError(error: unknown): EstadoAccion {
-  const status = error instanceof HttpException ? error.getStatus() : 500;
+  const status = estadoErrorHttp(error);
   return status === 401 || status === 403
     ? EstadoAccion.DENEGADA
     : EstadoAccion.FALLIDA;

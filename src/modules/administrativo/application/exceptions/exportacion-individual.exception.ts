@@ -1,38 +1,28 @@
-import { HttpException } from '@nestjs/common';
+import {
+  ExcepcionDominio,
+  type TipoErrorDominio,
+} from '../../../../shared/domain/exceptions';
 
 const ERRORES_EXPORTACION_INDIVIDUAL = {
-  PARTICIPANTE_NO_ENCONTRADO: [
-    404,
-    'El participante solicitado no existe en el sistema.',
-  ],
-  INCONSISTENCIA_PARTICIPANTE: [
-    409,
-    'No fue posible mostrar la información solicitada.',
-  ],
-  SIN_INDICADORES: [
-    422,
-    'El participante aún no tiene indicadores calculados para exportar.',
-  ],
-  M05_NO_DISPONIBLE: [
-    503,
-    'El módulo de seguimiento no se encuentra disponible en este momento.',
-  ],
-  EXPORTACION_ABORTADA: [
-    500,
-    'Ocurrió un error al procesar la exportación. La acción ha sido abortada por seguridad.',
-  ],
+  PARTICIPANTE_NO_ENCONTRADO: 'NO_ENCONTRADO',
+  INCONSISTENCIA_PARTICIPANTE: 'CONFLICTO',
+  SIN_INDICADORES: 'NO_PROCESABLE',
+  M05_NO_DISPONIBLE: 'NO_DISPONIBLE',
+  EXPORTACION_ABORTADA: 'FALLO_INTERNO',
 } as const;
 
 export type CodigoErrorExportacionIndividual =
   keyof typeof ERRORES_EXPORTACION_INDIVIDUAL;
 
 /** Errores de la exportación CSV individual (RF-145), con cuerpo `{ status, codigo, mensaje }`. */
-export class ExportacionIndividualException extends HttpException {
+export class ExportacionIndividualException extends ExcepcionDominio {
+  readonly tipo: TipoErrorDominio;
+
   constructor(
     readonly codigo: CodigoErrorExportacionIndividual,
     opciones: { cause?: unknown } = {},
   ) {
-    const [status, mensaje] = ERRORES_EXPORTACION_INDIVIDUAL[codigo];
-    super({ status, codigo, mensaje }, status, { cause: opciones.cause });
+    super(codigo, codigo, undefined, { cause: opciones.cause });
+    this.tipo = ERRORES_EXPORTACION_INDIVIDUAL[codigo];
   }
 }
