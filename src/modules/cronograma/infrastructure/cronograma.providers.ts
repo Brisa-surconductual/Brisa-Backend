@@ -1,3 +1,5 @@
+import { CohorteParticipantePort } from '../../../shared/application/ports/cohorte-participante.port';
+import { PrismaCohorteParticipanteAdapter } from '../../../shared/infrastructure/persistence/prisma-cohorte-participante.adapter';
 import { ActivacionCronogramaRepository } from '../domain/repositories/activacion-cronograma.repository';
 import { CatalogoContenidoRepository } from '../domain/repositories/catalogo-contenido.repository';
 import { PrismaCatalogoContenidoRepository } from './persistence/prisma-catalogo-contenido.repository';
@@ -51,6 +53,10 @@ import { PrismaUbicacionesTemporalesParticipantesRepository } from './persistenc
 import { LimpiarObjetosRecursoCron } from './cron/limpiar-objetos-recurso.cron';
 
 export const CronogramaInfrastructureProviders = [
+  {
+    provide: CohorteParticipantePort,
+    useClass: PrismaCohorteParticipanteAdapter,
+  },
   {
     provide: CatalogoContenidoRepository,
     useClass: PrismaCatalogoContenidoRepository,

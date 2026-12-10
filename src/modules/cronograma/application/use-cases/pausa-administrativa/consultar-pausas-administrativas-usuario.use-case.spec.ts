@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
 import { EstadoPausa } from '../../../domain/enums/estado-pausa.enum';
 import { ConsultaPausasAdministrativasException } from '../../ports/consulta-pausas-administrativas.exception';
@@ -14,7 +15,12 @@ describe('ConsultarPausasAdministrativasUsuarioUseCase (RF-22B)', () => {
     anular: jest.fn(),
     listarPausasAdministrativas: jest.fn(),
   };
-  const useCase = new ConsultarPausasAdministrativasUsuarioUseCase(repository);
+  const useCase = new ConsultarPausasAdministrativasUsuarioUseCase(
+    repository,
+    new CohorteParticipanteEnMemoria({
+      [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+    }),
+  );
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -34,6 +40,19 @@ describe('ConsultarPausasAdministrativasUsuarioUseCase (RF-22B)', () => {
     expect(repository.listarPorUsuario.mock.calls).toEqual([
       [idUsuario, fechaConsulta],
     ]);
+  });
+
+  it('añade la cohorte vigente del participante a cada pausa', async () => {
+    repository.listarPorUsuario.mockResolvedValue([
+      crearPausa(EstadoPausa.ACTIVA),
+    ]);
+
+    const [pausa] = await useCase.execute(idUsuario);
+
+    expect(pausa.cohorte).toEqual({
+      id_cohorte: 'c1',
+      nombre_cohorte: 'Cohorte 2027-1',
+    });
   });
 
   it('retorna una lista vacía cuando el usuario no tiene pausas', async () => {
