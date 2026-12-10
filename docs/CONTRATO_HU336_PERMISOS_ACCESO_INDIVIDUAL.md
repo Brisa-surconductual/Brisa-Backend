@@ -227,6 +227,19 @@ Lo aditivo: el endpoint `GET .../beneficiarios` y el campo `correo_beneficiario`
 
 **Por qué no rompe a nadie:** ninguna pantalla consume todavía estas rutas (el PR 2 de FE-336, que las conecta, está esperando esta tarea). La capa `api/` del frontend ya existe y llama a las cuatro rutas de RF-04, pero está en la rama `feat/336-fe-permisos-acceso-individual` (PR #100, aún no mergeado) y ningún hook ni página la usa; sus comentarios y su demostración suponen el 200 con `items: []` del GET, y el PR 2 debe adaptarse al 404. Sin consumidores en producción, el cambio no necesita expandir-y-contraer. El 201 del POST no cambia.
 
+## Cambio 2026-12-10: cohorte del participante
+
+HU «Ver la cohorte del participante». Cambio aditivo en `GET /admin/permisos-individuales`: cada elemento de `items` agrega la cohorte vigente del participante de `codigo_participante`.
+
+```json
+{ "cohorte": { "id_cohorte": "uuid", "nombre_cohorte": "Cohorte 2027-1" } }
+```
+
+- Es `null` si no tiene membresía vigente. Vigente: membresía `ACTIVO` o `PENDIENTE_VALIDACION`, sin `fecha_retiro`, en una cohorte `ACTIVA` y sin eliminación lógica.
+- No es la cohorte del beneficiario, que es un usuario administrativo.
+- La concesión, la revocación y el listado de beneficiarios no cambian.
+- La página se resuelve con una sola consulta, después de la transacción auditada. Si esa lectura falla, la respuesta es 500 aunque la bitácora ya registre el acceso. No hay migración.
+
 ## Trazabilidad
 
 - RF cubiertos: RF-04 v1.0.1 (`requerimientos/M01_Gestion_de_Usuario.md#rf-04`, concesión y revocación por `COORDINADOR_PSI`). Soporte de las consultas que exigen el permiso: RF-128, RF-129, RF-130, RF-131 y RF-145 (`requerimientos/M08_Administrativo.md`, todos v1.0.0 en el Excel convertido); auditoría de RF-122 y RF-123.

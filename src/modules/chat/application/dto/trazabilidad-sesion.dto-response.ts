@@ -6,6 +6,8 @@ import {
   etiquetaRespuestaHistorica,
 } from '../services/describir-contenido-historico.service';
 
+import type { CohorteParticipante } from '../../../../shared/application/ports/cohorte-participante.port';
+
 export type EstadoContenidoHistorico = 'VERIFICADO' | 'NO_VERIFICABLE';
 
 export class RegistroTrazabilidadDtoResponse {
@@ -41,17 +43,21 @@ export class TrazabilidadSesionDtoResponse {
   id_sesion!: string;
   /** Seudónimo del participante (A7). */
   id_participante!: string;
+  /** Cohorte vigente del participante. */
+  cohorte!: CohorteParticipante | null;
   registros!: RegistroTrazabilidadDtoResponse[];
 
   static crear(
     idSesion: string,
     idParticipante: string,
     registros: RegistroTrazabilidad[],
-    descripciones: Map<string, DescripcionNodoHistorico> = new Map(),
+    descripciones: Map<string, DescripcionNodoHistorico>,
+    cohorte: CohorteParticipante | null,
   ): TrazabilidadSesionDtoResponse {
     return {
       id_sesion: idSesion,
       id_participante: idParticipante,
+      cohorte,
       registros: registros.map((registro) => {
         const descripcion = descripciones.get(registro.idNodo) ?? {
           verificable: false as const,

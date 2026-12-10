@@ -8,6 +8,8 @@ import { SeudonimoParticipantePort } from '../../ports/seudonimo-participante.po
 import { TrazabilidadPort } from '../../ports/trazabilidad-sesion.port';
 import { DescribirContenidoHistoricoService } from '../../services/describir-contenido-historico.service';
 
+import { CohorteParticipantePort } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 export interface OpcionesTrazabilidadSesion {
   /**
    * Seudónimo A7 esperado (ya normalizado). Si la sesión no es de ese
@@ -30,6 +32,7 @@ export class ConsultarTrazabilidadSesionUseCase implements TrazabilidadPort {
     private readonly historial: HistorialInteraccionesRepository,
     private readonly seudonimos: SeudonimoParticipantePort,
     private readonly contenidoHistorico: DescribirContenidoHistoricoService,
+    private readonly cohortes: CohorteParticipantePort,
   ) {}
 
   obtenerSesion(idSesion: string): Promise<TrazabilidadSesionDtoResponse> {
@@ -59,11 +62,13 @@ export class ConsultarTrazabilidadSesionUseCase implements TrazabilidadPort {
       registros,
     );
     const idParticipante = await this.seudonimos.obtener(sesion.idUsuario);
+    const cohortes = await this.cohortes.porIdsUsuario([sesion.idUsuario]);
     return TrazabilidadSesionDtoResponse.crear(
       id,
       idParticipante,
       registros,
       descripciones,
+      cohortes.get(sesion.idUsuario) ?? null,
     );
   }
 }

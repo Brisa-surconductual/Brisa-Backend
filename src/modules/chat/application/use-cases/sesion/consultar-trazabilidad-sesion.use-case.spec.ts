@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { FlujoConversacional } from '../../../domain/entities/flujo/flujo-conversacional.entity';
 import { NodoConversacional } from '../../../domain/entities/flujo/nodo-conversacional.entity';
 import { SesionConversacional } from '../../../domain/entities/sesion/sesion-conversacional.entity';
@@ -143,6 +144,9 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
         arboles as unknown as ArbolConversacionalRepository,
         new PrepararEntradaNodoActualService(),
       ),
+      new CohorteParticipanteEnMemoria({
+        [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+      }),
     );
   });
 
@@ -155,6 +159,7 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
     expect(r).toEqual({
       id_sesion: idSesion,
       id_participante: 'P-1A2B3C4D',
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
       registros: [
         {
           secuencia: 1,
@@ -316,6 +321,9 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
         ]) as unknown as ArbolConversacionalRepository,
         new PrepararEntradaNodoActualService(),
       ),
+      new CohorteParticipanteEnMemoria({
+        [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+      }),
     );
 
     await expect(lectura.execute(idSesion)).resolves.toBeDefined();
