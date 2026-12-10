@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { ContenidoVigenteUsuario } from '../../../domain/entities/contenido-vigente-usuario.entity';
 import { InformacionTemporalUsuario } from '../../../domain/entities/informacion-temporal-usuario.entity';
 import { UbicacionTemporalUsuario } from '../../../domain/entities/ubicacion-temporal-usuario.entity';
@@ -15,7 +16,12 @@ describe('ConsultarInformacionTemporalUsuarioUseCase (RF-23)', () => {
   const repository = {
     consultar,
   } as unknown as jest.Mocked<InformacionTemporalUsuarioRepository>;
-  const useCase = new ConsultarInformacionTemporalUsuarioUseCase(repository);
+  const useCase = new ConsultarInformacionTemporalUsuarioUseCase(
+    repository,
+    new CohorteParticipanteEnMemoria({
+      [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+    }),
+  );
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -37,6 +43,10 @@ describe('ConsultarInformacionTemporalUsuarioUseCase (RF-23)', () => {
       }),
     ]);
     expect(consultar).toHaveBeenCalledWith(idUsuario, fechaConsulta);
+    expect(resultado.cohorte).toEqual({
+      id_cohorte: 'c1',
+      nombre_cohorte: 'Cohorte 2027-1',
+    });
   });
 
   it('conserva la ubicación y retorna contenidos vacíos cuando no hay vigencia', async () => {

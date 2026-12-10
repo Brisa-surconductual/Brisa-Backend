@@ -1,6 +1,8 @@
 import { UbicacionTemporalParticipante } from '../../../domain/entities/ubicacion-temporal-participante.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 
+import type { CohorteParticipante } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 export class UbicacionTemporalParticipanteDtoResponse {
   id_usuario!: string;
   correo_electronico!: string;
@@ -19,9 +21,11 @@ export class UbicacionTemporalParticipanteDtoResponse {
   cronograma_finalizado!: boolean | null;
   en_pausa_administrativa!: boolean;
   mensaje!: string | null;
+  cohorte!: CohorteParticipante | null;
 
   static crear(
     participante: UbicacionTemporalParticipante,
+    cohorte: CohorteParticipante | null,
   ): UbicacionTemporalParticipanteDtoResponse {
     return {
       id_usuario: participante.idUsuario,
@@ -42,6 +46,7 @@ export class UbicacionTemporalParticipanteDtoResponse {
       cronograma_finalizado: participante.cronogramaFinalizado,
       en_pausa_administrativa: participante.enPausaAdministrativa,
       mensaje: participante.mensaje,
+      cohorte,
     };
   }
 }

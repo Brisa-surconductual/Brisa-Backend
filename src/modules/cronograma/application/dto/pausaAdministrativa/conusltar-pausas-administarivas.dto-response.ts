@@ -1,6 +1,11 @@
 import { IsDateString, IsEmail, IsEnum, IsString } from 'class-validator';
 import { EstadoPausa } from '../../../domain/enums/estado-pausa.enum';
 import { Transform } from 'class-transformer';
+import {
+  cohorteEnCamelCase,
+  type CohorteParticipante,
+  type CohorteParticipanteCamelCase,
+} from '../../../../../shared/application/ports/cohorte-participante.port';
 
 function toDateWithMidnight({ value }: { value: unknown }): Date | undefined {
   if (value === undefined || value === null) return undefined;
@@ -37,13 +42,18 @@ export class ConsultarPausasAdministrativasUsuarioDtoResponse {
   @IsString()
   correoUsuarioAdministrativo: string;
 
+  cohorte: CohorteParticipanteCamelCase | null;
+
   @Transform(toDateWithMidnight)
   fechaRegistro: Date;
 
   @IsEnum(EstadoPausa)
   estado: EstadoPausa;
 
-  static response(pausa: any): ConsultarPausasAdministrativasUsuarioDtoResponse {
+  static response(
+    pausa: any,
+    cohorte?: CohorteParticipante,
+  ): ConsultarPausasAdministrativasUsuarioDtoResponse {
     const response = new ConsultarPausasAdministrativasUsuarioDtoResponse();
     response.idPausaAdministrativa = pausa.id_pausa;
     response.idCronogramaUsuario = pausa.id_cronograma_usuario;
@@ -56,7 +66,7 @@ export class ConsultarPausasAdministrativasUsuarioDtoResponse {
     response.estado = pausa.estado_pausa;
     response.correoElectronico = pausa.emailUsuario;
     response.correoUsuarioAdministrativo = pausa.correoUsuarioAdministrativo;
+    response.cohorte = cohorteEnCamelCase(cohorte);
     return response;
   }
-
 }

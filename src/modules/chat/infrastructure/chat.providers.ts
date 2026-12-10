@@ -1,3 +1,5 @@
+import { CohorteParticipantePort } from '../../../shared/application/ports/cohorte-participante.port';
+import { PrismaCohorteParticipanteAdapter } from '../../../shared/infrastructure/persistence/prisma-cohorte-participante.adapter';
 import { AuditoriaAdministrativaPort } from '../../../shared/application/ports/auditoria-administrativa.port';
 import { PrismaAuditoriaAdministrativaAdapter } from '../../../shared/infrastructure/persistence/prisma-auditoria-administrativa.adapter';
 import { SeudonimoParticipantePort } from '../application/ports/seudonimo-participante.port';
@@ -62,6 +64,10 @@ export const ChatInfrastructureProviders = [
   {
     provide: SeudonimoParticipantePort,
     useClass: PrismaSeudonimoParticipanteAdapter,
+  },
+  {
+    provide: CohorteParticipantePort,
+    useClass: PrismaCohorteParticipanteAdapter,
   },
   // RF-123: bitácora administrativa (función existente, sin cambios de esquema).
   {

@@ -1,4 +1,5 @@
 import { comoHttpException } from '../../../../../../test/support/excepciones-http';
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { PausaAdministrativaRepository } from '../../../domain/repositories/pausa-administrativa.repository';
 import { CronogramaAsignadoUsuario } from '../../../domain/results/cronograma-asignado-usuario';
@@ -19,6 +20,9 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
   };
   const useCase = new ConsultarCronogramaAsignadoParticipanteUseCase(
     repository,
+    new CohorteParticipanteEnMemoria({
+      [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+    }),
   );
   const unidades = [
     {
@@ -69,6 +73,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
       puede_registrar_pausa: true,
       motivo_no_disponible: null,
       mensaje_no_disponible: null,
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
     });
   });
 
@@ -129,6 +134,7 @@ describe('ConsultarCronogramaAsignadoParticipanteUseCase (RF-22B)', () => {
       mensaje_no_disponible: mensajeDelPost(
         PausaAdministrativaException.sinCronogramaAsignado(),
       ),
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
     });
   });
 

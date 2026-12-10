@@ -1,3 +1,5 @@
+import { CohorteParticipantePort } from '../../../shared/application/ports/cohorte-participante.port';
+import { PrismaCohorteParticipanteAdapter } from '../../../shared/infrastructure/persistence/prisma-cohorte-participante.adapter';
 import type { Provider } from '@nestjs/common';
 import { GestionContenidoInfrastructureProviders } from './gestion-contenido.providers';
 import {
@@ -39,6 +41,10 @@ import { MockUmbralesSeguimientoAdapter } from './seguimiento/mock-umbrales-segu
 
 /** Liga los puertos de dominio y aplicación con sus implementaciones concretas. */
 export const AdministrativoInfrastructureProviders: Provider[] = [
+  {
+    provide: CohorteParticipantePort,
+    useClass: PrismaCohorteParticipanteAdapter,
+  },
   ...GestionContenidoInfrastructureProviders,
   { provide: BitacoraRepository, useClass: PrismaBitacoraRepository },
   { provide: CohortesRepository, useClass: PrismaCohortesRepository },

@@ -1,6 +1,12 @@
 import { PausaAdministrativa } from '../../../domain/entities/pausa-administrativa.entity';
 import { EstadoPausa } from '../../../domain/enums/estado-pausa.enum';
 
+import type { CohorteParticipante } from '../../../../../shared/application/ports/cohorte-participante.port';
+
+/** Elemento del listado de pausas de un participante. */
+export type PausaAdministrativaConCohorteDtoResponse =
+  PausaAdministrativaDtoResponse & { cohorte: CohorteParticipante | null };
+
 export class PausaAdministrativaDtoResponse {
   id_pausa!: string;
   id_usuario!: string;

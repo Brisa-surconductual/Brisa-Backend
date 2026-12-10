@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { comoHttpException } from '../../../../../../test/support/excepciones-http';
 import type { Prisma } from '@prisma/client';
 import { PermisoIndividual } from '../../../domain/entities/permiso-individual/permiso-individual.entity';
@@ -63,6 +64,9 @@ describe('ListarPermisosIndividualesUseCase', () => {
     const respuesta = await new ListarPermisosIndividualesUseCase(
       repo,
       auditoria,
+      new CohorteParticipanteEnMemoria({
+        'P-7F3A91C2': { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
+      }),
     ).execute(ctx, filtro);
 
     expect(listar).toHaveBeenCalledWith(tx, filtro);
@@ -74,6 +78,7 @@ describe('ListarPermisosIndividualesUseCase', () => {
       ['p2', false],
     ]);
     expect(respuesta.items[0]).toMatchObject({
+      cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
       id_usuario_beneficiario: 'a0000000-0000-4000-8000-000000000002',
       correo_beneficiario: 'ana@usco.edu.co',
       alcance: 'ACCESO_INDIVIDUAL',
@@ -97,6 +102,7 @@ describe('ListarPermisosIndividualesUseCase', () => {
       return new ListarPermisosIndividualesUseCase(
         repo as PermisosIndividualesRepository,
         auditoria,
+        new CohorteParticipanteEnMemoria(),
       );
     };
     const filtro = {

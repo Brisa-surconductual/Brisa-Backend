@@ -10,6 +10,8 @@ import {
   decodificarCursorSesiones,
 } from '../../services/cursor-sesiones-participante';
 
+import { CohorteParticipantePort } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 /**
  * RF-38 (ampliación para M-8): sesiones conversacionales de un participante,
  * identificado por su seudónimo A7. Solo lectura; no crea seudónimos.
@@ -19,6 +21,7 @@ export class ListarSesionesParticipanteUseCase {
   constructor(
     private readonly sesiones: SesionConversacionalRepository,
     private readonly seudonimos: SeudonimoParticipantePort,
+    private readonly cohortes: CohorteParticipantePort,
   ) {}
 
   /** `codigoParticipante` ya viene validado y normalizado (A7). */
@@ -53,10 +56,12 @@ export class ListarSesionesParticipanteUseCase {
             idSesion: ultima.idSesion,
           })
         : null;
+    const cohortes = await this.cohortes.porIdsUsuario([idUsuario]);
     return SesionesParticipanteDtoResponse.crear(
       codigoParticipante,
       pagina,
       siguienteCursor,
+      cohortes.get(idUsuario) ?? null,
     );
   }
 }

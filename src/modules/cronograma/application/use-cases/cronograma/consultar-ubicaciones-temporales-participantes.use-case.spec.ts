@@ -1,3 +1,4 @@
+import { CohorteParticipanteEnMemoria } from '../../../../../../test/support/cohorte-participante.fake';
 import { UbicacionTemporalParticipante } from '../../../domain/entities/ubicacion-temporal-participante.entity';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 import { ConsultaUbicacionesTemporalesParticipantesException } from '../../ports/consulta-ubicaciones-temporales-participantes.exception';
@@ -12,6 +13,12 @@ describe('ConsultarUbicacionesTemporalesParticipantesUseCase', () => {
   } as unknown as jest.Mocked<UbicacionesTemporalesParticipantesRepository>;
   const useCase = new ConsultarUbicacionesTemporalesParticipantesUseCase(
     repository,
+    new CohorteParticipanteEnMemoria({
+      '00000000-0000-4000-8000-000000000001': {
+        id_cohorte: 'c1',
+        nombre_cohorte: 'Cohorte 2027-1',
+      },
+    }),
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -48,6 +55,7 @@ describe('ConsultarUbicacionesTemporalesParticipantesUseCase', () => {
             correo_electronico: 'participante@brisa.test',
             nombre_unidad: 'Semana 2',
             cronograma_finalizado: false,
+            cohorte: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
           }),
         ],
       }),

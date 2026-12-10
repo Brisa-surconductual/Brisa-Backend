@@ -239,6 +239,22 @@ Implementada con la función existente `administrativo.fn_registrar_auditoria` (
 - El historial del estudiante (RF-31 y RF-32) no cambia: un destino nulo sigue siendo inconsistencia allí.
 - Sin migración ni cambios de esquema.
 
+## Cambio 2026-12-10: cohorte del participante
+
+HU «Ver la cohorte del participante». Cambio aditivo: ningún campo existente cambia.
+
+Las dos respuestas agregan, en la raíz (junto a `id_participante`), el campo `cohorte`:
+
+```json
+{ "cohorte": { "id_cohorte": "uuid", "nombre_cohorte": "Cohorte 2027-1" } }
+```
+
+- Es `null` si el participante no tiene membresía vigente; la interfaz muestra «Sin cohorte asignada».
+- Vigente: membresía `ACTIVO` o `PENDIENTE_VALIDACION`, sin `fecha_retiro`, en una cohorte `ACTIVA` y sin eliminación lógica. Una cohorte en borrador o inactiva no se muestra.
+- Es la cohorte de hoy, no la que tenía el participante cuando ocurrió la sesión.
+- Privacidad: la cohorte se suma al seudónimo A7 y reduce el anonimato en cohortes pequeñas. No se agrega a la bitácora.
+- Lectura por `CohorteParticipantePort` (`src/shared`). No hay migración.
+
 ## Trazabilidad
 
 - RF-31 (historial completo para auditoría), RF-38 (inmutabilidad y reconstrucción entre sesiones), RF-27 (respuesta sin modificar), RF-25C (versionado de flujos), A7 (seudónimo), RF-123 (bitácora), RF-122 y RF-04 (acceso por rol).

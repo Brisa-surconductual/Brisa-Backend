@@ -4,10 +4,13 @@ import { ConsultaInformacionTemporalException } from '../../ports/consulta-infor
 import { InformacionTemporalUsuarioRepository } from '../../../domain/repositories/informacion-temporal-usuario.repository';
 import { InformacionTemporalUsuarioDtoResponse } from '../../dto/informacionTemporal/informacion-temporal-usuario.dto-response';
 
+import { CohorteParticipantePort } from '../../../../../shared/application/ports/cohorte-participante.port';
+
 @Injectable()
 export class ConsultarInformacionTemporalUsuarioUseCase {
   constructor(
     private readonly informacionTemporalRepository: InformacionTemporalUsuarioRepository,
+    private readonly cohortes: CohorteParticipantePort,
   ) {}
 
   async execute(
@@ -20,7 +23,12 @@ export class ConsultarInformacionTemporalUsuarioUseCase {
         fechaConsulta,
       );
 
-      return InformacionTemporalUsuarioDtoResponse.crear(informacion);
+      const cohortes = await this.cohortes.porIdsUsuario([idUsuario]);
+
+      return InformacionTemporalUsuarioDtoResponse.crear(
+        informacion,
+        cohortes.get(idUsuario) ?? null,
+      );
     } catch (error: unknown) {
       if (error instanceof ExcepcionDominio) {
         throw error;

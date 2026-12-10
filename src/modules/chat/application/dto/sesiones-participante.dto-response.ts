@@ -1,5 +1,7 @@
 import { PaginaSesionesParticipante } from '../../domain/repositories/sesion-conversacional.repository';
 
+import type { CohorteParticipante } from '../../../../shared/application/ports/cohorte-participante.port';
+
 /** RF-38 (M-8): una sesión del participante, sin datos personales. */
 export class SesionParticipanteDtoResponse {
   id_sesion!: string;
@@ -20,11 +22,14 @@ export class SesionesParticipanteDtoResponse {
   total!: number;
   /** Cursor opaco para la página siguiente, o null si no hay más. */
   siguiente_cursor!: string | null;
+  /** Cohorte vigente del participante consultado. */
+  cohorte!: CohorteParticipante | null;
 
   static crear(
     codigoParticipante: string,
     pagina: PaginaSesionesParticipante,
     siguienteCursor: string | null,
+    cohorte: CohorteParticipante | null,
   ): SesionesParticipanteDtoResponse {
     return {
       id_participante: codigoParticipante,
@@ -37,6 +42,7 @@ export class SesionesParticipanteDtoResponse {
       })),
       total: pagina.total,
       siguiente_cursor: siguienteCursor,
+      cohorte,
     };
   }
 }
