@@ -1,0 +1,126 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../prisma/prisma.service';
+import type {
+  CausaEnvioPush,
+  EnvioPush,
+  EstadoEnvioPush,
+  PayloadPush,
+  ResultadoIntentoEnvio,
+  UrgenciaPush,
+} from '../domain/push.types';
+import {
+  EnviosPushRepository,
+  type NuevoEnvioPush,
+} from '../domain/repositories/envios-push.repository';
+
+interface FilaEnvio {
+  id_envio: string;
+  id_notificacion: string;
+  id_usuario: string;
+  payload: PayloadPush;
+  urgencia: UrgenciaPush;
+  topic: string | null;
+  expira_en: Date;
+  estado: EstadoEnvioPush;
+  intentos: number;
+  causa: CausaEnvioPush | null;
+  entregado_en: Date | null;
+}
+
+const COLUMNAS = `id_envio, id_notificacion, id_usuario, payload, urgencia, topic,
+  expira_en, estado::text AS estado, intentos, causa, entregado_en`;
+
+/** Minutos tras los que un EN_PROCESO sin resultado se considera abandonado. */
+const MINUTOS_EN_PROCESO_ABANDONADO = 5;
+
+function aEnvio(f: FilaEnvio): EnvioPush {
+  return {
+    idEnvio: f.id_envio,
+    idNotificacion: f.id_notificacion,
+    idUsuario: f.id_usuario,
+    payload: f.payload,
+    urgencia: f.urgencia,
+    topic: f.topic,
+    expiraEn: f.expira_en,
+    estado: f.estado,
+    intentos: f.intentos,
+    causa: f.causa,
+    entregadoEn: f.entregado_en,
+  };
+}
+
+@Injectable()
+export class PrismaEnviosPushRepository implements EnviosPushRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async crear(
+    e: NuevoEnvioPush,
+  ): Promise<{ creado: boolean; envio: EnvioPush }> {
+    const payload = JSON.stringify(e.payload);
+    const insertadas = await this.prisma.$queryRawUnsafe<FilaEnvio[]>(
+      `INSERT INTO notificaciones.envios_push
+         (id_notificacion, id_usuario, payload, urgencia, topic, expira_en, estado)
+       VALUES ($1::uuid, $2::uuid, $3::jsonb, $4, $5,
+               now() + make_interval(secs => $6::double precision),
+               'EN_PROCESO')
+       ON CONFLICT (id_notificacion) DO NOTHING
+       RETURNING ${COLUMNAS}`,
+      e.idNotificacion,
+      e.idUsuario,
+      payload,
+      e.urgencia,
+      e.topic,
+      e.ttlSegundos,
+    );
+    if (insertadas.length > 0)
+      return { creado: true, envio: aEnvio(insertadas[0]) };
+
+    const existentes = await this.prisma.$queryRawUnsafe<FilaEnvio[]>(
+      `SELECT ${COLUMNAS} FROM notificaciones.envios_push WHERE id_notificacion = $1::uuid`,
+      e.idNotificacion,
+    );
+    return { creado: false, envio: aEnvio(existentes[0]) };
+  }
+
+  async guardarResultado(
+    idEnvio: string,
+    r: ResultadoIntentoEnvio,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE notificaciones.envios_push SET
+        estado = ${r.estado}::notificaciones.estado_envio_push_enum,
+        intentos = ${r.intentos},
+        proximo_intento_en = COALESCE(${r.proximoIntentoEn}::timestamptz, proximo_intento_en),
+        causa = ${r.causa},
+        ultimo_error = ${r.ultimoError},
+        entregado_en = ${r.entregadoEn}::timestamptz
+      WHERE id_envio = ${idEnvio}::uuid
+    `;
+  }
+
+  async expirarVencidos(): Promise<number> {
+    return await this.prisma.$executeRaw`
+      UPDATE notificaciones.envios_push
+      SET estado = 'EXPIRADA', causa = 'TTL_EXPIRADO_EN_REINTENTO'
+      WHERE estado = 'PENDIENTE' AND expira_en <= now()
+    `;
+  }
+
+  async reclamarListos(limite: number): Promise<EnvioPush[]> {
+    const filas = await this.prisma.$queryRawUnsafe<FilaEnvio[]>(
+      `UPDATE notificaciones.envios_push SET estado = 'EN_PROCESO', proximo_intento_en = now()
+       WHERE id_envio IN (
+         SELECT id_envio FROM notificaciones.envios_push
+         WHERE (estado = 'PENDIENTE' AND proximo_intento_en <= now())
+            OR (estado = 'EN_PROCESO'
+                AND proximo_intento_en <= now() - make_interval(mins => $2::int))
+         ORDER BY proximo_intento_en
+         LIMIT $1::int
+         FOR UPDATE SKIP LOCKED)
+       RETURNING ${COLUMNAS}`,
+      limite,
+      MINUTOS_EN_PROCESO_ABANDONADO,
+    );
+    return filas.map(aEnvio);
+  }
+}
