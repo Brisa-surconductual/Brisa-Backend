@@ -196,15 +196,21 @@ export class AuditoriaService implements OnModuleDestroy {
     ctx: ContextoAuditoria,
     evento: EventoAuditoria,
   ): RegistroAuditoria {
+    const { modalidadAcceso, ...actor } = ctx;
+    // R9: la modalidad vigente acompaña el detalle de la consulta individual.
+    const detalle =
+      modalidadAcceso && evento.detalle
+        ? { ...evento.detalle, modalidad: modalidadAcceso }
+        : evento.detalle;
     return {
-      ...ctx,
+      ...actor,
       id_auditoria: evento.idAuditoria ?? randomUUID(),
       accion: evento.accion,
       recurso_afectado: evento.recurso,
       id_recurso: evento.idRecurso ?? null,
       marca_temporal: new Date().toISOString(),
       estado_accion: evento.estado,
-      ...(evento.detalle && { detalle: evento.detalle }),
+      ...(detalle && { detalle }),
       ...(evento.severidad && { severidad: evento.severidad }),
       ...(evento.idParticipante && { id_participante: evento.idParticipante }),
     };

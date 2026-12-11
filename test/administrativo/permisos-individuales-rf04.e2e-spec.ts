@@ -70,6 +70,23 @@ conPostgres('RF-04 permisos individuales con PostgreSQL y sesión real', () => {
       .set('X-CSRF-Token', actor.csrf);
   const listar = (actor: Actor, query = '') =>
     request(servidor()).get(`${base}${query}`).set('Cookie', actor.cookie);
+  const modalidad = '/admin/configuracion/acceso-individual';
+  const consultarModalidad = (actor: Actor) =>
+    request(servidor()).get(modalidad).set('Cookie', actor.cookie);
+  const cambiarModalidad = (actor: Actor, valor: string) =>
+    request(servidor())
+      .put(modalidad)
+      .set('Cookie', actor.cookie)
+      .set('X-CSRF-Token', actor.csrf)
+      .send({ modalidad: valor });
+  const cambiosAuditados = async (actor: Actor) => {
+    const [fila] = await prisma.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM administrativo.bitacora_auditoria
+      WHERE id_usuario_administrativo = ${actor.id}::uuid
+        AND accion = 'CAMBIO_MODALIDAD_ACCESO' AND severidad = 'ALTA'
+    `;
+    return fila.total;
+  };
   const sesionesChat = (actor: Actor, codigo: string) =>
     request(servidor())
       .get(`/chat/admin/participantes/${codigo}/sesiones`)
@@ -111,6 +128,7 @@ conPostgres('RF-04 permisos individuales con PostgreSQL y sesión real', () => {
   });
 
   afterAll(async () => {
+    if (app) await cambiarModalidad(coordinador, 'ABIERTA');
     await app?.close();
     if (envAnterior === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = envAnterior;
@@ -218,7 +236,91 @@ conPostgres('RF-04 permisos individuales con PostgreSQL y sesión real', () => {
     await listar(admin).expect(403);
   });
 
-  it('el guard exige permiso vigente al ADMINISTRATIVO y no al COORDINADOR_PSI', async () => {
+  it('en ABIERTA el ADMINISTRATIVO consulta sin permiso y la bitácora anota la modalidad', async () => {
+    const participante = await crearParticipante();
+    const sinPermiso = await crearActor('ADMINISTRATIVO');
+    await cambiarModalidad(coordinador, 'ABIERTA').expect(200);
+
+    await sesionesChat(sinPermiso, participante.codigo).expect(200);
+    await request(servidor())
+      .get(`/admin/participantes/${participante.codigo}/perfil-seguimiento`)
+      .set('Cookie', sinPermiso.cookie)
+      .expect(200);
+
+    const filas = await prisma.$queryRaw<{ modalidad: string | null }[]>`
+      SELECT detalle->>'modalidad' AS modalidad
+      FROM administrativo.bitacora_auditoria
+      WHERE id_usuario_administrativo = ${sinPermiso.id}::uuid
+        AND estado_accion = 'EXITOSA'
+    `;
+    expect(filas.length).toBeGreaterThanOrEqual(2);
+    expect(filas.every((fila) => fila.modalidad === 'ABIERTA')).toBe(true);
+  });
+
+  it('la modalidad decide el acceso en los 7 endpoints protegidos', async () => {
+    const participante = await crearParticipante();
+    const sinPermiso = await crearActor('ADMINISTRATIVO');
+    const individual = `/admin/participantes/${participante.codigo}`;
+    const rutas = [
+      `${individual}/perfil-seguimiento`,
+      `${individual}/alertas`,
+      `${individual}/progresion-narrativa`,
+      `${individual}/interaccion-notificaciones`,
+      `${individual}/exportacion.csv`,
+      `/chat/admin/participantes/${participante.codigo}/sesiones`,
+      // Sesión inexistente: basta para saber si el guard dejó pasar.
+      `/chat/admin/sesiones/${randomUUID()}/trazabilidad`,
+    ];
+    const estados = async () => {
+      const salida: number[] = [];
+      for (const ruta of rutas) {
+        const respuesta = await request(servidor())
+          .get(ruta)
+          .set('Cookie', sinPermiso.cookie);
+        salida.push(respuesta.status);
+      }
+      return salida;
+    };
+
+    await cambiarModalidad(coordinador, 'ABIERTA').expect(200);
+    expect(await estados()).toEqual([200, 200, 200, 200, 200, 200, 404]);
+
+    await cambiarModalidad(coordinador, 'POR_PERMISO').expect(200);
+    expect(await estados()).toEqual([403, 403, 403, 403, 403, 403, 403]);
+  });
+
+  it('solo el COORDINADOR_PSI cambia la modalidad y solo el cambio efectivo se audita', async () => {
+    const coordinadora = await crearActor('COORDINADOR_PSI');
+    await cambiarModalidad(coordinador, 'ABIERTA').expect(200);
+    await cambiarModalidad(admin, 'POR_PERMISO').expect(403);
+
+    const { body } = (await cambiarModalidad(
+      coordinadora,
+      'POR_PERMISO',
+    ).expect(200)) as { body: unknown };
+    expect(body).toMatchObject({
+      modalidad: 'POR_PERMISO',
+      modalidad_anterior: 'ABIERTA',
+      cambio: true,
+    });
+    await cambiarModalidad(coordinadora, 'POR_PERMISO')
+      .expect(200)
+      .expect(({ body: repetido }) =>
+        expect(repetido).toMatchObject({ cambio: false }),
+      );
+    expect(await cambiosAuditados(coordinadora)).toBe(1);
+    await consultarModalidad(admin)
+      .expect(200)
+      .expect(({ body: vigente }) =>
+        expect(vigente).toMatchObject({
+          modalidad: 'POR_PERMISO',
+          actualizado_por: `${coordinadora.id}@example.invalid`,
+        }),
+      );
+  });
+
+  it('en POR_PERMISO el guard exige permiso vigente al ADMINISTRATIVO y no al COORDINADOR_PSI', async () => {
+    await cambiarModalidad(coordinador, 'POR_PERMISO').expect(200);
     const participante = await crearParticipante();
     const sinPermiso = await crearActor('ADMINISTRATIVO');
 

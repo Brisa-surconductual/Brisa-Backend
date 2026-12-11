@@ -33,7 +33,9 @@ import { ListarBeneficiariosPermisoUseCase } from './use-cases/permisos-individu
 import { ListarPermisosIndividualesUseCase } from './use-cases/permisos-individuales/listar-permisos-individuales.use-case';
 import { OtorgarPermisoIndividualUseCase } from './use-cases/permisos-individuales/otorgar-permiso-individual.use-case';
 import { RevocarPermisoIndividualUseCase } from './use-cases/permisos-individuales/revocar-permiso-individual.use-case';
-import { VerificarPermisoIndividualUseCase } from './use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { CambiarModalidadAccesoUseCase } from './use-cases/acceso-individual/cambiar-modalidad-acceso.use-case';
+import { ConsultarModalidadAccesoUseCase } from './use-cases/acceso-individual/consultar-modalidad-acceso.use-case';
+import { VerificarAccesoIndividualUseCase } from './use-cases/acceso-individual/verificar-acceso-individual.use-case';
 
 export const AdministrativoApplicationProviders: Provider[] = [
   AuditoriaService,
@@ -70,5 +72,7 @@ export const AdministrativoApplicationProviders: Provider[] = [
   ListarPermisosIndividualesUseCase,
   OtorgarPermisoIndividualUseCase,
   RevocarPermisoIndividualUseCase,
-  VerificarPermisoIndividualUseCase,
+  ConsultarModalidadAccesoUseCase,
+  CambiarModalidadAccesoUseCase,
+  VerificarAccesoIndividualUseCase,
 ];

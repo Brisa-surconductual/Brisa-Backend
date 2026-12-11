@@ -248,3 +248,43 @@ HU «Ver la cohorte del participante». Cambio aditivo en `GET /admin/permisos-i
 - Rama `feat/336-be-permisos-integracion`; commits: `06764be` (sobre del 400), `30ff2d2` (404 del GET), `20c6417` (`correo_beneficiario`), `b7b4362` (endpoint de beneficiarios) y el commit de este contrato con su fila en el registro del SDD §9. Pendiente de PR contra `develop`.
 - Código: `src/modules/administrativo/presentation/controllers/permisos-individuales/permisos-individuales.controller.ts`, `presentation/filters/solicitud-invalida-permisos.filter.ts`, `application/use-cases/permisos-individuales/`, `application/dto/permisos-individuales/`, `application/exceptions/permiso-individual.exception.ts` e `infrastructure/persistence/prisma-permisos-individuales.repository.ts`. Pruebas unitarias y `*.controller.http.spec.ts` en la misma rama; el e2e de RF-04 (`test/administrativo/permisos-individuales-rf04.e2e-spec.ts`) exige base local y no se ejecutó.
 - Contrato de referencia de formato: [CONTRATO_RF125_PARTICIPANTES_COHORTE.md](CONTRATO_RF125_PARTICIPANTES_COHORTE.md).
+
+## Cambios 2026-12-10: modalidad de acceso individual
+
+Rama `feat/administrativo-modalidad-acceso-individual` (RF-03, RF-04, RF-145 v1.1.0). Sustituye la regla «el administrativo siempre necesita permiso».
+
+Una modalidad global decide el acceso a la información individual: `ABIERTA` (inicial) o `POR_PERMISO`.
+
+| Rol | `ABIERTA` | `POR_PERMISO` |
+| --- | --- | --- |
+| `COORDINADOR_PSI` | Accede | Accede |
+| `ADMINISTRATIVO` | Accede sin permiso | Necesita permiso vigente con el alcance del endpoint |
+| `ESTUDIANTE` | No accede | No accede |
+
+Aplica a los 7 endpoints con `@RequierePermisoIndividual`. El 403 de `POR_PERMISO` no cambia (`SIN_PERMISO_INDIVIDUAL`, `SIN_PERMISO_NARRATIVA`). La gestión de permisos funciona igual en las dos modalidades y los permisos se conservan al cambiar.
+
+### `GET /admin/configuracion/acceso-individual`
+
+Roles `ADMINISTRATIVO` y `COORDINADOR_PSI`, sesión `COMPLETA`. Respuesta 200 con `Cache-Control: no-store`:
+
+```json
+{ "modalidad": "ABIERTA", "fecha_actualizacion": "2026-12-10T05:00:00.000Z", "actualizado_por": null }
+```
+
+`actualizado_por` es el correo del coordinador; `null` antes del primer cambio.
+
+### `PUT /admin/configuracion/acceso-individual`
+
+Solo `COORDINADOR_PSI`, sesión `COMPLETA` y `X-CSRF-Token`. Cuerpo `{ "modalidad": "ABIERTA" | "POR_PERMISO" }`. Respuesta 200:
+
+```json
+{ "modalidad": "POR_PERMISO", "modalidad_anterior": "ABIERTA", "cambio": true, "fecha_actualizacion": "2026-12-10T05:10:00.000Z" }
+```
+
+Si ya es la modalidad vigente: `cambio: false`, sin escritura ni bitácora. Errores: 400 `PARAMETRO_INVALIDO`, 401 sin sesión, 403 `SIN_PERMISO_CAMBIAR_MODALIDAD` (rol) o `CSRF_TOKEN_INVALIDO` (además de `statusCode`, `error` y `message`), 500 `ERROR_PERSISTENCIA_ACCESO_INDIVIDUAL`.
+
+### Auditoría y base de datos
+
+- Cada cambio efectivo registra `CAMBIO_MODALIDAD_ACCESO` (severidad `ALTA`, `modalidad_anterior`, `modalidad_nueva`) en la misma transacción.
+- Las consultas individuales autorizadas guardan `detalle.modalidad` con la modalidad con la que se autorizaron.
+- Migración `20261210224412_administrativo_modalidad_acceso_individual`: tabla de una sola fila `administrativo.configuracion_acceso_individual`; la base exige rol `COORDINADOR_PSI` y registro en bitácora, y prohíbe borrar la fila.

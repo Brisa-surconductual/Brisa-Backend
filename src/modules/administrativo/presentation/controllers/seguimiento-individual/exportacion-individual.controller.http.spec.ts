@@ -12,7 +12,7 @@ import { SessionAuthGuard } from '../../../../usuarios/presentation/guards/sessi
 import { SessionScopeGuard } from '../../../../usuarios/presentation/guards/session-scope.guard';
 import { ExportacionIndividualException } from '../../../application/exceptions/exportacion-individual.exception';
 import { AuditoriaService } from '../../../application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from '../../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { accesoIndividualPrueba } from '../../../application/support/testing/acceso-individual.fixture';
 import { ExportarSeguimientoIndividualUseCase } from '../../../application/use-cases/seguimiento-individual/exportar-seguimiento-individual.use-case';
 import { PermisoIndividualGuard } from '../../guards/permiso-individual.guard';
 import {
@@ -46,7 +46,8 @@ const autenticar = (c: ExecutionContext): boolean => {
 describe('GET /admin/participantes/:codigo/exportacion.csv (HTTP, RF-145)', () => {
   let app: INestApplication<App>;
   const exportar = jest.fn();
-  const vigente = jest.fn();
+  const acceso = accesoIndividualPrueba();
+  const { vigente } = acceso;
   const registrarIntento = jest.fn();
 
   beforeAll(async () => {
@@ -60,10 +61,7 @@ describe('GET /admin/participantes/:codigo/exportacion.csv (HTTP, RF-145)', () =
           provide: ExportarSeguimientoIndividualUseCase,
           useValue: { ejecutar: exportar },
         },
-        {
-          provide: VerificarPermisoIndividualUseCase,
-          useValue: { execute: vigente },
-        },
+        acceso.provider,
         { provide: AuditoriaService, useValue: { registrarIntento } },
       ],
     })
@@ -88,6 +86,7 @@ describe('GET /admin/participantes/:codigo/exportacion.csv (HTTP, RF-145)', () =
       contenido: Buffer.from(CSV, 'utf8'),
     });
     vigente.mockReset().mockResolvedValue(true);
+    acceso.fijarModalidad('POR_PERMISO');
     registrarIntento.mockReset().mockResolvedValue(undefined);
   });
 
@@ -146,6 +145,13 @@ describe('GET /admin/participantes/:codigo/exportacion.csv (HTTP, RF-145)', () =
       expect.objectContaining({ accion: 'INTENTO_ACCESO_NO_AUTORIZADO' }),
       'DENEGADA',
     );
+  });
+
+  it('200 sin permiso cuando la modalidad es ABIERTA', async () => {
+    acceso.fijarModalidad('ABIERTA');
+    vigente.mockResolvedValue(false);
+    await descargar().expect(200);
+    expect(vigente).not.toHaveBeenCalled();
   });
 
   it('COORDINADOR_PSI exporta sin permiso individual', async () => {
