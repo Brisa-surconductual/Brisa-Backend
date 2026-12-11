@@ -18,12 +18,16 @@ describe('ClonarVersionFlujoUseCase (RF-25C)', () => {
   const repository = repositorioSimulado();
   const useCase = new ClonarVersionFlujoUseCase(repository);
 
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    repository.buscarBorradorDeUnidad.mockResolvedValue(null);
+  });
 
   it('clona un grupal publicado como borrador con la versión siguiente', async () => {
     repository.obtenerArbol.mockResolvedValue(
-      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO)),
+      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO, 'unidad-1')),
     );
+    repository.obtenerUltimaVersionDeUnidad.mockResolvedValue(1);
 
     const respuesta = await useCase.execute(ids.flujo, ids.actor);
 
@@ -45,7 +49,7 @@ describe('ClonarVersionFlujoUseCase (RF-25C)', () => {
 
   it('copia cada regla de validación con identificador propio', async () => {
     repository.obtenerArbol.mockResolvedValue(
-      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO)),
+      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO, 'unidad-1')),
     );
 
     await useCase.execute(ids.flujo, ids.actor);
@@ -77,7 +81,33 @@ describe('ClonarVersionFlujoUseCase (RF-25C)', () => {
     await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toBeInstanceOf(
       VersionPersonalizadaNoClonableException,
     );
-    expect(repository.guardarArbolClonado).not.toHaveBeenCalled();
+    expect(repository.guardarArbolClonado.mock.calls).toHaveLength(0);
+  });
+
+  it('con un borrador en la unidad no crea otra versión', async () => {
+    repository.obtenerArbol.mockResolvedValue(
+      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO, 'unidad-1')),
+    );
+    repository.buscarBorradorDeUnidad.mockResolvedValue(
+      flujoGrupal(EstadoFlujoConversacional.BORRADOR, 'unidad-1'),
+    );
+
+    await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toMatchObject({
+      codigo: 'BORRADOR_EXISTENTE_EN_UNIDAD',
+      detalles: { id_flujo: ids.flujo },
+    });
+    expect(repository.guardarArbolClonado.mock.calls).toHaveLength(0);
+  });
+
+  it('no versiona un grupal anterior sin unidad', async () => {
+    repository.obtenerArbol.mockResolvedValue(
+      arbol(flujoGrupal(EstadoFlujoConversacional.PUBLICADO)),
+    );
+
+    await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toMatchObject({
+      codigo: 'UNIDAD_TEMPORAL_REQUERIDA',
+    });
+    expect(repository.guardarArbolClonado.mock.calls).toHaveLength(0);
   });
 
   it('responde que el flujo no existe', async () => {

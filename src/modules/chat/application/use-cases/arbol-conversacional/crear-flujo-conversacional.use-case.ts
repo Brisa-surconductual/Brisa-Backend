@@ -6,11 +6,13 @@ import { ArbolConversacionalRepository } from '../../../domain/repositories/arbo
 import { FlujoConversacionalDtoResponse } from '../../dto/arbol-conversacional.dto-response';
 import { CrearFlujoConversacionalDtoRequest } from '../../dto/chat-admin.dto-request';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
+import { exigirSinBorradorEnUnidad } from '../../support/exigir-sin-borrador-en-unidad';
 import { CrearFlujoSinPerfilService } from '../../services/crear-flujo-sin-perfil.service';
 import { UnidadFlujoService } from '../../services/unidad-flujo.service';
 import {
   ModalidadSosRutaPropiaException,
   UnidadSoloGrupalException,
+  UnidadTemporalRequeridaException,
 } from '../../../domain/exceptions';
 
 /**
@@ -46,13 +48,13 @@ export class CrearFlujoConversacionalUseCase {
             'PERFIL_INCOMPATIBLE_CON_MODALIDAD',
           );
         }
+        // Los grupales anteriores sin unidad se conservan, pero ya no se crean.
         const idUnidad = dto.id_unidad_temporal ?? null;
-        let version = 1;
-        if (idUnidad !== null) {
-          await this.unidades.obtener(idUnidad);
-          version =
-            (await this.repository.obtenerUltimaVersionDeUnidad(idUnidad)) + 1;
-        }
+        if (idUnidad === null) throw new UnidadTemporalRequeridaException();
+        await this.unidades.obtener(idUnidad);
+        await exigirSinBorradorEnUnidad(this.repository, idUnidad);
+        const version =
+          (await this.repository.obtenerUltimaVersionDeUnidad(idUnidad)) + 1;
         return this.sinPerfil.crear(
           ModalidadConversacional.GRUPAL,
           nombre,

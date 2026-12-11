@@ -3,11 +3,13 @@ import { ModalidadConversacional } from '../../../domain/enums/modalidad-convers
 import {
   EstadoFlujoInvalidoException,
   FlujoConversacionalNoEncontradoException,
+  UnidadTemporalRequeridaException,
   VersionPersonalizadaNoClonableException,
 } from '../../../domain/exceptions';
 import { ArbolConversacionalRepository } from '../../../domain/repositories/arbol-conversacional.repository';
 import { ClonacionFlujoDtoResponse } from '../../dto/gestion-flujos.dto-response';
 import { ejecutarSeguro } from '../../support/ejecutar-seguro';
+import { exigirSinBorradorEnUnidad } from '../../support/exigir-sin-borrador-en-unidad';
 
 /**
  * RF-25C: crea una nueva versión en borrador a partir de un flujo ya publicado
@@ -44,7 +46,15 @@ export class ClonarVersionFlujoUseCase {
       }
 
       const idUnidad = arbol.flujo.idUnidadTemporal;
+      // Un grupal anterior sin unidad no se versiona: su copia nunca podría
+      // publicarse. Se crea un flujo nuevo en la unidad que corresponda.
+      if (
+        arbol.flujo.modalidad === ModalidadConversacional.GRUPAL &&
+        idUnidad === null
+      )
+        throw new UnidadTemporalRequeridaException();
       if (idUnidad !== null) {
+        await exigirSinBorradorEnUnidad(this.repository, idUnidad);
         version =
           (await this.repository.obtenerUltimaVersionDeUnidad(idUnidad)) + 1;
       }
