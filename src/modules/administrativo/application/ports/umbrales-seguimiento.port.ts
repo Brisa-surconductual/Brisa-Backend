@@ -5,14 +5,18 @@ import type {
 } from './rechazo-configuracion';
 
 /**
- * Umbral vigente de M05 (RF-79). El catálogo de tipos lo define M05; hoy son
- * CRAVING_ELEVADO (RF-63), INACTIVIDAD (RF-68) y CLASIFICACION_PROGRESO (RF-70).
+ * Umbral vigente de M05. El catálogo completo pertenece a RF-79.
  */
 export interface UmbralVigente {
   tipo_umbral: string;
   valor: ValorConfiguracion;
   unidad_medida: string;
   fecha_actualizacion: string;
+}
+
+export interface CambioUmbralSeguimiento extends CambioConfiguracionAplicado<ValorConfiguracion> {
+  unidad_medida: string;
+  cambio_aplicado: boolean;
 }
 
 /**
@@ -35,5 +39,5 @@ export abstract class UmbralesSeguimientoPort {
     valorNuevo: unknown,
     valorAnteriorEsperado: unknown,
     actor: ActorConfiguracion,
-  ): Promise<CambioConfiguracionAplicado<ValorConfiguracion>>;
+  ): Promise<CambioUmbralSeguimiento>;
 }

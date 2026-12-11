@@ -39,7 +39,7 @@ import { PrismaPermisosIndividualesRepository } from './persistence/prisma-permi
 import { PrismaSeguimientoIndividualRepository } from './persistence/prisma-seguimiento-individual.repository';
 import { PrismaVistasAgregadasRepository } from './persistence/prisma-vistas-agregadas.repository';
 import { MockSeguimientoIndividualAdapter } from './seguimiento/mock-seguimiento-individual.adapter';
-import { MockUmbralesSeguimientoAdapter } from './seguimiento/mock-umbrales-seguimiento.adapter';
+import { UmbralesSeguimientoAdapter } from './seguimiento/umbrales-seguimiento.adapter';
 
 /** Liga los puertos de dominio y aplicación con sus implementaciones concretas. */
 export const AdministrativoInfrastructureProviders: Provider[] = [
@@ -91,8 +91,7 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   },
   {
     provide: UmbralesSeguimientoPort,
-    // Reemplazar por el adaptador real cuando M05 publique RF-79.
-    useClass: MockUmbralesSeguimientoAdapter,
+    useClass: UmbralesSeguimientoAdapter,
   },
   {
     provide: ParametrosNotificacionPort,

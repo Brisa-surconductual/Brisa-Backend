@@ -4,8 +4,10 @@ import {
   Get,
   Header,
   Param,
+  Patch,
   Put,
   Req,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../../../../../shared/presentation/decorators/roles.decorator';
@@ -29,6 +31,7 @@ import { MENSAJE_SOLO_GLOBAL_UMBRALES } from '../../../application/exceptions/co
 import { ActualizarUmbralUseCase } from '../../../application/use-cases/configuracion/actualizar-umbral.use-case';
 import { ConsultarUmbralesUseCase } from '../../../application/use-cases/configuracion/consultar-umbrales.use-case';
 import { SoloConfiguracionGlobal } from '../../decorators/solo-configuracion-global.decorator';
+import { ActualizarUmbralFilter } from '../../filters/actualizar-umbral.filter';
 import { contextoAuditoria } from '../../http/contexto-auditoria';
 import { SinAuditoriaGeneral } from '../../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 
@@ -52,6 +55,23 @@ export class ConfiguracionUmbralesController {
   @Header('Cache-Control', 'no-store')
   listar(): Promise<UmbralesDtoResponse> {
     return this.consultar.execute();
+  }
+
+  @Patch(':tipo_umbral')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(CsrfSessionGuard)
+  @UseFilters(ActualizarUmbralFilter)
+  @SoloConfiguracionGlobal(MENSAJE_SOLO_GLOBAL_UMBRALES)
+  actualizarValor(
+    @Param('tipo_umbral') tipoUmbral: string,
+    @Body() body: ActualizarConfiguracionDtoRequest,
+    @Req() request: AuthenticatedSessionRequest,
+  ): Promise<CambioUmbralDtoResponse> {
+    return this.actualizar.executeAtomico(
+      contextoAuditoria(request),
+      tipoUmbral.trim().toUpperCase(),
+      body,
+    );
   }
 
   @Put(':tipo_umbral')

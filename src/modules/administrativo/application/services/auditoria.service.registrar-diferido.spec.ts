@@ -78,4 +78,19 @@ describe('AuditoriaService.registrarDiferido (RF-136, RF-137)', () => {
       'PENDIENTE',
     );
   });
+
+  it('reintenta con el mismo identificador cuando la operación solicita reintentos tras un fallo doble', async () => {
+    encolar.mockRejectedValueOnce(new Error('Redis caído'));
+    insertar.mockRejectedValueOnce(new Error('base caída'));
+
+    await expect(
+      servicio.registrarDiferido(ctx, evento, { reintentarSiFalla: true }),
+    ).resolves.toBe('PENDIENTE');
+    const [[registro]] = encolar.mock.calls;
+    expect(insertar).toHaveBeenCalledWith(tx, registro, true);
+
+    await new Promise<void>((resolver) => setTimeout(resolver, 1250));
+    expect(encolar).toHaveBeenCalledTimes(2);
+    expect(encolar).toHaveBeenNthCalledWith(2, registro);
+  });
 });
