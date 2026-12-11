@@ -2,6 +2,7 @@ import { IsBoolean, IsDate, IsEnum, IsString } from 'class-validator';
 import type { CohorteDelCronograma } from '../../ports/cohortes-de-cronograma.port';
 import { Cronograma } from '../../../domain/entities/cronograma.entity';
 import type { RangoPlantilla } from '../../../domain/repositories/cronograma.repository';
+import { diaDeActivacion } from '../../../domain/policies/inicio-unidad-desde-activacion.policy';
 import { EstadoCronograma } from '../../../domain/enums/estado-cronograma.enum';
 
 export class ObtenerCronogramasDtoResponse {
@@ -16,6 +17,9 @@ export class ObtenerCronogramasDtoResponse {
 
   @IsBoolean()
   esBase: boolean;
+
+  /** Día de activación (`YYYY-MM-DD`): ninguna unidad empieza antes. */
+  fechaActivacion: string | null;
 
   /** Cohorte vigente dueña del cronograma; null si está libre. */
   cohorte: CohorteDelCronograma | null;
@@ -43,6 +47,7 @@ export class ObtenerCronogramasDtoResponse {
       response.nombreCronograma = cronograma.nombre_cronograma;
       response.estado = cronograma.estado;
       response.esBase = cronograma.es_base;
+      response.fechaActivacion = diaDeActivacion(cronograma);
       response.cohorte = cohortes.get(cronograma.id_cronograma) ?? null;
       const rango = rangos.get(cronograma.id_cronograma);
       response.inicioPlantilla = rango?.inicio ?? null;

@@ -48,6 +48,19 @@ Si dos unidades se cruzan, el mensaje dice «se comparten N días». El texto va
 - **Datos existentes.** Los cronogramas creados con la validación anterior siguen el patrón «termina el 10, empieza el 11»: con la nueva regla quedan continuos sin migrar datos, y recuperan el día que antes se perdía. Un cronograma activo con huecos de más de un día sigue funcionando: la regla solo actúa al activar o al editar.
 - **Regla única.** `buscarRupturaContinuidad` (`domain/policies/continuidad-unidades-temporales.policy.ts`) la usan la activación, la edición y el borrado. El frontend aplica la misma regla en `utils/temporalUnitContinuity.js`.
 
+## Cambios
+
+### 2026-12-10 · Las unidades empiezan desde la activación
+
+Una unidad no puede empezar antes de la `fecha_activacion` de su cronograma; empezar ese mismo día sí se admite. Se exige al **crear** una unidad y al **editar** sus fechas (cambiar solo el nombre no se valida). Con el cronograma `INACTIVO` se usa la fecha planeada; ya `ACTIVO`, el día real de activación en hora de Colombia. Activar no revisa las unidades que ya existían.
+
+| Operación | Cambio |
+| --- | --- |
+| Crear o editar unidad | 422 `UNIDAD_ANTES_DE_ACTIVACION`; el `message` nombra las dos fechas |
+| `GET /cronograma/obtener-cronogramas` | Aditivo: `fechaActivacion` (`YYYY-MM-DD` o `null`) |
+
+Sin migración. Regla: `domain/policies/inicio-unidad-desde-activacion.policy.ts`.
+
 ## Trazabilidad
 
 - RF-09 a RF-20 (unidades temporales y activación), RF-21, RF-22, RF-22B, RF-23 y RF-24.

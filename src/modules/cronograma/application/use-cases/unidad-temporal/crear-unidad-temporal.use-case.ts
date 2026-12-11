@@ -8,6 +8,7 @@ import { CronogramaRepository } from '../../../domain/repositories/cronograma.re
 import { ValidarSolapamientoTemporalService } from '../../service/validar-solapamiento-temporal.service';
 import { ReordenarUnidadTemporalService } from '../../service/reordenar-unidad-temporal.service';
 import { CronogramaNoEncontradoException } from '../../../domain/exeption/cronograma/cronograma-no-encontrado.exeption';
+import { exigirInicioDesdeActivacion } from '../../../domain/policies/inicio-unidad-desde-activacion.policy';
 import { CronogramaNoActivoException } from '../../../domain/exeption/cronograma/cronograma-no-activo.exeptio';
 
 @Injectable()
@@ -34,6 +35,7 @@ export class CreacionUnidadTemporalUseCase {
     if (cronograma.estado === 'ACTIVO') {
       throw new CronogramaNoActivoException();
     }
+    exigirInicioDesdeActivacion(cronograma, dto.fecha_inicio);
 
     const unidadesExistentes =
       await this.unidadTemporalRepository.obtenerPorCronograma(

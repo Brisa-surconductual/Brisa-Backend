@@ -57,7 +57,10 @@ function repositorios(estado: EstadoCronograma) {
     eliminarConReordenamiento: jest.fn().mockResolvedValue(undefined),
   };
   const cronogramas = {
-    buscarPorId: jest.fn().mockResolvedValue({ estado }),
+    buscarPorId: jest.fn().mockResolvedValue({
+      estado,
+      fecha_activacion: dia('2030-01-07'),
+    }),
   };
   return { unidades, cronogramas };
 }
@@ -141,6 +144,25 @@ describe('Unidades continuas en un cronograma activo', () => {
     await useCase.execute({ idUnidadTemporal: 'u3' });
 
     expect(unidades.eliminarConReordenamiento).toHaveBeenCalled();
+  });
+});
+
+describe('Editar una unidad y la fecha de activación', () => {
+  it('no la mueve antes de la activación del cronograma', async () => {
+    const { useCase, unidades } = actualizar(EstadoCronograma.INACTIVO);
+
+    await expect(
+      rechazoHttp(
+        useCase.execute({
+          idUnidadTemporal: 'u1',
+          fecha_inicio: dia('2030-01-05'),
+        }),
+      ),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: { codigo: 'UNIDAD_ANTES_DE_ACTIVACION' },
+    });
+    expect(unidades.actualizarConReordenamiento).not.toHaveBeenCalled();
   });
 });
 
