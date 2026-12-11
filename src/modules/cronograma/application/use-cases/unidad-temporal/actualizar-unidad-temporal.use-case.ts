@@ -13,6 +13,7 @@ import { ReordenarUnidadTemporalService } from "../../service/reordenar-unidad-t
 import { CronogramaRepository } from "../../../domain/repositories/cronograma.repository";
 import { EstadoCronograma } from "../../../domain/enums/estado-cronograma.enum";
 import { UnidadesTemporalesNoContinuasException } from "../../../domain/exeption/unidades-temporales/unidades-temporales-no-continuas.exception";
+import { exigirInicioDesdeActivacion } from "../../../domain/policies/inicio-unidad-desde-activacion.policy";
 import { FlujosDeUnidadPort } from "../../ports/flujos-de-unidad.port";
 import { UnidadConNodosFueraDeRangoException } from "../../../domain/exeption/unidades-temporales/conversacion-de-unidad.exception";
 import { buscarRupturaContinuidad, diasDeUnidad } from "../../../domain/policies/continuidad-unidades-temporales.policy";
@@ -63,6 +64,14 @@ export class ActualizarUnidadTemporalUseCase {
             fechasConsistentes.fecha_inicio.getTime() !== unidadTemporal.fecha_inicio.getTime() ||
             fechasConsistentes.fecha_fin.getTime() !== unidadTemporal.fecha_fin.getTime();
 
+        const cronograma = fechasCambiaron
+            ? await this.cronogramaRepository.buscarPorId(unidadTemporal.id_cronograma)
+            : null;
+
+        if (cronograma) {
+            exigirInicioDesdeActivacion(cronograma, fechasConsistentes.fecha_inicio);
+        }
+
         if (fechasCambiaron) {
             this.validarSolapamientoTemporalService.validarSolapamiento(
                 hermanas,
@@ -82,7 +91,6 @@ export class ActualizarUnidadTemporalUseCase {
         // En un cronograma activo, la edición no puede dejar días sin unidad:
         // cada unidad empieza el día siguiente al fin de la anterior.
         if (fechasCambiaron) {
-            const cronograma = await this.cronogramaRepository.buscarPorId(unidadTemporal.id_cronograma);
             if (cronograma?.estado === EstadoCronograma.ACTIVO) {
                 const ruptura = buscarRupturaContinuidad([
                     ...hermanas.map((u) => ({ nombre: String(u.nombre), fechaInicio: u.fecha_inicio, fechaFin: u.fecha_fin })),
