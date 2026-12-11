@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["chat", "cronograma", "diario", "seguimiento", "usuario"]
+  schemas  = ["chat", "cronograma", "diario", "notificaciones", "seguimiento", "usuario"]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -140,6 +140,8 @@ model usuarios {
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
   metricas_actividad_usuario                                                        metricas_actividad_usuario?
   sugerencias_registro                                                              sugerencias_registro?
+  envios_push                                                                       envios_push[]
+  suscripciones_push                                                                suscripciones_push[]
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
   asociaciones_emocion_craving                                                      asociaciones_emocion_craving?
@@ -1970,6 +1972,44 @@ model vista_cohorte {
   @@schema("seguimiento")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model envios_push {
+  id_envio           String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_notificacion    String                 @unique(map: "uq_envios_push_notificacion") @db.Uuid
+  id_usuario         String                 @db.Uuid
+  payload            Json
+  urgencia           String                 @default("normal") @db.VarChar(10)
+  topic              String?                @db.VarChar(32)
+  expira_en          DateTime               @db.Timestamptz(6)
+  estado             estado_envio_push_enum @default(PENDIENTE)
+  intentos           Int                    @default(0)
+  proximo_intento_en DateTime               @default(now()) @db.Timestamptz(6)
+  causa              String?                @db.VarChar(60)
+  ultimo_error       String?
+  creado_en          DateTime               @default(now()) @db.Timestamptz(6)
+  entregado_en       DateTime?              @db.Timestamptz(6)
+  usuarios           usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_envios_push_usuario")
+
+  @@index([proximo_intento_en], map: "ix_envios_push_pendientes", where: raw("(estado = ANY (ARRAY['PENDIENTE'::notificaciones.estado_envio_push_enum, 'EN_PROCESO'::notificaciones.estado_envio_push_enum]))"))
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model suscripciones_push {
+  id_suscripcion         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario             String   @db.Uuid
+  endpoint               String   @unique(map: "uq_suscripciones_push_endpoint")
+  p256dh                 String
+  auth                   String
+  agente_usuario         String?  @db.VarChar(255)
+  creada_en              DateTime @default(now()) @db.Timestamptz(6)
+  ultima_verificacion_en DateTime @default(now()) @db.Timestamptz(6)
+  usuarios               usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_suscripciones_push_usuario")
+
+  @@index([id_usuario], map: "ix_suscripciones_push_usuario")
+  @@schema("notificaciones")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
@@ -2583,4 +2623,14 @@ enum tipo_valor_enum {
   DEFINITIVO
 
   @@schema("seguimiento")
+}
+
+enum estado_envio_push_enum {
+  PENDIENTE
+  EN_PROCESO
+  ENTREGADA
+  FALLIDA
+  EXPIRADA
+
+  @@schema("notificaciones")
 }
