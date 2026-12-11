@@ -81,3 +81,15 @@ export class UnidadNoIniciadaException extends DomainException {
     });
   }
 }
+
+/** Los flujos grupales nuevos pertenecen siempre a una unidad temporal. */
+export class UnidadTemporalRequeridaException extends DomainException {
+  readonly tipo = 'SOLICITUD_INVALIDA';
+
+  constructor() {
+    super(
+      'El flujo grupal debe pertenecer a una unidad temporal.',
+      'UNIDAD_TEMPORAL_REQUERIDA',
+    );
+  }
+}

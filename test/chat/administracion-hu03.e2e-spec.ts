@@ -29,6 +29,7 @@ import {
 } from '../../src/modules/chat/domain/enums/perfil-clinico.enum';
 import { TipoDatoValidacion } from '../../src/modules/chat/domain/enums/tipo-dato-validacion-enum';
 import { ArbolConversacionalRepository } from '../../src/modules/chat/domain/repositories/arbol-conversacional.repository';
+import { UnidadesTemporalesChatPort } from '../../src/modules/cronograma/application/ports/unidades-temporales-chat.port';
 import { S3_CLIENT } from '../../src/modules/cronograma/infrastructure/storage/s3-client.provider';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
 import { SessionConfig } from '../../src/modules/usuarios/application/ports/session-config';
@@ -66,6 +67,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     listarFlujos: jest.fn(),
     listarFlujosPersonalizados: jest.fn(),
     buscarPublicadoDeUnidad: jest.fn(),
+    buscarBorradorDeUnidad: jest.fn(),
+    obtenerUltimaVersionDeUnidad: jest.fn(),
     buscarPublicadoPersonalizado: jest.fn(),
     obtenerUltimaVersionPersonalizada: jest.fn(),
     listarAuditoriaArbol: jest.fn(),
@@ -85,7 +88,32 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       arbol.nodos,
       arbol.transiciones,
     );
-  const bodyFlujo = { nombre: 'Inicio', modalidad: 'GRUPAL' };
+  // Los flujos grupales nuevos pertenecen siempre a una unidad temporal.
+  const idUnidad = '00000000-0000-4000-8000-0000000000aa';
+  const arbolPublicadoDeUnidad = () =>
+    new ArbolConversacional(
+      new FlujoConversacional(
+        ids.flujo,
+        arbol.flujo.nombre,
+        ModalidadConversacional.GRUPAL,
+        EstadoFlujoConversacional.PUBLICADO,
+        1,
+        ids.actor,
+        fecha,
+        fecha,
+        null,
+        null,
+        null,
+        idUnidad,
+      ),
+      arbol.nodos,
+      arbol.transiciones,
+    );
+  const bodyFlujo = {
+    nombre: 'Inicio',
+    modalidad: 'GRUPAL',
+    id_unidad_temporal: idUnidad,
+  };
   const bodyNodo = { id_tipo_nodo: ids.tipo, contenido: { texto: 'Inicio' } };
   const reglaTransicion = {
     operador_condicion: 'IGUALDAD',
@@ -139,6 +167,18 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       .useValue({ enviarRecuperacionContrasena: jest.fn() })
       .overrideProvider(ArbolConversacionalRepository)
       .useValue(repo)
+      .overrideProvider(UnidadesTemporalesChatPort)
+      .useValue({
+        buscar: (idUnidadTemporal: string) =>
+          Promise.resolve(
+            idUnidadTemporal === idUnidad
+              ? { idUnidadTemporal, dias: 7, esPrimera: true }
+              : null,
+          ),
+        contenidosDelChat: () => Promise.resolve(new Set<string>()),
+        unidadesDelUsuario: () => Promise.resolve([]),
+        aperturaDia: () => Promise.resolve(null),
+      })
       .overrideProvider(SesionRepository)
       .useValue({
         buscarActivaPorTokenHash: (token: string) => {
@@ -222,6 +262,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       new TipoNodoConversacional(ids.tipo, 'MENSAJE'),
     );
     repo.buscarPublicadoDeUnidad.mockResolvedValue(null);
+    repo.buscarBorradorDeUnidad.mockResolvedValue(null);
+    repo.obtenerUltimaVersionDeUnidad.mockResolvedValue(0);
     repo.buscarPublicadoPersonalizado.mockResolvedValue(null);
     repo.obtenerUltimaVersionPersonalizada.mockResolvedValue(0);
     repo.listarTiposNodo.mockResolvedValue([
@@ -658,6 +700,68 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     expect(repo.obtenerArbol).not.toHaveBeenCalled();
   });
 
+  describe('un borrador por unidad temporal', () => {
+    const borradorExistente = () =>
+      new FlujoConversacional(
+        ids.otroFlujo,
+        'Borrador',
+        ModalidadConversacional.GRUPAL,
+        EstadoFlujoConversacional.BORRADOR,
+        2,
+        ids.actor,
+        fecha,
+        null,
+        null,
+        null,
+        null,
+        idUnidad,
+      );
+    const conflicto = {
+      codigo: 'BORRADOR_EXISTENTE_EN_UNIDAD',
+      detalles: { id_flujo: ids.otroFlujo },
+    };
+
+    it('crear flujo responde 409 con el borrador que ya existe', async () => {
+      repo.buscarBorradorDeUnidad.mockResolvedValueOnce(borradorExistente());
+      const respuesta = await admin('post', '/flujos')
+        .send(bodyFlujo)
+        .expect(409);
+      expect(respuesta.body).toMatchObject(conflicto);
+      expect(repo.guardarFlujo).not.toHaveBeenCalled();
+    });
+
+    it('la ruta histórica también responde 409', async () => {
+      repo.buscarBorradorDeUnidad.mockResolvedValueOnce(borradorExistente());
+      const respuesta = await request(app.getHttpServer())
+        .post('/chat/administracion/flujos')
+        .set('Cookie', 'brisa_session=admin')
+        .set('X-CSRF-Token', 'csrf')
+        .send({ nombre: 'Grupal', id_unidad_temporal: idUnidad })
+        .expect(409);
+      expect(respuesta.body).toMatchObject(conflicto);
+    });
+
+    it('crear nueva versión responde 409 con el borrador que ya existe', async () => {
+      repo.obtenerArbol.mockResolvedValueOnce(arbolPublicadoDeUnidad());
+      repo.buscarBorradorDeUnidad.mockResolvedValueOnce(borradorExistente());
+      const respuesta = await admin(
+        'post',
+        `/flujos/${ids.flujo}/clonar-version`,
+      ).expect(409);
+      expect(respuesta.body).toMatchObject(conflicto);
+      expect(repo.guardarArbolClonado).not.toHaveBeenCalled();
+    });
+
+    it('un flujo grupal nuevo sin unidad responde 400', async () => {
+      const respuesta = await admin('post', '/flujos')
+        .send({ nombre: 'Sin unidad', modalidad: 'GRUPAL' })
+        .expect(400);
+      expect(respuesta.body).toMatchObject({
+        codigo: 'UNIDAD_TEMPORAL_REQUERIDA',
+      });
+    });
+  });
+
   it('mantiene errores de infraestructura sanitizados', async () => {
     repo.guardarFlujo.mockRejectedValueOnce(
       new Error('credencial-privada-simulada'),
@@ -693,7 +797,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
 
     it('POST /chat/administracion/flujos crea un flujo grupal y responde sin envoltorio', async () => {
       const respuesta = await historico('post', '/chat/administracion/flujos')
-        .send({ nombre: 'Grupal', version: 1 })
+        .send({ nombre: 'Grupal', version: 1, id_unidad_temporal: idUnidad })
         .expect(201);
       expect(respuesta.body).toMatchObject({
         nombre: 'Grupal',
@@ -901,7 +1005,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     });
 
     it('05-B devuelve nuevo UUID, origen, versión y cantidades con actor de sesión', async () => {
-      repo.obtenerArbol.mockResolvedValueOnce(arbolPublicado());
+      repo.obtenerArbol.mockResolvedValueOnce(arbolPublicadoDeUnidad());
+      repo.obtenerUltimaVersionDeUnidad.mockResolvedValueOnce(1);
       const respuesta = await admin(
         'post',
         `/flujos/${ids.flujo}/clonar-version`,
@@ -1044,7 +1149,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         leer: () => repo.obtenerArbol,
         persistir: () => repo.guardarArbolClonado,
         // clonar exige un flujo que ya no sea borrador
-        valido: () => arbolPublicado(),
+        valido: () => arbolPublicadoDeUnidad(),
         invalido: () => arbol,
       },
       publicar: {
