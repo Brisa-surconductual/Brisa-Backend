@@ -39,7 +39,7 @@ const autenticar = (c: ExecutionContext): boolean => {
     },
     sesion: {
       id_sesion: '00000000-0000-4000-8000-0000000a0701',
-      alcance_sesion: 'COMPLETA',
+      alcance_sesion: req.headers['x-test-scope'] ?? 'COMPLETA',
     },
   };
   return true;
@@ -57,6 +57,7 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
   let app: INestApplication<App>;
   const consultarUmbrales = jest.fn();
   const actualizarUmbral = jest.fn();
+  const actualizarAtomico = jest.fn();
   const consultarParametros = jest.fn();
   const actualizarParametro = jest.fn();
 
@@ -76,7 +77,10 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
         },
         {
           provide: ActualizarUmbralUseCase,
-          useValue: { execute: actualizarUmbral },
+          useValue: {
+            execute: actualizarUmbral,
+            executeAtomico: actualizarAtomico,
+          },
         },
         {
           provide: ConsultarParametrosNotificacionUseCase,
@@ -117,6 +121,13 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
       ],
     });
     actualizarUmbral.mockReset().mockResolvedValue({
+      tipo_umbral: 'CRAVING_ELEVADO',
+      valor_anterior: 3,
+      valor_vigente: 4,
+      unidad_medida: 'puntaje',
+      cambio_aplicado: true,
+    });
+    actualizarAtomico.mockReset().mockResolvedValue({
       tipo_umbral: 'CRAVING_ELEVADO',
       valor_anterior: 3,
       valor_vigente: 4,
@@ -260,6 +271,90 @@ describe('Configuración global RF-136 / RF-137 (HTTP)', () => {
         valor_anterior_esperado: 3,
       }).expect(status);
       expect(r.body).toMatchObject({ status, codigo });
+    });
+  });
+
+  describe('PATCH de parámetros RF-79', () => {
+    const ruta = '/admin/configuracion/umbrales/craving_elevado';
+    const cuerpo = { valor_nuevo: 4, valor_anterior_esperado: 3 };
+    const patch = (destino = ruta, body: object = cuerpo) =>
+      request(servidor())
+        .patch(destino)
+        .set('X-CSRF-Token', 'token')
+        .send(body);
+
+    it.each(['ADMINISTRATIVO', 'COORDINADOR_PSI'])(
+      'admite el rol %s',
+      async (rol) => {
+        const r = await patch(ruta, {
+          ...cuerpo,
+          justificacion_cambio: '  Acordado con psicología  ',
+        })
+          .set('x-test-role', rol)
+          .expect(200)
+          .expect('Cache-Control', 'no-store');
+        expect(r.body).toEqual({
+          tipo_umbral: 'CRAVING_ELEVADO',
+          valor_anterior: 3,
+          valor_vigente: 4,
+          unidad_medida: 'puntaje',
+          cambio_aplicado: true,
+        });
+        expect(actualizarAtomico).toHaveBeenCalledWith(
+          expect.objectContaining({ idUsuario: ID_ADMIN }),
+          'CRAVING_ELEVADO',
+          { ...cuerpo, justificacion_cambio: 'Acordado con psicología' },
+        );
+        expect(actualizarUmbral).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rechaza estudiante, sesión limitada y ausencia de CSRF antes de cambiar', async () => {
+      await patch().set('x-test-role', 'ESTUDIANTE').expect(403);
+      await patch().set('x-test-scope', 'LIMITADA').expect(403);
+      await request(servidor()).patch(ruta).send(cuerpo).expect(403);
+      expect(actualizarAtomico).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un cuerpo incompleto con código de RF-79', async () => {
+      const r = await patch(ruta, { valor_anterior_esperado: 3 }).expect(400);
+      expect(r.body).toMatchObject({
+        codigo: 'VALOR_UMBRAL_INVALIDO',
+        message: expect.any(String),
+      });
+      expect(actualizarAtomico).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [400, 'SOLICITUD_INVALIDA', 'VALOR_UMBRAL_INVALIDO'],
+      [404, 'NO_ENCONTRADO', 'TIPO_UMBRAL_NO_EXISTE'],
+      [409, 'CONFLICTO', 'CONFLICTO_CONCURRENCIA_UMBRAL'],
+    ] as const)(
+      'respeta el %i, el código y el mensaje de M05',
+      async (status, tipo, codigo) => {
+        actualizarAtomico.mockRejectedValue(
+          new ConfiguracionException(codigo, tipo, 'Mensaje del módulo'),
+        );
+        const r = await patch().expect(status);
+        expect(r.body).toEqual({
+          status,
+          codigo,
+          message: 'Mensaje del módulo',
+        });
+      },
+    );
+
+    it('devuelve el mensaje seguro cuando falla el guardado', async () => {
+      actualizarAtomico.mockRejectedValue(
+        ConfiguracionException.de('ERROR_GUARDAR_UMBRAL'),
+      );
+      const r = await patch().expect(500);
+      expect(r.body).toEqual({
+        status: 500,
+        codigo: 'ERROR_GUARDAR_UMBRAL',
+        message:
+          'No fue posible guardar la configuración del umbral en este momento. Intente nuevamente más tarde.',
+      });
     });
   });
 

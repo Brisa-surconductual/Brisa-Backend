@@ -143,11 +143,13 @@ export class AuditoriaService implements OnModuleDestroy {
    * RF-137). Si Redis está disponible, encola el registro y BullMQ reintenta la
    * escritura con backoff si la bitácora falla. Si no se puede encolar, lo
    * inserta directo (idempotente por `id_auditoria`). Si eso también falla, lo
-   * deja en el log de errores para reprocesarlo. Nunca lanza.
+   * deja en el log de errores para reprocesarlo y reintenta cuando se solicita.
+   * Nunca propaga fallos de la cola ni de la bitácora.
    */
   async registrarDiferido(
     ctx: ContextoAuditoria,
     evento: EventoAuditoria,
+    opciones: { reintentarSiFalla?: boolean } = {},
   ): Promise<ResultadoRegistroDiferido> {
     const registro = this.construirRegistro(ctx, evento);
     try {
@@ -164,6 +166,7 @@ export class AuditoriaService implements OnModuleDestroy {
       );
       return 'REGISTRADO_DIRECTO';
     } catch {
+      if (opciones.reintentarSiFalla) void this.reintentarRegistro(registro);
       this.logger.error(
         // Sin el id de sesión: el log está menos protegido que la bitácora.
         `Auditoría pendiente de registrar; reprocesar: ${JSON.stringify({ ...registro, idSesion: undefined })}`,
