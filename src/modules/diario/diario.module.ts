@@ -1,25 +1,24 @@
 import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../../prisma/prisma.module';
+import { RolesGuard } from '../../shared/presentation/guards/role-guard';
+import { ChatModule } from '../chat/chat.module';
+import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
-import { ListarHistorialDiarioUseCase } from './application/use-cases/listar-historial-diario.use-case';
-import { AuditoriaDiarioRepository } from './domain/repositories/auditoria-diario.repository';
-import { HistorialDiarioRepository } from './domain/repositories/historial-diario.repository';
-import { PrismaAuditoriaDiarioRepository } from './infrastructure/persistence/prisma-auditoria-diario.repository';
-import { PrismaHistorialDiarioRepository } from './infrastructure/persistence/prisma-historial-diario.repository';
-import { EntradasDiarioController } from './presentation/controllers/entradas-diario.controller';
+import { DiarioApplicationProviders } from './application/diario.providers';
+import { DatosDiarioSeguimientoPort } from './application/ports/datos-diario-seguimiento.port';
+import { MetricasActividadDiarioPort } from './application/ports/metricas-actividad-diario.port';
+import { DiarioInfrastructureProviders } from './infrastructure/diario.providers';
+import { DiarioPresentationProviders } from './presentation/diario.providers';
 
 @Module({
-  imports: [UsersModule],
-  controllers: [EntradasDiarioController],
+  imports: [PrismaModule, UsersModule, CronogramaModule, ChatModule],
+  controllers: [...DiarioPresentationProviders],
   providers: [
-    ListarHistorialDiarioUseCase,
-    {
-      provide: HistorialDiarioRepository,
-      useClass: PrismaHistorialDiarioRepository,
-    },
-    {
-      provide: AuditoriaDiarioRepository,
-      useClass: PrismaAuditoriaDiarioRepository,
-    },
+    RolesGuard,
+    ...DiarioApplicationProviders,
+    ...DiarioInfrastructureProviders,
   ],
+  // M-05 (Seguimiento) consume el diario solo a través de estos puertos.
+  exports: [MetricasActividadDiarioPort, DatosDiarioSeguimientoPort],
 })
 export class DiarioModule {}
