@@ -6,7 +6,7 @@ import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum';
 import type { AuditoriaService } from '../../application/services/auditoria.service';
-import type { VerificarPermisoIndividualUseCase } from '../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import type { VerificarAccesoIndividualUseCase } from '../../application/use-cases/acceso-individual/verificar-acceso-individual.use-case';
 import { AlcancePermiso } from '../../domain/enums/alcance-permiso.enum';
 import {
   ALCANCE_PERMISO_KEY,
@@ -24,6 +24,9 @@ describe('PermisoIndividualGuard', () => {
   let mensajeConfigurado: string | undefined;
   let codigoConfigurado: string | undefined;
   let alcanceConfigurado: AlcancePermiso;
+
+  const responder = (permitido: boolean, modalidad = 'POR_PERMISO') =>
+    verificar.execute.mockResolvedValue({ permitido, modalidad });
 
   const contexto = (
     rol: string,
@@ -50,7 +53,8 @@ describe('PermisoIndividualGuard', () => {
   };
 
   beforeEach(() => {
-    verificar = { execute: jest.fn().mockResolvedValue(true) };
+    verificar = { execute: jest.fn() };
+    responder(true);
     auditoria = { registrarIntento: jest.fn().mockResolvedValue(undefined) };
     mensajeConfigurado = undefined;
     codigoConfigurado = undefined;
@@ -66,21 +70,25 @@ describe('PermisoIndividualGuard', () => {
       });
     guard = new PermisoIndividualGuard(
       reflector,
-      verificar as unknown as VerificarPermisoIndividualUseCase,
+      verificar as unknown as VerificarAccesoIndividualUseCase,
       auditoria as unknown as AuditoriaService,
     );
   });
 
-  it('deja pasar a COORDINADOR_PSI sin consultar permisos', async () => {
-    await expect(
-      guard.canActivate(
-        contexto(Rol.COORDINADOR_PSI, {
-          params: { codigo_participante: 'P-1' },
-        }),
-      ),
-    ).resolves.toBe(true);
-    expect(verificar.execute).not.toHaveBeenCalled();
-  });
+  it.each([Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI])(
+    'anota en la petición la modalidad con la que dejó pasar a %s (R9)',
+    async (rol) => {
+      responder(true, 'ABIERTA');
+      const ejecucion = contexto(rol, {
+        params: { codigo_participante: 'P-1' },
+      });
+      await expect(guard.canActivate(ejecucion)).resolves.toBe(true);
+      expect(
+        ejecucion.switchToHttp().getRequest<{ modalidadAcceso?: string }>()
+          .modalidadAcceso,
+      ).toBe('ABIERTA');
+    },
+  );
 
   it.each([
     [
@@ -102,6 +110,7 @@ describe('PermisoIndividualGuard', () => {
     ).resolves.toBe(true);
     expect(verificar.execute).toHaveBeenCalledWith(
       idUsuario,
+      Rol.ADMINISTRATIVO,
       { codigo: 'P-7F3A91C2' },
       AlcancePermiso.ACCESO_INDIVIDUAL,
     );
@@ -114,13 +123,14 @@ describe('PermisoIndividualGuard', () => {
     );
     expect(verificar.execute).toHaveBeenCalledWith(
       idUsuario,
+      Rol.ADMINISTRATIVO,
       { idSesion },
       AlcancePermiso.ACCESO_INDIVIDUAL,
     );
   });
 
   it('niega con 403 y audita si el ADMINISTRATIVO no tiene permiso vigente', async () => {
-    verificar.execute.mockResolvedValue(false);
+    responder(false);
     const error = await guard
       .canActivate(
         contexto(Rol.ADMINISTRATIVO, {
@@ -147,7 +157,7 @@ describe('PermisoIndividualGuard', () => {
   });
 
   it('usa el mensaje configurado en el decorador', async () => {
-    verificar.execute.mockResolvedValue(false);
+    responder(false);
     mensajeConfigurado = 'Mensaje propio de la ruta.';
     const error = await guard
       .canActivate(
@@ -165,7 +175,7 @@ describe('PermisoIndividualGuard', () => {
   });
 
   it('usa el código configurado y verifica el alcance declarado (RF-130)', async () => {
-    verificar.execute.mockResolvedValue(false);
+    responder(false);
     alcanceConfigurado = AlcancePermiso.PROGRESION_NARRATIVA;
     codigoConfigurado = 'SIN_PERMISO_NARRATIVA';
     mensajeConfigurado =
@@ -179,6 +189,7 @@ describe('PermisoIndividualGuard', () => {
       .catch((e: unknown) => e);
     expect(verificar.execute).toHaveBeenCalledWith(
       idUsuario,
+      Rol.ADMINISTRATIVO,
       { codigo: 'P-1' },
       AlcancePermiso.PROGRESION_NARRATIVA,
     );
@@ -202,22 +213,30 @@ describe('PermisoIndividualGuard', () => {
   });
 
   it('niega si no se puede identificar al participante', async () => {
+    responder(false);
     await expect(
       rechazoHttp(guard.canActivate(contexto(Rol.ADMINISTRATIVO))),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(verificar.execute).not.toHaveBeenCalled();
+    expect(verificar.execute).toHaveBeenCalledWith(
+      idUsuario,
+      Rol.ADMINISTRATIVO,
+      null,
+      AlcancePermiso.ACCESO_INDIVIDUAL,
+    );
   });
 
   it('deja que el pipe rechace con 400 un id_sesion mal formado', async () => {
+    responder(false);
     await expect(
       guard.canActivate(
         contexto(Rol.ADMINISTRATIVO, { params: { id_sesion: 'no-uuid' } }),
       ),
     ).resolves.toBe(true);
-    expect(verificar.execute).not.toHaveBeenCalled();
+    expect(auditoria.registrarIntento).not.toHaveBeenCalled();
   });
 
   it('niega a cualquier otro rol', async () => {
+    responder(false);
     await expect(
       rechazoHttp(
         guard.canActivate(
@@ -225,6 +244,5 @@ describe('PermisoIndividualGuard', () => {
         ),
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(verificar.execute).not.toHaveBeenCalled();
   });
 });

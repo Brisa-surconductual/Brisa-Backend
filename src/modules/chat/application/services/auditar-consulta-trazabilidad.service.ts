@@ -34,6 +34,8 @@ export interface ConsultaTrazabilidadAuditada {
   codigoParticipante?: unknown;
   /** Parámetro de ruta :id_sesion (sesión CONVERSACIONAL consultada). */
   idSesionConversacional?: unknown;
+  /** RF-04: modalidad con la que se autorizó la consulta (R9). */
+  modalidadAcceso?: string;
 }
 
 /** Resultado no exitoso, ya clasificado por la capa HTTP. */
@@ -112,7 +114,13 @@ export class AuditarConsultaTrazabilidadService {
       idRecurso: idSesionValida(consulta),
       idParticipante,
       estado,
-      detalle: { operacion: consulta.operacion, ...adicional },
+      detalle: {
+        operacion: consulta.operacion,
+        ...(consulta.modalidadAcceso && {
+          modalidad: consulta.modalidadAcceso,
+        }),
+        ...adicional,
+      },
     };
   }
 

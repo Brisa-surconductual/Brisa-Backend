@@ -12,7 +12,7 @@ import { SessionAuthGuard } from '../../../../usuarios/presentation/guards/sessi
 import { SessionScopeGuard } from '../../../../usuarios/presentation/guards/session-scope.guard';
 import { SeguimientoIndividualException } from '../../../application/exceptions/seguimiento-individual.exception';
 import { AuditoriaService } from '../../../application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from '../../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { accesoIndividualPrueba } from '../../../application/support/testing/acceso-individual.fixture';
 import { ConsultarInteraccionNotificacionesUseCase } from '../../../application/use-cases/seguimiento-individual/consultar-interaccion-notificaciones.use-case';
 import { PermisoIndividualGuard } from '../../guards/permiso-individual.guard';
 import {
@@ -59,7 +59,8 @@ const interaccion = {
 describe('GET /admin/participantes/:codigo/interaccion-notificaciones (HTTP, RF-131)', () => {
   let app: INestApplication<App>;
   const consultar = jest.fn();
-  const vigente = jest.fn();
+  const acceso = accesoIndividualPrueba();
+  const { vigente } = acceso;
   const registrarIntento = jest.fn();
 
   beforeAll(async () => {
@@ -73,10 +74,7 @@ describe('GET /admin/participantes/:codigo/interaccion-notificaciones (HTTP, RF-
           provide: ConsultarInteraccionNotificacionesUseCase,
           useValue: { execute: consultar },
         },
-        {
-          provide: VerificarPermisoIndividualUseCase,
-          useValue: { execute: vigente },
-        },
+        acceso.provider,
         { provide: AuditoriaService, useValue: { registrarIntento } },
       ],
     })
@@ -98,6 +96,7 @@ describe('GET /admin/participantes/:codigo/interaccion-notificaciones (HTTP, RF-
   beforeEach(() => {
     consultar.mockReset().mockResolvedValue(interaccion);
     vigente.mockReset().mockResolvedValue(true);
+    acceso.fijarModalidad('POR_PERMISO');
     registrarIntento.mockReset().mockResolvedValue(undefined);
   });
 
@@ -179,6 +178,13 @@ describe('GET /admin/participantes/:codigo/interaccion-notificaciones (HTTP, RF-
       mensaje: MENSAJE_SIN_PERMISO_NOTIFICACIONES,
     });
     expect(consultar).not.toHaveBeenCalled();
+  });
+
+  it('200 sin permiso cuando la modalidad es ABIERTA', async () => {
+    acceso.fijarModalidad('ABIERTA');
+    vigente.mockResolvedValue(false);
+    await consultarRuta().expect(200);
+    expect(vigente).not.toHaveBeenCalled();
   });
 
   it('COORDINADOR_PSI no necesita permiso individual', async () => {

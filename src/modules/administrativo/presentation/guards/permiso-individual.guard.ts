@@ -10,14 +10,17 @@ import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation
 import { AuditoriaService } from '../../application/services/auditoria.service';
 import {
   type ParticipanteConsultado,
-  VerificarPermisoIndividualUseCase,
-} from '../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+  VerificarAccesoIndividualUseCase,
+} from '../../application/use-cases/acceso-individual/verificar-acceso-individual.use-case';
 import { AccionAdministrativa } from '../../domain/enums/accion-administrativa.enum';
 import type { AlcancePermiso } from '../../domain/enums/alcance-permiso.enum';
 import { EstadoAccion } from '../../domain/enums/estado-accion.enum';
 import { RecursoAuditado } from '../../domain/enums/recurso-auditado.enum';
 import { SeveridadAuditoria } from '../../domain/enums/severidad-auditoria.enum';
-import { contextoAuditoria } from '../http/contexto-auditoria';
+import {
+  type ConModalidadAcceso,
+  contextoAuditoria,
+} from '../http/contexto-auditoria';
 
 export const ALCANCE_PERMISO_KEY = 'alcance_permiso_individual';
 export const MENSAJE_PERMISO_KEY = 'mensaje_permiso_individual';
@@ -48,14 +51,15 @@ const texto = (valor: unknown): string | null =>
  * RF-04 / RF-145: protege las consultas de datos individuales de un participante.
  *
  * Debe ejecutarse después de SessionAuthGuard y RolesGuard. COORDINADOR_PSI pasa
- * sin permiso (es quien los otorga y supervisa). ADMINISTRATIVO necesita un
- * permiso vigente con el alcance declarado. Cualquier otro rol se rechaza.
+ * siempre. ADMINISTRATIVO pasa en modalidad ABIERTA y, en POR_PERMISO, necesita
+ * un permiso vigente con el alcance declarado. Cualquier otro rol se rechaza.
+ * La modalidad usada queda en la petición para la bitácora de la consulta.
  */
 @Injectable()
 export class PermisoIndividualGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly verificar: VerificarPermisoIndividualUseCase,
+    private readonly verificar: VerificarAccesoIndividualUseCase,
     private readonly auditoria: AuditoriaService,
   ) {}
 
@@ -74,21 +78,22 @@ export class PermisoIndividualGuard implements CanActivate {
     );
     const request = context
       .switchToHttp()
-      .getRequest<AuthenticatedSessionRequest>();
+      .getRequest<AuthenticatedSessionRequest & ConModalidadAcceso>();
     const usuario = request.autenticacion?.usuario;
     if (!usuario) throw sinPermisoIndividual(mensaje, codigo);
 
-    const rol = usuario.rol;
-    if (rol === Rol.COORDINADOR_PSI) return true;
-
     const participante = this.participanteDe(request);
+    const malFormada = participante === SESION_MAL_FORMADA;
+    const { permitido, modalidad } = await this.verificar.execute(
+      usuario.id_usuario,
+      usuario.rol,
+      malFormada ? null : participante,
+      alcance,
+    );
+    request.modalidadAcceso = modalidad;
     // id_sesion mal formado: lo rechaza ParseUUIDPipe con 400 sin consultar datos.
-    if (participante === SESION_MAL_FORMADA) return true;
-    const autorizado =
-      rol === Rol.ADMINISTRATIVO &&
-      participante !== null &&
-      (await this.verificar.execute(usuario.id_usuario, participante, alcance));
-    if (autorizado) return true;
+    if (permitido || (malFormada && usuario.rol === Rol.ADMINISTRATIVO))
+      return true;
 
     await this.auditoria.registrarIntento(
       contextoAuditoria(request),

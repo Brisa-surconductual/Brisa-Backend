@@ -208,7 +208,10 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
           idRecurso: null,
           idParticipante: ID_PARTICIPANTE,
           estado: 'EXITOSA',
-          detalle: { operacion: 'LISTAR_SESIONES_PARTICIPANTE' },
+          detalle: {
+            operacion: 'LISTAR_SESIONES_PARTICIPANTE',
+            modalidad: 'POR_PERMISO',
+          },
         },
       ]);
       expect(auditoria.resolver).toHaveBeenCalledWith('P-1A2B3C4D');
@@ -240,6 +243,7 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
           idParticipante: null,
           detalle: {
             operacion: 'LISTAR_SESIONES_PARTICIPANTE',
+            modalidad: 'POR_PERMISO',
             estado_http: 404,
             codigo_resultado: 'PARTICIPANTE_NO_ENCONTRADO',
           },
@@ -357,6 +361,18 @@ describe('GET /chat/admin/participantes/:codigo_participante/sesiones (HTTP)', (
         expect.objectContaining({ accion: 'INTENTO_ACCESO_NO_AUTORIZADO' }),
         'DENEGADA',
       );
+    });
+
+    it('en ABIERTA entra sin permiso y la bitácora registra la modalidad (R9)', async () => {
+      permiso.fijarModalidad('ABIERTA');
+      permiso.vigente.mockResolvedValue(false);
+
+      await request(app.getHttpServer()).get(ruta).expect(200);
+
+      expect(permiso.vigente).not.toHaveBeenCalled();
+      expect(auditoria.eventos().at(-1)?.detalle).toMatchObject({
+        modalidad: 'ABIERTA',
+      });
     });
 
     it('COORDINADOR_PSI no necesita permiso individual', async () => {

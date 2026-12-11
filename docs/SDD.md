@@ -433,7 +433,7 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
-| [`CONTRATO_HU_TRAZABILIDAD_SESION.md`](CONTRATO_HU_TRAZABILIDAD_SESION.md) | HU por asignar (con RF-31, RF-38, RF-123, A7) | BORRADOR (`feat/chat-trazabilidad-sesion`; ampliación en `feat/m03-rf38-trazabilidad-admin-juan`) | Auditoría de solo lectura: `TrazabilidadPort`, `GET /chat/admin/sesiones/{id}/trazabilidad` (con contenido histórico verificable) y `GET /chat/admin/participantes/{codigo}/sesiones`, con seudónimo del participante; cada consulta HTTP se registra en la bitácora de RF-123. Cambio 2026-12-10: cohorte del participante (`feat/cohorte-del-participante`). |
+| [`CONTRATO_HU_TRAZABILIDAD_SESION.md`](CONTRATO_HU_TRAZABILIDAD_SESION.md) | HU por asignar (con RF-31, RF-38, RF-123, A7) | BORRADOR (`feat/chat-trazabilidad-sesion`; ampliación en `feat/m03-rf38-trazabilidad-admin-juan`) | Auditoría de solo lectura: `TrazabilidadPort`, `GET /chat/admin/sesiones/{id}/trazabilidad` (con contenido histórico verificable) y `GET /chat/admin/participantes/{codigo}/sesiones`, con seudónimo del participante; cada consulta HTTP se registra en la bitácora de RF-123. Cambio 2026-12-10: cohorte del participante (`feat/cohorte-del-participante`). Cambio 2026-12-10: modalidad de acceso individual `ABIERTA`/`POR_PERMISO` (`feat/administrativo-modalidad-acceso-individual`). |
 
 ### 9.5 M-8 · Administrativo
 

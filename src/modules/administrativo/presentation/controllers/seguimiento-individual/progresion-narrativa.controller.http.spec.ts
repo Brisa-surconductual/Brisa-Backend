@@ -12,7 +12,7 @@ import { SessionAuthGuard } from '../../../../usuarios/presentation/guards/sessi
 import { SessionScopeGuard } from '../../../../usuarios/presentation/guards/session-scope.guard';
 import { SeguimientoIndividualException } from '../../../application/exceptions/seguimiento-individual.exception';
 import { AuditoriaService } from '../../../application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from '../../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { accesoIndividualPrueba } from '../../../application/support/testing/acceso-individual.fixture';
 import { ConsultarProgresionNarrativaUseCase } from '../../../application/use-cases/seguimiento-individual/consultar-progresion-narrativa.use-case';
 import { PermisoIndividualGuard } from '../../guards/permiso-individual.guard';
 import { ProgresionNarrativaController } from './progresion-narrativa.controller';
@@ -57,7 +57,8 @@ const progresion = {
 describe('GET /admin/participantes/:codigo/progresion-narrativa (HTTP, RF-130)', () => {
   let app: INestApplication<App>;
   const consultar = jest.fn();
-  const vigente = jest.fn();
+  const acceso = accesoIndividualPrueba();
+  const { vigente } = acceso;
   const registrarIntento = jest.fn();
 
   beforeAll(async () => {
@@ -71,10 +72,7 @@ describe('GET /admin/participantes/:codigo/progresion-narrativa (HTTP, RF-130)',
           provide: ConsultarProgresionNarrativaUseCase,
           useValue: { execute: consultar },
         },
-        {
-          provide: VerificarPermisoIndividualUseCase,
-          useValue: { execute: vigente },
-        },
+        acceso.provider,
         { provide: AuditoriaService, useValue: { registrarIntento } },
       ],
     })
@@ -96,6 +94,7 @@ describe('GET /admin/participantes/:codigo/progresion-narrativa (HTTP, RF-130)',
   beforeEach(() => {
     consultar.mockReset().mockResolvedValue(progresion);
     vigente.mockReset().mockResolvedValue(true);
+    acceso.fijarModalidad('POR_PERMISO');
     registrarIntento.mockReset().mockResolvedValue(undefined);
   });
 
@@ -151,6 +150,13 @@ describe('GET /admin/participantes/:codigo/progresion-narrativa (HTTP, RF-130)',
       }),
       'DENEGADA',
     );
+  });
+
+  it('200 sin permiso cuando la modalidad es ABIERTA', async () => {
+    acceso.fijarModalidad('ABIERTA');
+    vigente.mockResolvedValue(false);
+    await consultarRuta().expect(200);
+    expect(vigente).not.toHaveBeenCalled();
   });
 
   it('COORDINADOR_PSI no necesita permiso individual', async () => {

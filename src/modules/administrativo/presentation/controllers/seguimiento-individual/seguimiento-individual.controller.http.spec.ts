@@ -12,7 +12,7 @@ import { SessionAuthGuard } from '../../../../usuarios/presentation/guards/sessi
 import { SessionScopeGuard } from '../../../../usuarios/presentation/guards/session-scope.guard';
 import { SeguimientoIndividualException } from '../../../application/exceptions/seguimiento-individual.exception';
 import { AuditoriaService } from '../../../application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from '../../../application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { accesoIndividualPrueba } from '../../../application/support/testing/acceso-individual.fixture';
 import { ConsultarHistorialAlertasUseCase } from '../../../application/use-cases/seguimiento-individual/consultar-historial-alertas.use-case';
 import { ConsultarPerfilSeguimientoUseCase } from '../../../application/use-cases/seguimiento-individual/consultar-perfil-seguimiento.use-case';
 import { PermisoIndividualGuard } from '../../guards/permiso-individual.guard';
@@ -59,7 +59,8 @@ describe('Seguimiento individual RF-128 / RF-129 (HTTP)', () => {
   let app: INestApplication<App>;
   const consultarPerfil = jest.fn();
   const consultarAlertas = jest.fn();
-  const vigente = jest.fn();
+  const acceso = accesoIndividualPrueba();
+  const { vigente } = acceso;
   const registrarIntento = jest.fn();
 
   beforeAll(async () => {
@@ -77,10 +78,7 @@ describe('Seguimiento individual RF-128 / RF-129 (HTTP)', () => {
           provide: ConsultarHistorialAlertasUseCase,
           useValue: { execute: consultarAlertas },
         },
-        {
-          provide: VerificarPermisoIndividualUseCase,
-          useValue: { execute: vigente },
-        },
+        acceso.provider,
         { provide: AuditoriaService, useValue: { registrarIntento } },
       ],
     })
@@ -109,6 +107,7 @@ describe('Seguimiento individual RF-128 / RF-129 (HTTP)', () => {
       modo_consulta: 'SOLO_LECTURA',
     });
     vigente.mockReset().mockResolvedValue(true);
+    acceso.fijarModalidad('POR_PERMISO');
     registrarIntento.mockReset().mockResolvedValue(undefined);
   });
 
@@ -186,6 +185,18 @@ describe('Seguimiento individual RF-128 / RF-129 (HTTP)', () => {
       });
       expect(consultarPerfil).not.toHaveBeenCalled();
       expect(consultarAlertas).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['perfil-seguimiento', 'alertas'])(
+    '200 en %s sin permiso cuando la modalidad es ABIERTA',
+    async (ruta) => {
+      acceso.fijarModalidad('ABIERTA');
+      vigente.mockResolvedValue(false);
+      await request(servidor())
+        .get(`/admin/participantes/P-7F3A91C2/${ruta}`)
+        .expect(200);
+      expect(vigente).not.toHaveBeenCalled();
     },
   );
 

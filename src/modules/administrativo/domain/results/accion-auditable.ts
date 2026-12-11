@@ -1,4 +1,5 @@
 import type { AccionAdministrativa } from '../enums/accion-administrativa.enum';
+import type { ModalidadAccesoIndividual } from '../enums/modalidad-acceso-individual.enum';
 import type { EstadoAccion } from '../enums/estado-accion.enum';
 import type { OperacionCohorte } from '../enums/operacion-cohorte.enum';
 import type { OperacionParticipanteCohorte } from '../enums/operacion-participante-cohorte.enum';
@@ -43,6 +44,11 @@ export interface DetalleConsultaDiario {
 
 /** Detalle adicional que acompaña a un registro de bitácora según la acción. */
 export type DetalleAuditoria =
+  | {
+      // RF-04: cambio de la modalidad de acceso individual.
+      modalidad_anterior: ModalidadAccesoIndividual;
+      modalidad_nueva: ModalidadAccesoIndividual;
+    }
   | DetalleConsultaDiario
   | { motivo: 'ACCESO_DENEGADO'; codigo_participante: string | null }
   | { metodo: string; uri: string }
