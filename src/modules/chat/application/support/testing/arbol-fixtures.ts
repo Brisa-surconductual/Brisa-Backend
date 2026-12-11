@@ -36,6 +36,7 @@ export const entradaSiNo = {
 
 export function flujoGrupal(
   estado = EstadoFlujoConversacional.BORRADOR,
+  idUnidadTemporal: string | null = null,
 ): FlujoConversacional {
   return new FlujoConversacional(
     ids.flujo,
@@ -46,6 +47,10 @@ export function flujoGrupal(
     ids.actor,
     fecha,
     estado === EstadoFlujoConversacional.BORRADOR ? null : fecha,
+    null,
+    null,
+    null,
+    idUnidadTemporal,
   );
 }
 
@@ -169,6 +174,7 @@ export function repositorioSimulado(): jest.Mocked<ArbolConversacionalRepository
     'listarFlujosPersonalizados',
     'buscarPublicadoUnico',
     'buscarPublicadoDeUnidad',
+    'buscarBorradorDeUnidad',
     'obtenerUltimaVersionDeUnidad',
     'obtenerUltimaVersionSinPerfil',
     'buscarPublicadoPersonalizado',

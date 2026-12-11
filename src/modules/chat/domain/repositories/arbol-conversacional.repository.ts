@@ -68,6 +68,11 @@ export abstract class ArbolConversacionalRepository {
     idUnidadTemporal: string,
   ): Promise<FlujoConversacional | null>;
 
+  /** Borrador de una unidad temporal (hay a lo sumo uno), o null. */
+  abstract buscarBorradorDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<FlujoConversacional | null>;
+
   /** Última versión registrada en una unidad temporal, o 0 si no hay ninguna. */
   abstract obtenerUltimaVersionDeUnidad(
     idUnidadTemporal: string,

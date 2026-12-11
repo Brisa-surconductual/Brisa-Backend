@@ -49,7 +49,7 @@ export class CrearFlujoConversacionalDtoRequest {
   @IsEnum(TipoCravingClinico)
   tipo_craving?: TipoCravingClinico | null;
 
-  /** Unidad temporal de la conversación (solo GRUPAL); se exige al publicar. */
+  /** Unidad temporal de la conversación: obligatoria en GRUPAL, prohibida en PERSONALIZADA. */
   @IsOptional()
   @IsUUID()
   id_unidad_temporal?: string | null;
