@@ -4,6 +4,7 @@ import { cuerpoErrorDominio } from '../../../../shared/presentation/filters/exce
 import { serializarExcepcionChat } from '../filters/contrato-excepciones';
 import { ExecutionContext, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { ConModalidadAcceso } from '../../../administrativo/presentation/http/contexto-auditoria';
 import { actorAuditoria } from '../../../../shared/presentation/http/actor-auditoria';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import {
@@ -32,7 +33,7 @@ export function consultaAuditada(
   >(OPERACION_AUDITADA_KEY, [contexto.getHandler(), contexto.getClass()]);
   const solicitud = contexto
     .switchToHttp()
-    .getRequest<AuthenticatedSessionRequest>();
+    .getRequest<AuthenticatedSessionRequest & ConModalidadAcceso>();
   const actor = actorAuditoria(solicitud);
   if (operacion === undefined || actor === null) return null;
   const parametros = (solicitud.params ?? {}) as Record<string, unknown>;
@@ -43,6 +44,9 @@ export function consultaAuditada(
     // :id_sesion de estas rutas es la sesión CONVERSACIONAL consultada; la de
     // autenticación del administrativo va en actor.idSesionAutenticacion.
     idSesionConversacional: parametros.id_sesion,
+    ...(solicitud.modalidadAcceso && {
+      modalidadAcceso: solicitud.modalidadAcceso,
+    }),
   };
 }
 

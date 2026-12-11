@@ -1,6 +1,6 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuditoriaService } from '../../../../administrativo/application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from '../../../../administrativo/application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { accesoIndividualPrueba } from '../../../../administrativo/application/support/testing/acceso-individual.fixture';
 import { PermisoIndividualGuard } from '../../../../administrativo/presentation/guards/permiso-individual.guard';
 import { EventoAuditoriaAdministrativa } from '../../../../../shared/application/ports/auditoria-administrativa.port';
 import { SeudonimoParticipantePort } from '../../../application/ports/seudonimo-participante.port';
@@ -75,27 +75,28 @@ export function auditoriaPrueba() {
 }
 
 /**
- * Dependencias del guard de permisos individuales (RF-04). Por omisión el
- * ADMINISTRATIVO tiene permiso vigente; `vigente` permite simular lo contrario.
+ * Dependencias del guard de permisos individuales (RF-04). Por omisión la
+ * modalidad es POR_PERMISO y el ADMINISTRATIVO tiene permiso vigente; `vigente`
+ * y `fijarModalidad` permiten simular lo contrario.
  */
 export function permisoIndividualPrueba() {
-  const vigente = jest.fn<Promise<boolean>, [string, unknown, string]>();
+  const acceso = accesoIndividualPrueba();
+  const { vigente, fijarModalidad } = acceso;
   const registrarIntento = jest.fn<Promise<void>, unknown[]>();
   const reiniciar = () => {
     vigente.mockReset().mockResolvedValue(true);
+    fijarModalidad('POR_PERMISO');
     registrarIntento.mockReset().mockResolvedValue(undefined);
   };
   reiniciar();
   return {
     vigente,
+    fijarModalidad,
     registrarIntento,
     reiniciar,
     providers: [
       PermisoIndividualGuard,
-      {
-        provide: VerificarPermisoIndividualUseCase,
-        useValue: { execute: vigente },
-      },
+      acceso.provider,
       { provide: AuditoriaService, useValue: { registrarIntento } },
     ],
   };

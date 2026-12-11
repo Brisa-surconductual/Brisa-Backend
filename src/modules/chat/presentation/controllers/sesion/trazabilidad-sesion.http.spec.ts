@@ -201,7 +201,10 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
           idRecurso: idSesion,
           idParticipante: ID_PARTICIPANTE,
           estado: 'EXITOSA',
-          detalle: { operacion: 'CONSULTAR_TRAZABILIDAD_SESION' },
+          detalle: {
+            operacion: 'CONSULTAR_TRAZABILIDAD_SESION',
+            modalidad: 'POR_PERMISO',
+          },
         },
       ]);
       expect(auditoria.eventos()[0].actor.idSesionAutenticacion).not.toBe(
@@ -270,6 +273,7 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
             idRecurso: idSesion,
             detalle: {
               operacion: 'CONSULTAR_TRAZABILIDAD_SESION',
+              modalidad: 'POR_PERMISO',
               estado_http: estadoHttp,
               codigo_resultado: codigo,
             },
@@ -414,6 +418,20 @@ describe('GET /chat/admin/sesiones/:id_sesion/trazabilidad (HTTP)', () => {
         .expect(403);
 
       expect(casoDeUso.execute).not.toHaveBeenCalled();
+    });
+
+    it('en ABIERTA entra sin permiso y la bitácora registra la modalidad (R9)', async () => {
+      permiso.fijarModalidad('ABIERTA');
+      permiso.vigente.mockResolvedValue(false);
+
+      await request(app.getHttpServer())
+        .get(`/chat/admin/sesiones/${idSesion}/trazabilidad`)
+        .expect(200);
+
+      expect(permiso.vigente).not.toHaveBeenCalled();
+      expect(auditoria.eventos().at(-1)?.detalle).toMatchObject({
+        modalidad: 'ABIERTA',
+      });
     });
 
     it('COORDINADOR_PSI no necesita permiso individual', async () => {

@@ -10,7 +10,7 @@ import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
 import { AdministrativoApplicationProviders } from './application/administrativo.providers';
 import { AuditoriaService } from './application/services/auditoria.service';
-import { VerificarPermisoIndividualUseCase } from './application/use-cases/permisos-individuales/verificar-permiso-individual.use-case';
+import { VerificarAccesoIndividualUseCase } from './application/use-cases/acceso-individual/verificar-acceso-individual.use-case';
 import { AdministrativoInfrastructureProviders } from './infrastructure/administrativo.providers';
 import {
   AdministrativoPresentationControllers,
@@ -33,7 +33,7 @@ import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/so
   exports: [
     AuditoriaService,
     PermisoIndividualGuard,
-    VerificarPermisoIndividualUseCase,
+    VerificarAccesoIndividualUseCase,
   ],
 })
 export class AdministrativoModule implements NestModule {

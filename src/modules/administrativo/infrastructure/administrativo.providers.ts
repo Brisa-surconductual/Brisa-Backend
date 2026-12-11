@@ -19,6 +19,7 @@ import { UmbralesSeguimientoPort } from '../application/ports/umbrales-seguimien
 import { EstadoFuenteAgregada } from '../domain/enums/estado-fuente-agregada.enum';
 import { DiarioAdministrativoRepository } from '../domain/repositories/diario-administrativo.repository';
 import { CohortesRepository } from '../domain/repositories/cohortes.repository';
+import { ConfiguracionAccesoIndividualRepository } from '../domain/repositories/configuracion-acceso-individual.repository';
 import { ParticipantesCohorteRepository } from '../domain/repositories/participantes-cohorte.repository';
 import { AlertasGestionRepository } from '../domain/repositories/alertas-gestion.repository';
 import { PermisosIndividualesRepository } from '../domain/repositories/permisos-individuales.repository';
@@ -32,6 +33,7 @@ import { PrismaAlertasGestionRepository } from './persistence/prisma-alertas-ges
 import { PrismaBitacoraRepository } from './persistence/prisma-bitacora.repository';
 import { PrismaDiarioAdministrativoRepository } from './persistence/prisma-diario-administrativo.repository';
 import { PrismaCohortesRepository } from './persistence/prisma-cohortes.repository';
+import { PrismaConfiguracionAccesoIndividualRepository } from './persistence/prisma-configuracion-acceso-individual.repository';
 import { PrismaParticipantesCohorteRepository } from './persistence/prisma-participantes-cohorte.repository';
 import { PrismaPermisosIndividualesRepository } from './persistence/prisma-permisos-individuales.repository';
 import { PrismaSeguimientoIndividualRepository } from './persistence/prisma-seguimiento-individual.repository';
@@ -48,6 +50,10 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   ...GestionContenidoInfrastructureProviders,
   { provide: BitacoraRepository, useClass: PrismaBitacoraRepository },
   { provide: CohortesRepository, useClass: PrismaCohortesRepository },
+  {
+    provide: ConfiguracionAccesoIndividualRepository,
+    useClass: PrismaConfiguracionAccesoIndividualRepository,
+  },
   {
     provide: DiarioAdministrativoRepository,
     useClass: PrismaDiarioAdministrativoRepository,
