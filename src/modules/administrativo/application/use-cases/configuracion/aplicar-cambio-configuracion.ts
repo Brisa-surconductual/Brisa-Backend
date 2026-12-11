@@ -5,6 +5,7 @@ import { sonValoresEquivalentes } from '../../../domain/policies/configuracion-g
 import type {
   AccionAuditable,
   DetalleAuditoria,
+  EventoAuditoria,
 } from '../../../domain/results/accion-auditable';
 import type { ContextoAuditoria } from '../../../domain/results/contexto-auditoria';
 import type { ValorConfiguracion } from '../../../domain/results/valor-configuracion';
@@ -46,6 +47,7 @@ export interface CambioConfiguracion {
       valor_nuevo: ValorConfiguracion;
       unidad_medida: string;
       justificacion_cambio: string | null;
+      fecha_actualizacion?: string;
     }) => DetalleAuditoria;
   };
 }
@@ -95,7 +97,22 @@ export async function aplicarCambioConfiguracion(
     throw ConfiguracionException.de(cambio.errorGuardado, { cause: error });
   }
 
-  const resultado = await auditoria.registrarDiferido(ctx, {
+  await auditarCambioConfiguracion(auditoria, ctx, cambio, aplicado);
+  return {
+    valor_anterior: aplicado.valor_anterior,
+    valor_vigente: aplicado.valor_vigente,
+    cambio_aplicado: true,
+  };
+}
+
+export async function auditarCambioConfiguracion(
+  auditoria: AuditoriaService,
+  ctx: ContextoAuditoria,
+  cambio: Pick<CambioConfiguracion, 'auditoria' | 'unidadMedida' | 'solicitud'>,
+  aplicado: CambioConfiguracionAplicado<ValorConfiguracion>,
+  fechaActualizacion?: string,
+): Promise<void> {
+  const evento: EventoAuditoria = {
     accion: cambio.auditoria.accion,
     recurso: cambio.auditoria.recurso,
     severidad: SeveridadAuditoria.ALTA,
@@ -104,17 +121,17 @@ export async function aplicarCambioConfiguracion(
       valor_anterior: aplicado.valor_anterior,
       valor_nuevo: aplicado.valor_vigente,
       unidad_medida: cambio.unidadMedida,
-      justificacion_cambio: solicitud.justificacion_cambio || null,
+      justificacion_cambio: cambio.solicitud.justificacion_cambio || null,
+      ...(fechaActualizacion && { fecha_actualizacion: fechaActualizacion }),
     }),
-  });
+  };
+  const resultado = fechaActualizacion
+    ? await auditoria.registrarDiferido(ctx, evento, {
+        reintentarSiFalla: true,
+      })
+    : await auditoria.registrarDiferido(ctx, evento);
   if (resultado === 'PENDIENTE')
     logger.warn(
       'La configuración fue actualizada correctamente, pero no fue posible registrar el cambio en la bitácora de auditoría.',
     );
-
-  return {
-    valor_anterior: aplicado.valor_anterior,
-    valor_vigente: aplicado.valor_vigente,
-    cambio_aplicado: true,
-  };
 }
