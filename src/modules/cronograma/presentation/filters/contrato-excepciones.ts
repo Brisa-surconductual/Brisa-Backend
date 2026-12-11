@@ -43,6 +43,7 @@ export function serializarExcepcionCronograma(
       };
     case 'UnidadTemporalNoPerteneceACronogramaException':
       return { statusCode, message: exception.message };
+    case 'UnidadAntesDeActivacionException':
     case 'UnidadesTemporalesNoContinuasException':
       return {
         statusCode,
