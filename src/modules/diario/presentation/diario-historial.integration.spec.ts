@@ -10,7 +10,6 @@ import request from 'supertest';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { BcryptPasswordHasher } from '../../usuarios/infrastructure/security/bycrptPassword';
 import { DiarioModule } from '../diario.module';
-import { DiarioRegistroModule } from '../diario-registro.module';
 
 const url = process.env.DIARIO_HISTORIAL_TEST_DATABASE_URL;
 const conPostgres = url ? describe : describe.skip;
@@ -51,7 +50,6 @@ conPostgres('RF-47, RF-48 y RF-52 con sesión HTTP y PostgreSQL', () => {
       imports: [
         EventEmitterModule.forRoot({ global: true }),
         DiarioModule,
-        DiarioRegistroModule,
       ],
     }).compile();
     app = modulo.createNestApplication();

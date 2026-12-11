@@ -7,7 +7,7 @@ import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DiarioRegistroModule } from '../../src/modules/diario/diario-registro.module';
+import { DiarioModule } from '../../src/modules/diario/diario.module';
 
 const url = process.env.DIARIO_REGISTRO_TEST_DATABASE_URL;
 const conPostgres = url ? describe : describe.skip;
@@ -81,7 +81,7 @@ conPostgres('Registro de Diario en PostgreSQL y HTTP', () => {
     const modulo = await Test.createTestingModule({
       imports: [
         EventEmitterModule.forRoot({ global: true }),
-        DiarioRegistroModule,
+        DiarioModule,
       ],
     }).compile();
     app = modulo.createNestApplication();
