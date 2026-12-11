@@ -461,7 +461,7 @@ model flujo_conversacion {
   fecha_creacion                                                                        DateTime               @default(now()) @db.Timestamptz(6)
   fecha_publicacion                                                                     DateTime?              @db.Timestamptz(6)
   fecha_archivado                                                                       DateTime?              @db.Timestamptz(6)
-  id_unidad_temporal                                                                    String?                @unique(map: "uq_flujo_publicado_unidad", where: raw("((estado = 'PUBLICADO'::chat.estado_flujo_enum) AND (id_unidad_temporal IS NOT NULL))")) @db.Uuid
+  id_unidad_temporal                                                                    String?                @unique(map: "uq_flujo_borrador_unidad", where: raw("((estado = 'BORRADOR'::chat.estado_flujo_enum) AND (id_unidad_temporal IS NOT NULL))")) @db.Uuid
   auditoria_arboles                                                                     auditoria_arboles[]
   usuarios                                                                              usuarios               @relation(fields: [creado_por], references: [id_usuario], onUpdate: NoAction, map: "fk_flujo_creado_por")
   unidades_temporales                                                                   unidades_temporales?   @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_flujo_unidad_temporal")
@@ -474,6 +474,7 @@ model flujo_conversacion {
   @@unique([modalidad, tipo_dependencia, tipo_craving], map: "uq_flujo_publicado_personalizada", where: raw("((estado = 'PUBLICADO'::chat.estado_flujo_enum) AND (modalidad = 'PERSONALIZADA'::chat.modalidad_enum))"))
   @@unique([tipo_dependencia, tipo_craving, version], map: "uq_flujo_version_personalizada", where: raw("(modalidad = 'PERSONALIZADA'::chat.modalidad_enum)"))
   @@unique([id_flujo, version], map: "uq_flujo_id_version")
+  @@unique([id_unidad_temporal, version], map: "uq_flujo_version_unidad", where: raw("(id_unidad_temporal IS NOT NULL)"))
   @@index([id_unidad_temporal], map: "ix_flujo_unidad_temporal")
   @@schema("chat")
 }
