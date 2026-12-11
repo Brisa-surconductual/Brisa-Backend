@@ -449,6 +449,25 @@ describe('PrismaArbolConversacionalRepository', () => {
       },
     );
 
+    it.each(['uq_flujo_borrador_unidad', 'uq_flujo_version_unidad'])(
+      'dos borradores simultáneos en una unidad: traduce %s',
+      async (indice) => {
+        tx.flujo_conversacion.update.mockRejectedValue(
+          errorPrisma(
+            'P2010',
+            `duplicate key value violates unique constraint "${indice}"`,
+          ),
+        );
+
+        await expect(
+          repo.guardarFlujo(flujoGrupal.publicar(fecha), ids.actor),
+        ).rejects.toMatchObject({
+          codigo: 'BORRADOR_EXISTENTE_EN_UNIDAD',
+          detalles: { id_flujo: null },
+        });
+      },
+    );
+
     it('reintenta la transacción serializable cuando Prisma informa P2034', async () => {
       tx.flujo_conversacion.findUnique.mockResolvedValue(null);
       prisma.$transaction

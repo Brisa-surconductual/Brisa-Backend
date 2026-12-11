@@ -105,3 +105,27 @@ Migración: `prisma/migrations/20261122030000_cronograma_contenido_por_cronogram
 La captura de perfil (RF-27B) solo se exige al publicar el flujo de la **primera** unidad. Una unidad se completa una sola vez aunque se publique otra versión. Las sesiones pendientes de flujos anteriores se pueden terminar.
 
 Migración: `prisma/migrations/20261208180000_chat_flujo_por_unidad_temporal`.
+
+### 2026-12-10 · Un borrador por unidad temporal
+
+Backend implementado en `feat/un-borrador-por-unidad` (pendiente de PR). Completa la regla 1 del cambio del 2026-12-08.
+
+1. **Por unidad**: a lo sumo un PUBLICADO (ya existía), a lo sumo un **BORRADOR** y ARCHIVADO sin límite. El número de versión no se repite dentro de la unidad.
+2. **Crear flujo** y **crear nueva versión** se rechazan si la unidad ya tiene un borrador: se abre ese borrador o se archiva. Con solo un publicado sí se puede crear un borrador desde cero.
+3. **Los grupales nuevos exigen unidad.** Los grupales anteriores sin unidad se conservan y se pueden consultar, pero no se versionan: su copia nunca podría publicarse.
+
+**API**
+
+| Ruta | Cambio |
+| --- | --- |
+| `POST /chat/admin/flujos` y `POST /chat/administracion/flujos` (histórica) | GRUPAL: `id_unidad_temporal` pasa a obligatorio. 409 si la unidad ya tiene borrador |
+| `POST /chat/admin/flujos/:id/clonar-version` | 409 si la unidad ya tiene borrador; 400 si el flujo es grupal sin unidad |
+
+**Errores nuevos**
+
+| HTTP | `codigo` | Cuándo |
+| --- | --- | --- |
+| 409 | `BORRADOR_EXISTENTE_EN_UNIDAD` | Crear o versionar con un borrador ya en la unidad. `detalles.id_flujo`: el borrador, para ofrecer «Abrir el borrador»; `null` si dos personas lo crearon a la vez y lo detectó la base |
+| 400 | `UNIDAD_TEMPORAL_REQUERIDA` | Crear un grupal sin `id_unidad_temporal`, o versionar un grupal anterior sin unidad |
+
+Migración: `prisma/migrations/20261210180000_chat_un_borrador_por_unidad` (índices `uq_flujo_borrador_unidad` y `uq_flujo_version_unidad`). Si la base ya tiene dos borradores en una unidad, se detiene con un mensaje que nombra las unidades; se archivan los que sobran y se vuelve a aplicar.

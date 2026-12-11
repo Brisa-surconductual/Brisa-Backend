@@ -42,6 +42,7 @@ import {
   VersionPersonalizadaDuplicadaException,
 } from '../../domain/exceptions';
 import { ArbolConversacionalRepository } from '../../domain/repositories/arbol-conversacional.repository';
+import { BorradorExistenteEnUnidadException } from '../../application/exceptions/borrador-existente-en-unidad.exception';
 import { CatalogosConversacionalesMapper } from '../mappers/catalogos-conversacionales.mapper';
 import { FlujoConversacionalMapper } from '../mappers/flujo-conversacional.mapper';
 import { NodoConversacionalMapper } from '../mappers/nodo-conversacional.mapper';
@@ -190,6 +191,22 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
           in: await idsFlujosDeUnidad(this.prisma, idUnidadTemporal),
         },
         estado: EstadoFlujoConversacional.PUBLICADO,
+      },
+    });
+    return flujo === null
+      ? null
+      : FlujoConversacionalMapper.toDomain(flujo, idUnidadTemporal);
+  }
+
+  async buscarBorradorDeUnidad(
+    idUnidadTemporal: string,
+  ): Promise<FlujoConversacional | null> {
+    const flujo = await this.prisma.flujo_conversacion.findFirst({
+      where: {
+        id_flujo: {
+          in: await idsFlujosDeUnidad(this.prisma, idUnidadTemporal),
+        },
+        estado: EstadoFlujoConversacional.BORRADOR,
       },
     });
     return flujo === null
@@ -683,8 +700,18 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
     modalidad?: ModalidadConversacional,
   ): never {
     if (error instanceof ExcepcionDominio) throw error;
+    // La unidad se escribe con SQL crudo (guardarUnidadFlujo): su violación
+    // llega como error de consulta, no como P2002. Un flujo nuevo de una
+    // unidad siempre es borrador, así que chocar en la versión también
+    // significa que otra persona acaba de crear el borrador.
+    const detalle = this.obtenerDetalle(error);
+    if (
+      detalle.includes('uq_flujo_borrador_unidad') ||
+      detalle.includes('uq_flujo_version_unidad')
+    ) {
+      throw new BorradorExistenteEnUnidadException(null).conCausa(error);
+    }
     if (this.esErrorPrisma(error, 'P2002')) {
-      const detalle = this.obtenerDetalle(error);
       // RF-43: índices parciales del flujo SOS (versión y único publicado).
       if (modalidad === ModalidadConversacional.SOS) {
         if (detalle.includes('uq_flujo_publicado_sos'))
