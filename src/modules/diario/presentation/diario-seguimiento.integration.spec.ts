@@ -6,7 +6,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DiarioMetricasModule } from '../diario-metricas.module';
+import { DiarioModule } from '../diario.module';
 import type { DatosDiarioSeguimiento } from '../domain/results/datos-diario-seguimiento';
 
 const url = process.env.DIARIO_SEGUIMIENTO_TEST_DATABASE_URL;
@@ -78,7 +78,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     const modulo = await Test.createTestingModule({
       imports: [
         EventEmitterModule.forRoot({ global: true }),
-        DiarioMetricasModule,
+        DiarioModule,
       ],
     }).compile();
     app = modulo.createNestApplication();

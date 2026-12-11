@@ -8,7 +8,7 @@ import cookieParser from 'cookie-parser';
 import { Client } from 'pg';
 import request from 'supertest';
 import { PrismaService } from '../../prisma/prisma.service';
-import { DiarioSugerenciasModule } from '../../src/modules/diario/diario-sugerencias.module';
+import { DiarioModule } from '../../src/modules/diario/diario.module';
 import type { NubeSugeridaDiario } from '../../src/modules/diario/domain/results/sugerencia-diario';
 
 const url = process.env.DIARIO_NUBE_TEST_DATABASE_URL;
@@ -85,7 +85,7 @@ conPostgres('Nube de palabras por HTTP con dev_backend', () => {
     const modulo = await Test.createTestingModule({
       imports: [
         EventEmitterModule.forRoot({ global: true }),
-        DiarioSugerenciasModule,
+        DiarioModule,
       ],
     }).compile();
     app = modulo.createNestApplication();
