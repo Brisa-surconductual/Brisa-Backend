@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../../prisma/prisma.module';
+import { CronogramaModule } from '../cronograma/cronograma.module';
+import { UsersModule } from '../usuarios/users.module';
+import { ParametrosVigentesPort } from './application/ports/parametros-vigentes.port';
+import { SeguimientoApplicationProviders } from './application/seguimiento.providers';
+import { ActualizarParametroSeguimientoUseCase } from './application/use-cases/actualizar-parametro-seguimiento.use-case';
+import { CalcularConsumoUseCase } from './application/use-cases/calcular-consumo.use-case';
+import { ConsultarParametrosSeguimientoUseCase } from './application/use-cases/consultar-parametros-seguimiento.use-case';
+import { SeguimientoInfrastructureProviders } from './infrastructure/seguimiento.providers';
+import { SeguimientoPresentationControllers } from './presentation/seguimiento.providers';
+
+@Module({
+  imports: [PrismaModule, CronogramaModule, UsersModule],
+  controllers: [...SeguimientoPresentationControllers],
+  providers: [
+    ...SeguimientoApplicationProviders,
+    ...SeguimientoInfrastructureProviders,
+  ],
+  exports: [
+    ParametrosVigentesPort,
+    ConsultarParametrosSeguimientoUseCase,
+    ActualizarParametroSeguimientoUseCase,
+    CalcularConsumoUseCase,
+  ],
+})
+export class SeguimientoModule {}
