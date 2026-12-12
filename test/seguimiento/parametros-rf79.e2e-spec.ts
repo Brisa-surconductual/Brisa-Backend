@@ -1,3 +1,4 @@
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -64,12 +65,16 @@ describir('RF-79 con PostgreSQL', () => {
       `;
     }
     modulo = await Test.createTestingModule({
-      imports: [SeguimientoModule],
+      imports: [
+        EventEmitterModule.forRoot({ global: true }),
+        SeguimientoModule,
+      ],
       providers: [UmbralesSeguimientoAdapter],
     })
       .overrideProvider(PrismaService)
       .useValue(db)
       .compile();
+    await modulo.init();
     parametrosVigentes = modulo.get(ParametrosVigentesPort);
     adaptar = modulo.get(UmbralesSeguimientoAdapter);
     actualizar = new ActualizarUmbralUseCase(adaptar, {

@@ -1,8 +1,15 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ParametroSeguimientoError } from '../../../seguimiento/domain/exceptions/parametro-seguimiento.error';
+import {
+  ACTUALIZAR_PARAMETRO_SEGUIMIENTO,
+  LISTAR_PARAMETROS_SEGUIMIENTO,
+  OBTENER_PARAMETRO_SEGUIMIENTO,
+} from '../../../seguimiento/application/ports/solicitudes-parametros-seguimiento';
 import { ActualizarParametroSeguimientoUseCase } from '../../../seguimiento/application/use-cases/actualizar-parametro-seguimiento.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from '../../../seguimiento/application/use-cases/consultar-parametros-seguimiento.use-case';
 import type { ParametroSeguimiento } from '../../../seguimiento/domain/parametros-seguimiento';
 import type { ParametrosSeguimientoRepository } from '../../../seguimiento/domain/repositories/parametros-seguimiento.repository';
+import { ParametrosSeguimientoListener } from '../../../seguimiento/infrastructure/messaging/parametros-seguimiento.listener';
 import { UmbralesSeguimientoAdapter } from './umbrales-seguimiento.adapter';
 
 describe('UmbralesSeguimientoAdapter (RF-79 y RF-136)', () => {
@@ -11,10 +18,20 @@ describe('UmbralesSeguimientoAdapter (RF-79 y RF-136)', () => {
     obtener: jest.fn(),
     actualizar: jest.fn(),
   };
-  const adaptador = new UmbralesSeguimientoAdapter(
+  const listener = new ParametrosSeguimientoListener(
     new ConsultarParametrosSeguimientoUseCase(repositorio),
     new ActualizarParametroSeguimientoUseCase(repositorio),
   );
+  const eventos = new EventEmitter2();
+  eventos.on(LISTAR_PARAMETROS_SEGUIMIENTO, () => listener.listar());
+  eventos.on(OBTENER_PARAMETRO_SEGUIMIENTO, (tipo: string) =>
+    listener.obtener(tipo),
+  );
+  eventos.on(
+    ACTUALIZAR_PARAMETRO_SEGUIMIENTO,
+    (...args: Parameters<typeof listener.guardar>) => listener.guardar(...args),
+  );
+  const adaptador = new UmbralesSeguimientoAdapter(eventos);
   const actor = {
     id_usuario_administrativo: 'ec65d81c-e0da-4487-aba9-5ea4447b4893',
   };
@@ -37,6 +54,14 @@ describe('UmbralesSeguimientoAdapter (RF-79 y RF-136)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+  });
+
+  it('trata la ausencia de Seguimiento como un fallo de disponibilidad', async () => {
+    await expect(
+      new UmbralesSeguimientoAdapter(new EventEmitter2()).listarUmbrales(),
+    ).rejects.toThrow(
+      'La solicitud de parámetros requiere un consumidor de Seguimiento.',
+    );
   });
 
   it('lista el nivel del contrato y adapta las unidades', async () => {
