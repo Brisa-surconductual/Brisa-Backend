@@ -148,6 +148,13 @@ export class BullMqEventosSeguimientoWorker
     if (!(await this.repositorio.estaPendiente(evento.id_evento))) return;
 
     try {
+      if (
+        evento.tipo === TIPO_EVENTO_SOS_ACTIVADO &&
+        evento.version !== '1.1'
+      ) {
+        // Un trabajo previo al despliegue se vuelve a leer del outbox en 1.1.
+        throw new Error('El evento SOS requiere volver a publicarse.');
+      }
       const topico = TOPICO_POR_TIPO[evento.tipo];
       if (topico === undefined || !this.eventos.hasListeners(topico)) {
         throw new Error('M05 no está disponible.');
