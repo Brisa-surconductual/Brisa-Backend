@@ -5,6 +5,22 @@ import {
 } from '../../domain/enums/perfil-clinico.enum';
 import { EstadoEtiquetado } from '../../domain/enums/tipo-valor-variable.enum';
 import { PENDIENTE_PERFIL } from './perfil-clinico-vigente.port';
+import type {
+  IdentidadSesionSeguimiento,
+  SesionParaSeguimiento,
+} from '../../domain/repositories/variables-etiquetadas.repository';
+
+export type { IdentidadSesionSeguimiento, SesionParaSeguimiento };
+
+export interface VariableParaConsolidacion {
+  id_interaccion: string;
+  indice_elemento: number;
+  codigo: string;
+  valor: number | string | boolean;
+  timestamp_interaccion: Date;
+  fecha_creacion_origen: Date;
+  estado_etiquetado: EstadoEtiquetado;
+}
 
 export interface VariableSesionEtiquetada {
   codigo: string;
@@ -36,4 +52,21 @@ export abstract class VariablesEtiquetadasPort {
   abstract listarPorSesion(
     idSesion: string,
   ): Promise<VariablesEtiquetadasSesion | null>;
+
+  abstract obtenerParaConsolidacion(
+    idSesion: string,
+    idUsuario: string,
+  ): Promise<
+    (SesionParaSeguimiento & { variables: VariableParaConsolidacion[] }) | null
+  >;
+
+  abstract listarCandidatasAbandono(
+    anterioresA: Date,
+    despuesDe: string | null,
+    limite: number,
+  ): Promise<IdentidadSesionSeguimiento[]>;
+
+  abstract obtenerAperturaNodo(
+    sesion: SesionParaSeguimiento,
+  ): Promise<Date | null>;
 }

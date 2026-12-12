@@ -1,6 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { ActualizarParametroSeguimientoUseCase } from '../../../seguimiento/application/use-cases/actualizar-parametro-seguimiento.use-case';
-import { ConsultarParametrosSeguimientoUseCase } from '../../../seguimiento/application/use-cases/consultar-parametros-seguimiento.use-case';
+import { Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  ACTUALIZAR_PARAMETRO_SEGUIMIENTO,
+  LISTAR_PARAMETROS_SEGUIMIENTO,
+  OBTENER_PARAMETRO_SEGUIMIENTO,
+  type SolicitudesParametrosSeguimiento,
+} from '../../../seguimiento/application/ports/solicitudes-parametros-seguimiento';
 import { ParametroSeguimientoError } from '../../../seguimiento/domain/exceptions/parametro-seguimiento.error';
 import type {
   ParametroSeguimiento,
@@ -53,17 +58,14 @@ function presentar(parametro: ParametroSeguimiento): UmbralVigente {
 
 @Injectable()
 export class UmbralesSeguimientoAdapter implements UmbralesSeguimientoPort {
-  constructor(
-    private readonly consultar: ConsultarParametrosSeguimientoUseCase,
-    private readonly actualizar: ActualizarParametroSeguimientoUseCase,
-  ) {}
+  constructor(@Optional() private readonly eventos?: EventEmitter2) {}
 
   async listarUmbrales(): Promise<UmbralVigente[]> {
-    return (await this.consultar.listar()).map(presentar);
+    return (await this.solicitar(LISTAR_PARAMETROS_SEGUIMIENTO)).map(presentar);
   }
 
   async obtenerUmbral(tipo: string): Promise<UmbralVigente | null> {
-    const parametro = await this.consultar.obtener(tipo);
+    const parametro = await this.solicitar(OBTENER_PARAMETRO_SEGUIMIENTO, tipo);
     return parametro && presentar(parametro);
   }
 
@@ -74,7 +76,8 @@ export class UmbralesSeguimientoAdapter implements UmbralesSeguimientoPort {
     actor: ActorConfiguracion,
   ) {
     try {
-      const resultado = await this.actualizar.execute(
+      const resultado = await this.solicitar(
+        ACTUALIZAR_PARAMETRO_SEGUIMIENTO,
         tipo,
         paraSeguimiento(tipo, valorNuevo),
         paraSeguimiento(tipo, valorAnteriorEsperado),
@@ -98,5 +101,21 @@ export class UmbralesSeguimientoAdapter implements UmbralesSeguimientoPort {
       }
       throw error;
     }
+  }
+
+  private async solicitar<T extends keyof SolicitudesParametrosSeguimiento>(
+    topico: T,
+    ...argumentos: SolicitudesParametrosSeguimiento[T]['argumentos']
+  ): Promise<SolicitudesParametrosSeguimiento[T]['respuesta']> {
+    if (this.eventos?.listenerCount(topico) !== 1) {
+      throw new Error(
+        'La solicitud de parámetros requiere un consumidor de Seguimiento.',
+      );
+    }
+    const [respuesta] = (await this.eventos.emitAsync(
+      topico,
+      ...argumentos,
+    )) as [SolicitudesParametrosSeguimiento[T]['respuesta']];
+    return respuesta;
   }
 }

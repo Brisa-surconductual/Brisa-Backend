@@ -56,7 +56,9 @@ Estudiante (`@AccesoEstudiante()`). CSRF en las escrituras. Envoltura `{ data }`
 
 ## Evento a M05
 
-Tópico `chat.sos-activado` (misma cola BullMQ de RF-39). Payload `EventoSosActivado` (`application/ports/evento-sos-activado.ts`): `id_evento`, `tipo: CHAT_SOS_ACTIVADO`, `version: 1.0`, `id_usuario`, `id_intervencion`, `timestamp_craving` (UTC), `tipo_craving`, `duracion_intervencion`, `estado_intervencion`, `nivel_craving: 5`, `estado_sesion_anterior`.
+Tópico `chat.sos-activado` (misma cola BullMQ de RF-39). El payload `EventoSosActivado` en versión `1.1` incluye `id_evento`, `tipo: CHAT_SOS_ACTIVADO`, `id_usuario`, `id_intervencion`, `id_sesion_sos`, `timestamp_craving` (UTC), `tipo_craving`, `duracion_intervencion`, `estado_intervencion`, `nivel_craving_reportado` y `estado_sesion_anterior`.
+
+Al cerrar la intervención, Chat toma la última respuesta etiquetada como `NIVEL_CRAVING` de la propia sesión SOS, con valor entre 0 y 10. Si se omite la pregunta o el flujo publicado carece del nodo etiquetado, el evento lleva `nivel_craving_reportado: null`. Seguimiento recibe ambos casos y RF-63 aplica su parámetro `NIVEL_CRAVING_SOS` al evaluar el episodio.
 
 ## Fuera de alcance
 

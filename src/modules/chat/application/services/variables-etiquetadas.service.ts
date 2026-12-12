@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { VariablesEtiquetadasRepository } from '../../domain/repositories/variables-etiquetadas.repository';
+import {
+  type SesionParaSeguimiento,
+  VariablesEtiquetadasRepository,
+} from '../../domain/repositories/variables-etiquetadas.repository';
 import { PENDIENTE_PERFIL } from '../ports/perfil-clinico-vigente.port';
 import {
   VariablesEtiquetadasPort,
@@ -13,6 +16,38 @@ import {
 @Injectable()
 export class VariablesEtiquetadasService implements VariablesEtiquetadasPort {
   constructor(private readonly repository: VariablesEtiquetadasRepository) {}
+
+  async obtenerParaConsolidacion(idSesion: string, idUsuario: string) {
+    const sesion = await this.repository.obtenerSesion(idSesion, idUsuario);
+    if (sesion === null) return null;
+    const etiquetas = await this.repository.listarPorSesion(sesion.id_sesion);
+    return {
+      ...sesion,
+      variables: etiquetas.flatMap((etiqueta) =>
+        etiqueta.elementos.map((elemento, indice) => ({
+          id_interaccion: etiqueta.idInteraccion,
+          indice_elemento: indice,
+          codigo: etiqueta.codigoVariable,
+          valor: elemento.valor,
+          timestamp_interaccion: etiqueta.timestampInteraccion,
+          fecha_creacion_origen: etiqueta.fechaCreacionOrigen,
+          estado_etiquetado: etiqueta.estado,
+        })),
+      ),
+    };
+  }
+
+  listarCandidatasAbandono(
+    anterioresA: Date,
+    despuesDe: string | null,
+    limite: number,
+  ) {
+    return this.repository.listarCandidatas(anterioresA, despuesDe, limite);
+  }
+
+  obtenerAperturaNodo(sesion: SesionParaSeguimiento) {
+    return this.repository.obtenerAperturaNodo(sesion);
+  }
 
   async listarPorSesion(
     idSesion: string,

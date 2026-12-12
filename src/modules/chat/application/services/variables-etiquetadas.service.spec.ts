@@ -1,15 +1,15 @@
 import { ModalidadConversacional } from '../../domain/enums/modalidad-conversacional-enum';
 import { TipoDependenciaClinica } from '../../domain/enums/perfil-clinico.enum';
 import { EstadoEtiquetado } from '../../domain/enums/tipo-valor-variable.enum';
-import { VariableEtiquetada } from '../../domain/repositories/variables-etiquetadas.repository';
+import type { VariableEtiquetadaPersistida } from '../../domain/repositories/variables-etiquetadas.repository';
 import { VariablesEtiquetadasService } from './variables-etiquetadas.service';
 
 const sesion = '30b00000-0000-4000-8000-0000000000b1';
 const usuario = '30b00000-0000-4000-8000-0000000000b2';
 
 const etiqueta = (
-  cambios: Partial<VariableEtiquetada> & { secuencia: number },
-): VariableEtiquetada => ({
+  cambios: Partial<VariableEtiquetadaPersistida> & { secuencia: number },
+): VariableEtiquetadaPersistida => ({
   idInteraccion: `interaccion-${cambios.secuencia}`,
   idSesion: sesion,
   idUsuario: usuario,
@@ -23,11 +23,17 @@ const etiqueta = (
   estado: EstadoEtiquetado.PENDIENTE_PERFIL,
   versionTaxonomia: '1.0',
   timestampInteraccion: new Date('2026-11-22T19:40:12.000Z'),
+  fechaCreacionOrigen: new Date('2026-11-22T19:40:13.000Z'),
   ...cambios,
 });
 
 describe('RF-30B → RF-53 VariablesEtiquetadasService', () => {
-  const repository = { listarPorSesion: jest.fn() };
+  const repository = {
+    listarPorSesion: jest.fn(),
+    obtenerSesion: jest.fn(),
+    listarCandidatas: jest.fn(),
+    obtenerAperturaNodo: jest.fn(),
+  };
   const servicio = new VariablesEtiquetadasService(repository);
 
   beforeEach(() => jest.resetAllMocks());
