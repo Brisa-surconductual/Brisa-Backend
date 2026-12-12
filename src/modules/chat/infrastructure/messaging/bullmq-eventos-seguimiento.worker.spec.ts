@@ -18,14 +18,15 @@ import {
 const sos: EventoSeguimientoChat = {
   id_evento: '00000000-0000-4000-8000-000000000001',
   tipo: 'CHAT_SOS_ACTIVADO',
-  version: '1.0',
+  version: '1.1',
   id_usuario: '00000000-0000-4000-8000-000000000002',
   id_intervencion: '00000000-0000-4000-8000-000000000003',
+  id_sesion_sos: '00000000-0000-4000-8000-000000000006',
   timestamp_craving: '2026-11-20T09:40:00.000Z',
   tipo_craving: null,
   duracion_intervencion: 15,
   estado_intervencion: EstadoIntervencionSos.INCOMPLETA,
-  nivel_craving: 5,
+  nivel_craving_reportado: 8,
   estado_sesion_anterior: EstadoSesionAnteriorSos.ACTIVA,
 };
 

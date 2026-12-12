@@ -227,11 +227,13 @@ conPostgres('RF-43 protocolo SOS (PostgreSQL)', () => {
     ) as EventoSosActivado;
     expect(evento).toMatchObject({
       tipo: 'CHAT_SOS_ACTIVADO',
+      version: '1.1',
       id_intervencion: activada.id_intervencion,
+      id_sesion_sos: activada.id_sesion_sos,
       tipo_craving: 'POSITIVO',
       duracion_intervencion: fin.duracion_segundos,
       estado_intervencion: 'COMPLETA',
-      nivel_craving: 5,
+      nivel_craving_reportado: null,
       estado_sesion_anterior: 'ACTIVA',
     });
   });

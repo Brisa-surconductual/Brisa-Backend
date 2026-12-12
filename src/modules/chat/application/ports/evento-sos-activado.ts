@@ -1,7 +1,6 @@
 import type {
   EstadoIntervencionSos,
   EstadoSesionAnteriorSos,
-  NIVEL_CRAVING_SOS,
 } from '../../domain/enums/intervencion-sos.enum';
 import type { TipoCravingClinico } from '../../domain/enums/perfil-clinico.enum';
 import type { EventoSesionFinalizada } from './evento-sesion-finalizada';
@@ -19,9 +18,10 @@ export const TIPO_EVENTO_SOS_ACTIVADO = 'CHAT_SOS_ACTIVADO';
 export interface EventoSosActivado {
   id_evento: string;
   tipo: typeof TIPO_EVENTO_SOS_ACTIVADO;
-  version: '1.0';
+  version: '1.1';
   id_usuario: string;
   id_intervencion: string;
+  id_sesion_sos: string;
   /** ISO 8601 UTC: momento de activación según el servidor. */
   timestamp_craving: string;
   tipo_craving: TipoCravingClinico | null;
@@ -31,7 +31,7 @@ export interface EventoSosActivado {
     EstadoIntervencionSos,
     EstadoIntervencionSos.EN_CURSO
   >;
-  nivel_craving: typeof NIVEL_CRAVING_SOS;
+  nivel_craving_reportado: number | null;
   estado_sesion_anterior: EstadoSesionAnteriorSos;
 }
 

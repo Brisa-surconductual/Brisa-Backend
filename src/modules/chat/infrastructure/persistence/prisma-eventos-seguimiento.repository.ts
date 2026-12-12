@@ -10,7 +10,6 @@ import {
   EventoSosActivado,
   TIPO_EVENTO_SOS_ACTIVADO,
 } from '../../application/ports/evento-sos-activado';
-import { NIVEL_CRAVING_SOS } from '../../domain/enums/intervencion-sos.enum';
 
 type FilaEvento = Omit<
   EventoSesionFinalizada,
@@ -23,6 +22,7 @@ type FilaEvento = Omit<
   duracion_segundos: number | null;
   estado_intervencion: string | null;
   estado_sesion_anterior: string | null;
+  nivel_craving_reportado: number | null;
 };
 
 function aEvento(fila: FilaEvento): EventoSeguimientoChat {
@@ -30,15 +30,16 @@ function aEvento(fila: FilaEvento): EventoSeguimientoChat {
     return {
       id_evento: fila.id_evento,
       tipo: TIPO_EVENTO_SOS_ACTIVADO,
-      version: '1.0',
+      version: '1.1',
       id_usuario: fila.id_usuario,
       id_intervencion: fila.id_intervencion!,
+      id_sesion_sos: fila.id_sesion,
       timestamp_craving: fila.timestamp.toISOString(),
       tipo_craving: fila.tipo_craving,
       duracion_intervencion: fila.duracion_segundos ?? 0,
       estado_intervencion:
         fila.estado_intervencion as EventoSosActivado['estado_intervencion'],
-      nivel_craving: NIVEL_CRAVING_SOS,
+      nivel_craving_reportado: fila.nivel_craving_reportado,
       estado_sesion_anterior:
         fila.estado_sesion_anterior as EventoSosActivado['estado_sesion_anterior'],
     };
@@ -70,21 +71,31 @@ export class PrismaEventosSeguimientoRepository {
         WHERE estado <> 'ENTREGADO' AND proximo_envio_en <= now()
         ORDER BY proximo_envio_en, id_evento
         LIMIT 50 FOR UPDATE SKIP LOCKED
+      ), reservados AS (
+        UPDATE chat.eventos_seguimiento e
+        SET proximo_envio_en = now() + ${reenvioMs}::integer * interval '1 millisecond'
+        FROM pendientes p
+        WHERE e.id_evento = p.id_evento
+        RETURNING e.*
       )
-      UPDATE chat.eventos_seguimiento e
-      SET proximo_envio_en = now() + ${reenvioMs}::integer * interval '1 millisecond'
-      FROM pendientes p
-      WHERE e.id_evento = p.id_evento
-      RETURNING e.id_evento, e.id_usuario, e.id_sesion, e.modalidad::text AS modalidad,
+      SELECT e.id_evento, e.id_usuario, e.id_sesion, e.modalidad::text AS modalidad,
         e.tipo_dependencia::text AS tipo_dependencia, e.tipo_craving::text AS tipo_craving,
         e.origen_evento::text AS origen_evento, e.tipo_evento::text AS tipo_evento,
         e.timestamp, e.id_intervencion_sos AS id_intervencion,
-        (SELECT s.duracion_segundos FROM chat.intervenciones_sos s
-          WHERE s.id_intervencion = e.id_intervencion_sos) AS duracion_segundos,
-        (SELECT s.estado::text FROM chat.intervenciones_sos s
-          WHERE s.id_intervencion = e.id_intervencion_sos) AS estado_intervencion,
-        (SELECT s.estado_sesion_anterior::text FROM chat.intervenciones_sos s
-          WHERE s.id_intervencion = e.id_intervencion_sos) AS estado_sesion_anterior
+        s.duracion_segundos, s.estado::text AS estado_intervencion,
+        s.estado_sesion_anterior::text AS estado_sesion_anterior,
+        COALESCE(s.nivel_craving_reportado, previo.nivel)::float8 AS nivel_craving_reportado
+      FROM reservados e
+      LEFT JOIN chat.intervenciones_sos s ON s.id_intervencion = e.id_intervencion_sos
+      LEFT JOIN LATERAL (
+        SELECT (v.valor #>> '{}')::numeric AS nivel
+        FROM chat.variables_etiquetadas v
+        WHERE s.nivel_craving_reportado IS NULL AND s.nivel_craving IS NOT NULL
+          AND v.id_sesion = s.id_sesion_sos AND v.codigo_variable = 'NIVEL_CRAVING'
+          AND CASE WHEN jsonb_typeof(v.valor) = 'number'
+                   THEN (v.valor #>> '{}')::numeric BETWEEN 0 AND 10 ELSE false END
+        ORDER BY v.secuencia DESC LIMIT 1
+      ) previo ON true
     `;
     return filas.map(aEvento);
   }
