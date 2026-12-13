@@ -1,7 +1,7 @@
 import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
 export type TipoRechazoConfiguracion =
-  'SOLICITUD_INVALIDA' | 'NO_ENCONTRADO' | 'CONFLICTO';
+  'SOLICITUD_INVALIDA' | 'PROHIBIDO' | 'NO_ENCONTRADO' | 'CONFLICTO';
 
 /**
  * Rechazo de validación de una configuración por parte del módulo dueño (M05
