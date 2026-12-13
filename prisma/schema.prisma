@@ -162,6 +162,7 @@ model usuarios {
   patrones_craving                                                                  patrones_craving?
   puntajes_progreso                                                                 puntajes_progreso[]
   rachas                                                                            rachas?
+  recalculos_adherencia                                                             recalculos_adherencia?
   recalculos_consumo                                                                recalculos_consumo?
   retroalimentaciones                                                               retroalimentaciones[]
   senales_racha                                                                     senales_racha[]
@@ -2021,6 +2022,19 @@ model recalculos_consumo {
   usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([disponible_desde, id_usuario], map: "ix_recalculos_consumo_disponibles")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recalculos_adherencia {
+  id_usuario       String             @id @db.Uuid
+  fuente           fuente_evento_enum
+  disponible_desde DateTime           @db.Timestamptz(6)
+  revision         BigInt             @default(autoincrement())
+  intentos         Int                @default(0)
+  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([disponible_desde, id_usuario], map: "ix_recalculos_adherencia_disponibles")
   @@schema("seguimiento")
 }
 
