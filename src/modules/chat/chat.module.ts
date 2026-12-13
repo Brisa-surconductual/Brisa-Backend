@@ -9,6 +9,7 @@ import { PerfilClinicoVigentePort } from './application/ports/perfil-clinico-vig
 import { VariablesEtiquetadasPort } from './application/ports/variables-etiquetadas.port';
 import { TrazabilidadPort } from './application/ports/trazabilidad-sesion.port';
 import { EventosDiarioChatPort } from './application/ports/eventos-diario-chat.port';
+import { ProgramacionSesionesChatPort } from './application/ports/programacion-sesiones-chat.port';
 import { PrismaEventosDiarioChatAdapter } from './infrastructure/persistence/prisma-eventos-diario-chat.adapter';
 import { ChatInfrastructureProviders } from './infrastructure/chat.providers';
 import { ChatPresentationProviders } from './presentation/chat.providers';
@@ -35,6 +36,7 @@ import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/
     VariablesEtiquetadasPort,
     TrazabilidadPort,
     EventosDiarioChatPort,
+    ProgramacionSesionesChatPort,
   ],
 })
 export class ChatModule {}

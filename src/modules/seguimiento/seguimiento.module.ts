@@ -8,6 +8,7 @@ import { ConsultaSeguimientoParticipantesPort } from './application/ports/consul
 import { SeguimientoApplicationProviders } from './application/seguimiento.providers';
 import { ActualizarParametroSeguimientoUseCase } from './application/use-cases/actualizar-parametro-seguimiento.use-case';
 import { CalcularConsumoUseCase } from './application/use-cases/calcular-consumo.use-case';
+import { ConsultarAdherenciaGlobalUseCase } from './application/use-cases/consultar-adherencia-global.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from './application/use-cases/consultar-parametros-seguimiento.use-case';
 import { SeguimientoInfrastructureProviders } from './infrastructure/seguimiento.providers';
 import { SeguimientoPresentationControllers } from './presentation/seguimiento.providers';
@@ -26,6 +27,7 @@ import { SeguimientoPresentationControllers } from './presentation/seguimiento.p
     ConsultarParametrosSeguimientoUseCase,
     ActualizarParametroSeguimientoUseCase,
     CalcularConsumoUseCase,
+    ConsultarAdherenciaGlobalUseCase,
   ],
 })
 export class SeguimientoModule {}
