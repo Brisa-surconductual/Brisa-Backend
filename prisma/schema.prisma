@@ -1954,21 +1954,25 @@ model variables_sesion {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model vista_cohorte {
-  id_vista                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_cohorte              String               @db.Uuid
-  id_unidad_temporal      String?              @db.Uuid
-  modalidad               modalidad_enum?
-  total_participantes     Int                  @default(0)
-  distribucion_niveles    Json                 @default("{}")
-  adherencia_promedio     Decimal?             @db.Decimal(4, 1)
-  alertas_pendientes      Json                 @default("{}")
-  version_regla           String               @db.VarChar(20)
-  parametros_usados       Json
-  referencia_datos_fuente Json
-  timestamp_calculo       DateTime             @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion     DateTime             @default(now()) @db.Timestamptz(6)
-  reglas_calculo          reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
-  unidades_temporales     unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
+  id_vista                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_cohorte                    String               @db.Uuid
+  id_unidad_temporal            String?              @db.Uuid
+  modalidad                     modalidad_enum?
+  total_participantes           Int                  @default(0)
+  distribucion_niveles          Json                 @default("{}")
+  adherencia_promedio           Decimal?             @db.Decimal(4, 1)
+  alertas_pendientes            Json                 @default("{}")
+  version_regla                 String               @db.VarChar(20)
+  parametros_usados             Json
+  referencia_datos_fuente       Json
+  timestamp_calculo             DateTime             @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion           DateTime             @default(now()) @db.Timestamptz(6)
+  craving_promedio              Decimal?             @db.Decimal(3, 2)
+  alertas_generadas             Json                 @default("{}")
+  id_ultima_unidad_transcurrida String?              @db.Uuid
+  tiene_datos                   Boolean              @default(false)
+  reglas_calculo                reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
+  unidades_temporales           unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
 
   @@unique([id_cohorte, id_unidad_temporal, modalidad], map: "uq_vista_cohorte_segmento")
   @@schema("seguimiento")
