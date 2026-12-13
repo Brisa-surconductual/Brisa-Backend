@@ -96,8 +96,7 @@ export interface ListaAlertasDto {
 }
 
 /**
- * Puerto hacia M05 para el seguimiento individual (RF-128, RF-129). Mientras
- * M05 no publique RF-77, lo implementa `MockSeguimientoIndividualAdapter`.
+ * Puerto hacia M05 para el seguimiento individual (RF-77, RF-128 y RF-129).
  * Devuelve null si M05 no tiene datos del participante; lanza si no responde.
  */
 export abstract class SeguimientoIndividualPort {

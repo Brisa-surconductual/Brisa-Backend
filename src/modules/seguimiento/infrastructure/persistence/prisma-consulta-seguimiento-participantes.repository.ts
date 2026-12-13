@@ -1,0 +1,123 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../../../../prisma/prisma.service';
+import {
+  ConsultaSeguimientoParticipantesPort,
+  type AlertaSeguimiento,
+  type AlertasParticipanteSeguimiento,
+  type ResumenParticipanteSeguimiento,
+  type UnidadParticipanteSeguimiento,
+} from '../../application/ports/consulta-seguimiento-participantes.port';
+
+const ALERTA_JSON = Prisma.sql`jsonb_build_object(
+  'id_alerta', a.id_alerta, 'tipo_alerta', a.tipo_alerta, 'fuente_rf', a.fuente_rf,
+  'fecha_alerta', a.fecha_alerta, 'estado_senal', a.estado_senal)`;
+const ALERTAS_JSON = Prisma.sql`COALESCE(jsonb_agg(${ALERTA_JSON} ORDER BY a.fecha_alerta DESC, a.id_alerta), '[]')`;
+const ES_ALERTA_ABIERTA = Prisma.sql`NOT a.atendida AND a.estado_senal IS DISTINCT FROM 'RESUELTA'`;
+type AlertaIdentificada = AlertaSeguimiento & { codigo_participante: string };
+
+@Injectable()
+export class PrismaConsultaSeguimientoParticipantesRepository implements ConsultaSeguimientoParticipantesPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async resumen(
+    codigo: string,
+  ): Promise<ResumenParticipanteSeguimiento | null> {
+    const [resultado] = await this.indicadoresLote([codigo]);
+    return resultado ?? null;
+  }
+
+  async alertas(
+    codigo: string,
+    offset: number,
+    limite: number,
+  ): Promise<AlertasParticipanteSeguimiento | null> {
+    const [resultado] = await this.prisma.$queryRaw<
+      AlertasParticipanteSeguimiento[]
+    >`
+      WITH alertas AS MATERIALIZED (
+        SELECT a.* FROM administrativo.fn_participantes_seguimiento(ARRAY[${codigo}]::text[]) p
+        JOIN seguimiento.v_alertas a USING (id_usuario)
+      )
+      SELECT (SELECT count(*)::int FROM alertas) AS total, ${ALERTAS_JSON} AS alertas
+      FROM (SELECT * FROM alertas ORDER BY fecha_alerta DESC, id_alerta OFFSET ${offset} LIMIT ${limite}) a`;
+    return resultado.total > 0 ? resultado : null;
+  }
+
+  async alerta(id: string): Promise<AlertaIdentificada | null> {
+    const [resultado] = await this.prisma.$queryRaw<AlertaIdentificada[]>`
+      SELECT p.codigo_participante, a.id_alerta, a.tipo_alerta::text, a.fuente_rf,
+             a.fecha_alerta::text, a.estado_senal::text
+      FROM seguimiento.v_alertas a
+      CROSS JOIN LATERAL administrativo.fn_participantes_seguimiento(NULL, a.id_usuario) p
+      WHERE a.id_alerta = ${id}::uuid`;
+    return resultado ?? null;
+  }
+
+  alertasActivasLote(codigos: string[]): Promise<AlertaIdentificada[]> {
+    if (codigos.length === 0) return Promise.resolve([]);
+    return this.prisma.$queryRaw<AlertaIdentificada[]>`
+      SELECT p.codigo_participante, a.id_alerta, a.tipo_alerta::text, a.fuente_rf,
+             a.fecha_alerta::text, a.estado_senal::text
+      FROM administrativo.fn_participantes_seguimiento(${codigos}::text[]) p
+      JOIN seguimiento.v_alertas a USING (id_usuario)
+      WHERE ${ES_ALERTA_ABIERTA} ORDER BY p.codigo_participante, a.fecha_alerta DESC, a.id_alerta`;
+  }
+
+  historial(codigo: string): Promise<UnidadParticipanteSeguimiento[]> {
+    return this.prisma.$queryRaw<UnidadParticipanteSeguimiento[]>`
+      SELECT h.orden_unidad, h.nombre_unidad,
+        COALESCE(e.fecha_inicio_efectiva, u.fecha_inicio)::text AS inicio,
+        COALESCE(e.fecha_fin_efectiva, u.fecha_fin)::text AS fin,
+        NULLIF(h.nivel, 'NO_CLASIFICABLE')::text AS nivel, h.adherencia_global::float8 AS adherencia,
+        h.craving_promedio::float8 AS craving, alertas.items AS alertas
+      FROM administrativo.fn_participantes_seguimiento(ARRAY[${codigo}]::text[]) p
+      JOIN seguimiento.v_historial_progreso h USING (id_usuario)
+      JOIN cronograma.unidades_temporales u ON u.id_unidad_temporal = h.id_unidad_temporal
+      LEFT JOIN LATERAL cronograma.fn_unidades_efectivas_usuario(p.id_usuario) e
+        ON e.id_unidad_temporal = h.id_unidad_temporal
+      CROSS JOIN LATERAL (
+        SELECT ${ALERTAS_JSON} AS items FROM seguimiento.v_alertas a
+        WHERE a.id_usuario = p.id_usuario AND a.id_unidad_temporal = h.id_unidad_temporal
+      ) alertas
+      ORDER BY h.orden_unidad, h.fecha_cierre, h.id_unidad_temporal`;
+  }
+
+  indicadoresLote(
+    codigos: string[],
+  ): Promise<ResumenParticipanteSeguimiento[]> {
+    if (codigos.length === 0) return Promise.resolve([]);
+    return this.prisma.$queryRaw<ResumenParticipanteSeguimiento[]>`
+      SELECT p.codigo_participante, a.indice::float8 AS adherencia,
+        NULLIF(n.nivel, 'NO_CLASIFICABLE')::text AS nivel, t.tendencia::text,
+        d.dias, c.total AS unidades_cerradas, alertas.items AS alertas,
+        greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha) AS fecha
+      FROM administrativo.fn_participantes_seguimiento(${codigos}::text[]) p
+      LEFT JOIN LATERAL (
+        SELECT indice, timestamp_calculo FROM seguimiento.adherencia_global
+        WHERE id_usuario = p.id_usuario ORDER BY timestamp_calculo DESC, id_unidad_temporal DESC LIMIT 1
+      ) a ON true
+      LEFT JOIN LATERAL (
+        SELECT nivel, timestamp_calculo FROM seguimiento.niveles_progreso
+        WHERE id_usuario = p.id_usuario ORDER BY timestamp_calculo DESC, id_unidad_temporal DESC LIMIT 1
+      ) n ON true
+      LEFT JOIN LATERAL (
+        SELECT tendencia, timestamp_calculo FROM seguimiento.tendencias_consumo
+        WHERE id_usuario = p.id_usuario ORDER BY timestamp_calculo DESC, id_unidad_temporal DESC LIMIT 1
+      ) t ON true
+      CROSS JOIN LATERAL (
+        SELECT sum(frecuencia_uso)::int AS dias, max(timestamp_calculo) AS fecha
+        FROM seguimiento.uso_diario WHERE id_usuario = p.id_usuario
+      ) d
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS total, max(fecha_cierre) AS fecha
+        FROM seguimiento.cierres_unidad WHERE id_usuario = p.id_usuario
+      ) c
+      CROSS JOIN LATERAL (
+        SELECT ${ALERTAS_JSON} AS items, max(a.fecha_alerta) AS fecha
+        FROM seguimiento.v_alertas a WHERE a.id_usuario = p.id_usuario AND ${ES_ALERTA_ABIERTA}
+      ) alertas
+      WHERE greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha) IS NOT NULL
+      ORDER BY p.codigo_participante`;
+  }
+}
