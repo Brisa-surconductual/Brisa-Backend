@@ -55,7 +55,7 @@ export class ConsultarHistorialAlertasUseCase {
           lista.codigo_participante,
           codigoParticipante,
         );
-        if (lista.items.length === 0) return null;
+        if (lista.total === 0) return null;
         const alertas = await this.reglas.resolverEstados(
           tx,
           idParticipante,

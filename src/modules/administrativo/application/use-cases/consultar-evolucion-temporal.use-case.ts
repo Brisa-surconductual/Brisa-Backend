@@ -11,7 +11,10 @@ import type { EvolucionTemporal } from '../../domain/results/evolucion-temporal'
 import { CohorteActivaNoEncontradaException } from '../exceptions/cohorte-activa-no-encontrada.exception';
 import { ConstruccionSerieTemporalException } from '../exceptions/construccion-serie-temporal.exception';
 import { SeguimientoNoDisponibleException } from '../exceptions/seguimiento-no-disponible.exception';
-import { EvolucionSeguimientoPort } from '../ports/evolucion-seguimiento.port';
+import {
+  EvolucionSeguimientoPort,
+  type ConsultaEvolucionSeguimiento,
+} from '../ports/evolucion-seguimiento.port';
 import { AuditoriaService } from '../services/auditoria.service';
 import { consultarFuenteConLimite } from '../services/consultar-fuente-con-limite';
 
@@ -30,6 +33,7 @@ export class ConsultarEvolucionTemporalUseCase {
   async ejecutar(
     ctx: ContextoAuditoria,
     idCohorte: string,
+    consulta?: ConsultaEvolucionSeguimiento,
   ): Promise<EvolucionTemporal> {
     try {
       return await this.auditoria.ejecutar(
@@ -48,16 +52,34 @@ export class ConsultarEvolucionTemporalUseCase {
             );
 
           const resultado = await consultarFuenteConLimite(
-            () => this.seguimiento.obtener(idCohorte),
+            () =>
+              consulta
+                ? this.seguimiento.obtener(idCohorte, consulta)
+                : this.seguimiento.obtener(idCohorte),
             {
               id_cohorte: idCohorte,
               estado: EstadoFuenteAgregada.NO_DISPONIBLE,
             },
+            1500,
           );
           if (resultado?.id_cohorte !== idCohorte)
             throw new ConstruccionSerieTemporalException();
           if (resultado.estado === EstadoFuenteAgregada.NO_DISPONIBLE)
             throw new SeguimientoNoDisponibleException();
+          if (resultado.estado === EstadoFuenteAgregada.PENDIENTE)
+            return {
+              id_cohorte: idCohorte,
+              estado: 'PENDIENTE',
+              datos: null,
+              serie_unidades_temporales: [],
+              serie_adherencia_promedio: [],
+              serie_nivel_progreso_distribucion: [],
+              serie_craving_promedio: [],
+              unidades_con_datos_insuficientes: [],
+              fecha_actualizacion: null,
+              mensaje:
+                'La cohorte todavía no cuenta con una evolución consolidada.',
+            };
           if (resultado.estado !== EstadoFuenteAgregada.ACTUALIZADO)
             throw new ConstruccionSerieTemporalException();
 
@@ -69,6 +91,7 @@ export class ConsultarEvolucionTemporalUseCase {
             idCohorte,
             catalogo,
             resultado.datos,
+            consulta,
           );
           if (!evolucion) throw new ConstruccionSerieTemporalException();
           return evolucion;
