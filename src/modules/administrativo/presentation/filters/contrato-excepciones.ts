@@ -264,6 +264,7 @@ export function serializarExcepcionAdministrativo(
     case 'SeguimientoNoDisponibleException':
       return {
         statusCode,
+        estado: 'NO_DISPONIBLE',
         codigo: exception.codigo,
         mensaje: exception.message,
       };

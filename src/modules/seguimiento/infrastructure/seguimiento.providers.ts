@@ -1,4 +1,12 @@
 import { ConsumoRepository } from '../application/ports/consumo.repository';
+import { VistaCohortePort } from '../application/ports/vista-cohorte.port';
+import { ConsultaSeguimientoParticipantesPort } from '../application/ports/consulta-seguimiento-participantes.port';
+import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
+import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
+import { RecalcularConsumoCron } from './cron/recalcular-consumo.cron';
+import { ActualizarVistaCohorteCron } from './cron/actualizar-vista-cohorte.cron';
+import { PrismaVistaCohorteRepository } from './persistence/prisma-vista-cohorte.repository';
+import { PrismaConsultaSeguimientoParticipantesRepository } from './persistence/prisma-consulta-seguimiento-participantes.repository';
 import { AdherenciaRepository } from '../application/ports/adherencia.repository';
 import {
   FuenteDiarioPort,
@@ -22,6 +30,11 @@ import { PrismaParametrosSeguimientoRepository } from './persistence/prisma-para
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
+  { provide: VistaCohortePort, useClass: PrismaVistaCohorteRepository },
+  {
+    provide: ConsultaSeguimientoParticipantesPort,
+    useClass: PrismaConsultaSeguimientoParticipantesRepository,
+  },
   { provide: AdherenciaRepository, useClass: PrismaAdherenciaRepository },
   { provide: FuenteDiarioPort, useClass: FuenteDiarioRf51Adapter },
   {
@@ -43,5 +56,6 @@ export const SeguimientoInfrastructureProviders = [
     useExisting: PrismaParametrosSeguimientoRepository,
   },
   RecalcularConsumoCron,
+  ActualizarVistaCohorteCron,
   RecalcularAdherenciaCron,
 ];

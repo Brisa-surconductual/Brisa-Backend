@@ -3,6 +3,8 @@ import { PrismaModule } from '../../../prisma/prisma.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
 import { ParametrosVigentesPort } from './application/ports/parametros-vigentes.port';
+import { VistaCohortePort } from './application/ports/vista-cohorte.port';
+import { ConsultaSeguimientoParticipantesPort } from './application/ports/consulta-seguimiento-participantes.port';
 import { SeguimientoApplicationProviders } from './application/seguimiento.providers';
 import { ActualizarParametroSeguimientoUseCase } from './application/use-cases/actualizar-parametro-seguimiento.use-case';
 import { CalcularConsumoUseCase } from './application/use-cases/calcular-consumo.use-case';
@@ -20,6 +22,8 @@ import { SeguimientoPresentationControllers } from './presentation/seguimiento.p
   ],
   exports: [
     ParametrosVigentesPort,
+    VistaCohortePort,
+    ConsultaSeguimientoParticipantesPort,
     ConsultarParametrosSeguimientoUseCase,
     ActualizarParametroSeguimientoUseCase,
     CalcularConsumoUseCase,
