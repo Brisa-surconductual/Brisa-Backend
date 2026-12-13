@@ -41,7 +41,8 @@ export class GestionarMensajesNotificacionUseCase {
   ) {
     if (
       entrada.contenido_mensaje === undefined &&
-      entrada.tipo_mensaje === undefined
+      entrada.tipo_mensaje === undefined &&
+      entrada.momentos_entrega === undefined
     ) {
       throw new GestionContenidoException('MENSAJE_INCOMPLETO');
     }
