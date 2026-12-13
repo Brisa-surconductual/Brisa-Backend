@@ -1,5 +1,13 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsIn, IsInt, Matches, Max, Min } from 'class-validator';
+import {
+  IsArray,
+  IsIn,
+  IsInt,
+  IsString,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   ESTADOS_MENSAJE_NOTIFICACION,
   TIPOS_MENSAJE_NOTIFICACION,
@@ -41,6 +49,11 @@ export class CrearMensajeNotificacionDto implements CrearMensajeNotificacion {
   @TextoNoVacio()
   contenido_mensaje!: string;
 
+  @SiFueEnviado()
+  @IsArray()
+  @IsString({ each: true })
+  momentos_entrega?: string[];
+
   @TextoNoVacio(true)
   justificacion_cambio?: string;
 }
@@ -52,6 +65,11 @@ export class EditarMensajeNotificacionDto implements EditarMensajeNotificacion {
 
   @TextoNoVacio(true)
   contenido_mensaje?: string;
+
+  @SiFueEnviado()
+  @IsArray()
+  @IsString({ each: true })
+  momentos_entrega?: string[];
 
   @TextoNoVacio(true)
   justificacion_cambio?: string;
