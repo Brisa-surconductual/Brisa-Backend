@@ -1,6 +1,8 @@
 import { CohorteParticipantePort } from '../../../shared/application/ports/cohorte-participante.port';
 import { PrismaCohorteParticipanteAdapter } from '../../../shared/infrastructure/persistence/prisma-cohorte-participante.adapter';
 import { UsuarioRepository } from '../domain/repositories/user.repository';
+import { LineaBaseConsumoPort } from '../application/ports/linea-base-consumo.port';
+import { PrismaLineaBaseConsumoAdapter } from './persistence/prisma-linea-base-consumo.adapter';
 import { PrismaUsuarioRepository } from './persistence/prisma-usuario.repository';
 import { PasswordHasher } from '../application/ports/password-hasher';
 import { BcryptPasswordHasher } from './security/bycrptPassword';
@@ -19,6 +21,7 @@ import { RegistroEstudiantePublisher } from '../application/ports/registro-estud
 import { NestRegistroEstudiantePublisher } from './messaging/nest-registro-estudiante.publisher';
 
 export const UsuarioInfraestructureProviders = [
+  { provide: LineaBaseConsumoPort, useClass: PrismaLineaBaseConsumoAdapter },
   {
     provide: CohorteParticipantePort,
     useClass: PrismaCohorteParticipanteAdapter,
