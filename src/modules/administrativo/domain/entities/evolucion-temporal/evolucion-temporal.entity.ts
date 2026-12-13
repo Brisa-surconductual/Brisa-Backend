@@ -5,10 +5,14 @@ import { fechaAgregado } from '../../value-objects/fecha-agregado.vo';
 import { esObjeto } from '../../value-objects/objeto-plano.vo';
 import { tasaAgregada } from '../../value-objects/tasa-agregada.vo';
 
+type ConteosAlertas = { INACTIVIDAD: number; CRAVING_ELEVADO: number };
+
 interface PuntoConsolidado {
   adherencia: number | null;
   progreso: Record<string, number>;
   craving: number | null;
+  alertasPendientes?: ConteosAlertas;
+  alertasGeneradas?: ConteosAlertas;
 }
 
 const MENSAJE_UNIDADES_INSUFICIENTES =
@@ -29,6 +33,14 @@ function distribucion(valor: unknown): Record<string, number> | null {
   return resultado;
 }
 
+function proyectarAlertas(alertas: unknown): ConteosAlertas | undefined {
+  if (!esObjeto(alertas)) return undefined;
+  const inactividad = conteo(alertas.INACTIVIDAD);
+  const craving = conteo(alertas.CRAVING_ELEVADO);
+  if (inactividad === null || craving === null) return undefined;
+  return { INACTIVIDAD: inactividad, CRAVING_ELEVADO: craving };
+}
+
 function proyectarPunto(
   fila: Record<string, unknown>,
 ): PuntoConsolidado | null {
@@ -42,7 +54,13 @@ function proyectarPunto(
   )
     return null;
 
-  return { adherencia, progreso, craving };
+  return {
+    adherencia,
+    progreso,
+    craving,
+    alertasPendientes: proyectarAlertas(fila.alertas_pendientes),
+    alertasGeneradas: proyectarAlertas(fila.alertas_generadas),
+  };
 }
 
 /**
@@ -54,6 +72,7 @@ export function construirEvolucionTemporal(
   idCohorte: string,
   catalogo: readonly string[],
   datos: unknown,
+  filtros?: EvolucionTemporal['filtros_aplicados'],
 ): EvolucionTemporal | null {
   if (!esObjeto(datos) || !Array.isArray(datos.indicadores)) return null;
   const fecha = fechaAgregado(datos.fecha_actualizacion);
@@ -78,17 +97,33 @@ export function construirEvolucionTemporal(
     puntos.set(id, punto);
   }
 
+  const seleccion =
+    filtros?.incluir_historicas === false ? unidades.slice(-1) : unidades;
+  const resultado = {
+    fecha_actualizacion: fecha,
+    id_ultima_unidad_transcurrida: typeof ultima === 'string' ? ultima : null,
+    indicadores: [] as NonNullable<EvolucionTemporal['datos']>['indicadores'],
+  };
   const respuesta: EvolucionTemporal = {
     id_cohorte: idCohorte,
-    serie_unidades_temporales: unidades,
+    estado: 'ACTUALIZADO',
+    datos: resultado,
+    serie_unidades_temporales: seleccion,
     serie_adherencia_promedio: [],
     serie_nivel_progreso_distribucion: [],
     serie_craving_promedio: [],
     unidades_con_datos_insuficientes: [],
     fecha_actualizacion: fecha,
+    ...(filtros && { filtros_aplicados: filtros }),
   };
-  for (const id of unidades) {
-    const { adherencia, progreso, craving } = puntos.get(id) ?? {
+  for (const id of seleccion) {
+    const {
+      adherencia,
+      progreso,
+      craving,
+      alertasPendientes,
+      alertasGeneradas,
+    } = puntos.get(id) ?? {
       adherencia: null,
       progreso: {},
       craving: null,
@@ -96,6 +131,14 @@ export function construirEvolucionTemporal(
     respuesta.serie_adherencia_promedio.push(adherencia);
     respuesta.serie_nivel_progreso_distribucion.push(progreso);
     respuesta.serie_craving_promedio.push(craving);
+    resultado.indicadores.push({
+      id_unidad_temporal: id,
+      adherencia_promedio: adherencia,
+      nivel_progreso_distribucion: progreso,
+      craving_promedio: craving,
+      ...(alertasPendientes && { alertas_pendientes: alertasPendientes }),
+      ...(alertasGeneradas && { alertas_generadas: alertasGeneradas }),
+    });
     if (
       adherencia === null &&
       craving === null &&

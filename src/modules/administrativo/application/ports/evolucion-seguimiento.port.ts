@@ -1,8 +1,18 @@
 import type { EstadoFuenteAgregada } from '../../domain/enums/estado-fuente-agregada.enum';
+import type { FiltrosAgregados } from '../../domain/results/filtros-agregados';
+
+export interface ConsultaEvolucionSeguimiento {
+  modalidad_terapeutica?: FiltrosAgregados['modalidad_terapeutica'];
+  incluir_historicas?: boolean;
+}
 
 export type ResultadoEvolucionSeguimiento = { id_cohorte: string } & (
   | { estado: typeof EstadoFuenteAgregada.ACTUALIZADO; datos: unknown }
-  | { estado: typeof EstadoFuenteAgregada.NO_DISPONIBLE }
+  | {
+      estado:
+        | typeof EstadoFuenteAgregada.NO_DISPONIBLE
+        | typeof EstadoFuenteAgregada.PENDIENTE;
+    }
 );
 
 /**
@@ -11,5 +21,8 @@ export type ResultadoEvolucionSeguimiento = { id_cohorte: string } & (
  * Un fallo técnico debe informarse para toda la serie.
  */
 export abstract class EvolucionSeguimientoPort {
-  abstract obtener(idCohorte: string): Promise<ResultadoEvolucionSeguimiento>;
+  abstract obtener(
+    idCohorte: string,
+    consulta?: ConsultaEvolucionSeguimiento,
+  ): Promise<ResultadoEvolucionSeguimiento>;
 }

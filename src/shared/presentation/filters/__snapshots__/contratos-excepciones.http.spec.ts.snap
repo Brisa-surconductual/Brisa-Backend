@@ -2201,7 +2201,7 @@ exports[`Contratos HTTP de excepciones antes y después del refactor conserva la
 
 exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de SeguimientoNoDisponibleException 1`] = `
 {
-  "cuerpo": "{"statusCode":503,"codigo":"SEGUIMIENTO_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no está disponible en este momento. No es posible construir la evolución temporal de indicadores. Intente nuevamente más tarde."}",
+  "cuerpo": "{"statusCode":503,"estado":"NO_DISPONIBLE","codigo":"SEGUIMIENTO_NO_DISPONIBLE","mensaje":"El módulo de seguimiento no está disponible en este momento. No es posible construir la evolución temporal de indicadores. Intente nuevamente más tarde."}",
   "reintento": undefined,
   "solicitud": undefined,
   "status": 503,
