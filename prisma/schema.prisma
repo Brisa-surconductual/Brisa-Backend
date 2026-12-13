@@ -140,7 +140,10 @@ model usuarios {
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
   metricas_actividad_usuario                                                        metricas_actividad_usuario?
   sugerencias_registro                                                              sugerencias_registro?
+  configuracion_terminos                                                            configuracion_terminos[]
   envios_push                                                                       envios_push[]
+  mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
+  mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
   suscripciones_push                                                                suscripciones_push[]
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
@@ -2042,6 +2045,43 @@ model recalculos_adherencia {
   @@schema("seguimiento")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model configuracion_terminos {
+  unica           Boolean   @id @default(true)
+  actualizado_en  DateTime  @default(now()) @db.Timestamptz(6)
+  actualizado_por String?   @db.Uuid
+  usuarios        usuarios? @relation(fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_configuracion_terminos_usuario")
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model mensajes_notificacion {
+  id_mensaje                                               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo                                                     tipo_mensaje_enum
+  contenido                                                String                 @db.VarChar(320)
+  estado                                                   estado_mensaje_enum    @default(INACTIVO)
+  momentos                                                 momento_entrega_enum[] @default([])
+  validado_en                                              DateTime?              @db.Timestamptz(6)
+  creado_en                                                DateTime               @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  creado_por                                               String                 @db.Uuid
+  actualizado_en                                           DateTime               @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  actualizado_por                                          String                 @db.Uuid
+  usuarios_mensajes_notificacion_actualizado_porTousuarios usuarios               @relation("mensajes_notificacion_actualizado_porTousuarios", fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_actualizado_por")
+  usuarios_mensajes_notificacion_creado_porTousuarios      usuarios               @relation("mensajes_notificacion_creado_porTousuarios", fields: [creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_creado_por")
+
+  @@index([tipo, estado], map: "ix_mensajes_notificacion_tipo_estado")
+  @@schema("notificaciones")
+}
+
+model terminos_restringidos {
+  normalizado String @id @db.VarChar(120)
+  termino     String @db.VarChar(120)
+  posicion    Int
+
+  @@schema("notificaciones")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
@@ -2663,6 +2703,33 @@ enum estado_envio_push_enum {
   ENTREGADA
   FALLIDA
   EXPIRADA
+
+  @@schema("notificaciones")
+}
+
+enum estado_mensaje_enum {
+  ACTIVO
+  INACTIVO
+
+  @@schema("notificaciones")
+}
+
+enum momento_entrega_enum {
+  MANANA
+  TARDE
+  NOCHE
+  FIN_DE_SEMANA
+
+  @@schema("notificaciones")
+}
+
+enum tipo_mensaje_enum {
+  RECORDATORIO_USO
+  PREVENCION_RECAIDA
+  MOTIVACIONAL
+  ACOMPANAMIENTO_EMOCIONAL
+  RACHA_EN_PAUSA
+  CELEBRACION_LOGRO
 
   @@schema("notificaciones")
 }
