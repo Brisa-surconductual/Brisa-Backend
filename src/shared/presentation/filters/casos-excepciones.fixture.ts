@@ -447,6 +447,26 @@ export const casosExcepciones = [
     construir(GestionContenidoException, 'LISTA_TERMINOS_NO_CONFIGURADA', []),
   ),
   caso(
+    'GestionContenidoException/CONTENIDO_NO_PERMITIDO',
+    construir(GestionContenidoException, 'CONTENIDO_NO_PERMITIDO', []),
+  ),
+  caso(
+    'GestionContenidoException/MOMENTO_INVALIDO',
+    construir(GestionContenidoException, 'MOMENTO_INVALIDO', []),
+  ),
+  caso(
+    'GestionContenidoException/MENSAJE_ACTIVO_SIN_MOMENTO',
+    construir(GestionContenidoException, 'MENSAJE_ACTIVO_SIN_MOMENTO', []),
+  ),
+  caso(
+    'GestionContenidoException/ERROR_GUARDAR_MENSAJE',
+    construir(GestionContenidoException, 'ERROR_GUARDAR_MENSAJE', []),
+  ),
+  caso(
+    'GestionContenidoException/ERROR_GUARDAR_TERMINOS',
+    construir(GestionContenidoException, 'ERROR_GUARDAR_TERMINOS', []),
+  ),
+  caso(
     'GestionContenidoException/CAPITULO_INCOMPLETO',
     construir(GestionContenidoException, 'CAPITULO_INCOMPLETO', []),
   ),
