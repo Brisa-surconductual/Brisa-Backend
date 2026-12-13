@@ -162,6 +162,7 @@ model usuarios {
   patrones_craving                                                                  patrones_craving?
   puntajes_progreso                                                                 puntajes_progreso[]
   rachas                                                                            rachas?
+  recalculos_consumo                                                                recalculos_consumo?
   retroalimentaciones                                                               retroalimentaciones[]
   senales_racha                                                                     senales_racha[]
   sesiones_chat                                                                     sesiones_chat[]
@@ -1871,7 +1872,7 @@ model tendencias_consumo {
   id_usuario              String                   @db.Uuid
   id_unidad_temporal      String                   @db.Uuid
   tendencia               tendencia_enum
-  variacion_porcentual    Decimal?                 @db.Decimal(7, 2)
+  variacion_porcentual    Decimal?                 @db.Decimal(12, 2)
   causa                   causa_no_calculada_enum?
   origen_referencia       origen_referencia_enum?
   promedio_actual         Decimal?                 @db.Decimal(6, 2)
@@ -2008,6 +2009,19 @@ model suscripciones_push {
 
   @@index([id_usuario], map: "ix_suscripciones_push_usuario")
   @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recalculos_consumo {
+  id_usuario       String             @id @db.Uuid
+  fuente           fuente_evento_enum
+  disponible_desde DateTime           @db.Timestamptz(6)
+  revision         BigInt             @default(autoincrement())
+  intentos         Int                @default(0)
+  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([disponible_desde, id_usuario], map: "ix_recalculos_consumo_disponibles")
+  @@schema("seguimiento")
 }
 
 enum estado_aplicacion_enum {
