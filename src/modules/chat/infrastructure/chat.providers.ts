@@ -3,7 +3,9 @@ import { PrismaCohorteParticipanteAdapter } from '../../../shared/infrastructure
 import { AuditoriaAdministrativaPort } from '../../../shared/application/ports/auditoria-administrativa.port';
 import { PrismaAuditoriaAdministrativaAdapter } from '../../../shared/infrastructure/persistence/prisma-auditoria-administrativa.adapter';
 import { SeudonimoParticipantePort } from '../application/ports/seudonimo-participante.port';
+import { ProgramacionSesionesChatPort } from '../application/ports/programacion-sesiones-chat.port';
 import { PrismaSeudonimoParticipanteAdapter } from './persistence/prisma-seudonimo-participante.adapter';
+import { PrismaProgramacionSesionesChatAdapter } from './persistence/prisma-programacion-sesiones-chat.adapter';
 import { IntervencionSosPort } from '../application/ports/intervencion-sos.port';
 import { ExpirarIntervencionesSosCron } from './cron/expirar-intervenciones-sos.cron';
 import { PrismaIntervencionSosRepository } from './persistence/prisma-intervencion-sos.repository';
@@ -50,6 +52,10 @@ import {
 } from '../application/ports/presentacion-nodo-actual.port';
 
 export const ChatInfrastructureProviders = [
+  {
+    provide: ProgramacionSesionesChatPort,
+    useClass: PrismaProgramacionSesionesChatAdapter,
+  },
   {
     provide: TaxonomiaVariablesRepository,
     useClass: PrismaTaxonomiaVariablesRepository,
