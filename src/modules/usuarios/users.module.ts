@@ -13,6 +13,7 @@ import { UsuarioRepository } from './domain/repositories/user.repository';
 import { SessionConfig } from './application/ports/session-config';
 import { SessionCookieConfig } from './application/ports/session-cookie-config';
 import { SessionTokenHasher } from './application/ports/session-token-hasher';
+import { LineaBaseConsumoPort } from './application/ports/linea-base-consumo.port';
 import { CsrfSessionGuard } from './presentation/guards/csrf-session.guard';
 import { SessionScopeGuard } from './presentation/guards/session-scope.guard';
 import { EstadisticasProgramaController } from './presentation/controllers/estadisticas-programa.controller';
@@ -43,6 +44,7 @@ import { PrismaEstadisticasProgramaRepository } from './infrastructure/persisten
   ],
 
   exports: [
+    LineaBaseConsumoPort,
     UsuarioRepository,
     SesionRepository,
     SessionAuthGuard,
