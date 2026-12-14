@@ -144,6 +144,7 @@ model usuarios {
   envios_push                                                                       envios_push[]
   mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
   mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
+  parametros_notificacion                                                           parametros_notificacion[]
   suscripciones_push                                                                suscripciones_push[]
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
@@ -2130,6 +2131,17 @@ model recalculos_clinicos {
 
   @@index([disponible_desde, id_usuario], map: "ix_recalculos_clinicos_disponibles")
   @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model parametros_notificacion {
+  tipo            String    @id @db.VarChar(30)
+  valor           Json
+  actualizado_en  DateTime  @default(now()) @db.Timestamptz(6)
+  actualizado_por String?   @db.Uuid
+  usuarios        usuarios? @relation(fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_parametros_notificacion_usuario")
+
+  @@schema("notificaciones")
 }
 
 enum estado_aplicacion_enum {
