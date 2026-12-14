@@ -16,7 +16,6 @@ import { ParametrosNotificacionPort } from '../application/ports/parametros-noti
 import { SeguimientoAgregadoPort } from '../application/ports/seguimiento-agregado.port';
 import { SeguimientoIndividualPort } from '../application/ports/seguimiento-individual.port';
 import { UmbralesSeguimientoPort } from '../application/ports/umbrales-seguimiento.port';
-import { EstadoFuenteAgregada } from '../domain/enums/estado-fuente-agregada.enum';
 import { DiarioAdministrativoRepository } from '../domain/repositories/diario-administrativo.repository';
 import { CohortesRepository } from '../domain/repositories/cohortes.repository';
 import { ConfiguracionAccesoIndividualRepository } from '../domain/repositories/configuracion-acceso-individual.repository';
@@ -38,7 +37,9 @@ import { PrismaParticipantesCohorteRepository } from './persistence/prisma-parti
 import { PrismaPermisosIndividualesRepository } from './persistence/prisma-permisos-individuales.repository';
 import { PrismaSeguimientoIndividualRepository } from './persistence/prisma-seguimiento-individual.repository';
 import { PrismaVistasAgregadasRepository } from './persistence/prisma-vistas-agregadas.repository';
-import { MockSeguimientoIndividualAdapter } from './seguimiento/mock-seguimiento-individual.adapter';
+import { EvolucionSeguimientoAdapter } from './seguimiento/evolucion-seguimiento.adapter';
+import { SeguimientoAgregadoAdapter } from './seguimiento/seguimiento-agregado.adapter';
+import { SeguimientoIndividualAdapter } from './seguimiento/seguimiento-individual.adapter';
 import { UmbralesSeguimientoAdapter } from './seguimiento/umbrales-seguimiento.adapter';
 
 /** Liga los puertos de dominio y aplicación con sus implementaciones concretas. */
@@ -76,8 +77,7 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   },
   {
     provide: SeguimientoIndividualPort,
-    // Reemplazar por el adaptador real cuando M05 publique RF-77 / RF-63 / RF-68.
-    useClass: MockSeguimientoIndividualAdapter,
+    useClass: SeguimientoIndividualAdapter,
   },
   {
     provide: NarrativaIndividualPort,
@@ -105,21 +105,11 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   { provide: ColaAuditoriaPort, useClass: BullMqAuditoriaAdapter },
   {
     provide: EvolucionSeguimientoPort,
-    // Sustituir al conectar la consulta temporal de RF-78.
-    useValue: {
-      obtener: (id_cohorte: string) =>
-        Promise.resolve({
-          id_cohorte,
-          estado: EstadoFuenteAgregada.NO_DISPONIBLE,
-        }),
-    } satisfies EvolucionSeguimientoPort,
+    useClass: EvolucionSeguimientoAdapter,
   },
   {
     provide: SeguimientoAgregadoPort,
-    // Reemplazar con el proveedor real cuando M05 publique RF-78.
-    useValue: {
-      obtener: (id: string) => Promise.resolve(fuenteAgregadaNoDisponible(id)),
-    } satisfies SeguimientoAgregadoPort,
+    useClass: SeguimientoAgregadoAdapter,
   },
   {
     provide: NarrativaAgregadaPort,

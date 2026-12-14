@@ -1,0 +1,56 @@
+import type { NivelSeguimiento } from './vista-cohorte.port';
+
+export type TendenciaSeguimiento =
+  'REDUCCION' | 'ESTABLE' | 'INCREMENTO' | 'NO_CALCULADA';
+export interface AlertaSeguimiento {
+  id_alerta: string;
+  tipo_alerta: 'CRAVING_ELEVADO' | 'INACTIVIDAD';
+  fuente_rf: 'RF-63' | 'RF-68';
+  fecha_alerta: string;
+  estado_senal: 'ACTIVA' | 'RESUELTA' | null;
+}
+export interface AlertasParticipanteSeguimiento {
+  alertas: AlertaSeguimiento[];
+  total: number;
+}
+export interface ResumenParticipanteSeguimiento {
+  codigo_participante: string;
+  adherencia: number | null;
+  nivel: NivelSeguimiento | null;
+  tendencia: TendenciaSeguimiento | null;
+  dias: number | null;
+  unidades_cerradas: number;
+  fecha: Date;
+  alertas: AlertaSeguimiento[];
+}
+export interface UnidadParticipanteSeguimiento {
+  orden_unidad: number;
+  nombre_unidad: string;
+  inicio: string;
+  fin: string;
+  nivel: NivelSeguimiento | null;
+  adherencia: number | null;
+  craving: number | null;
+  alertas: AlertaSeguimiento[];
+}
+
+export abstract class ConsultaSeguimientoParticipantesPort {
+  abstract resumen(
+    codigo: string,
+  ): Promise<ResumenParticipanteSeguimiento | null>;
+  abstract alertas(
+    codigo: string,
+    offset: number,
+    limite: number,
+  ): Promise<AlertasParticipanteSeguimiento | null>;
+  abstract alerta(
+    id: string,
+  ): Promise<(AlertaSeguimiento & { codigo_participante: string }) | null>;
+  abstract alertasActivasLote(
+    codigos: string[],
+  ): Promise<(AlertaSeguimiento & { codigo_participante: string })[]>;
+  abstract historial(codigo: string): Promise<UnidadParticipanteSeguimiento[]>;
+  abstract indicadoresLote(
+    codigos: string[],
+  ): Promise<ResumenParticipanteSeguimiento[]>;
+}

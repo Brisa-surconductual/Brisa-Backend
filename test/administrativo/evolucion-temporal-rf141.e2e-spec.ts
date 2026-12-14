@@ -162,6 +162,21 @@ conPostgres('RF-141 evolución temporal con PostgreSQL y M05 simulado', () => {
       .expect('Cache-Control', 'no-store');
     expect(respuesta.body).toEqual({
       id_cohorte: cohorte,
+      estado: 'ACTUALIZADO',
+      datos: {
+        fecha_actualizacion: fecha,
+        id_ultima_unidad_transcurrida: tercera,
+        indicadores: [
+          punto(primera),
+          {
+            id_unidad_temporal: intermedia,
+            adherencia_promedio: null,
+            nivel_progreso_distribucion: {},
+            craving_promedio: null,
+          },
+          { ...punto(tercera), adherencia_promedio: null },
+        ],
+      },
       serie_unidades_temporales: [primera, intermedia, tercera],
       serie_adherencia_promedio: [0.7342184, null, null],
       serie_nivel_progreso_distribucion: [
@@ -316,7 +331,7 @@ conPostgres('RF-141 evolución temporal con PostgreSQL y M05 simulado', () => {
       codigo: 'COHORTE_ACTIVA_NO_ENCONTRADA',
     });
     expect(
-      (await consultar().query({ modalidad_terapeutica: 'GRUPAL' }).expect(400))
+      (await consultar().query({ fecha_inicio: '2027-01-01' }).expect(400))
         .body,
     ).toMatchObject({
       codigo: 'FILTROS_RF135_NO_DISPONIBLES',

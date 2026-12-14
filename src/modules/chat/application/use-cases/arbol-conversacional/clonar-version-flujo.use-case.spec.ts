@@ -1,5 +1,7 @@
 import { ArbolConversacional } from '../../../domain/entities/flujo/arbol-conversacional.entity';
+import { FlujoConversacional } from '../../../domain/entities/flujo/flujo-conversacional.entity';
 import { EstadoFlujoConversacional } from '../../../domain/enums/estado-flujo-conversacional.enum';
+import { ModalidadConversacional } from '../../../domain/enums/modalidad-conversacional-enum';
 import {
   EstadoFlujoInvalidoException,
   FlujoConversacionalNoEncontradoException,
@@ -69,6 +71,29 @@ describe('ClonarVersionFlujoUseCase (RF-25C)', () => {
     const respuesta = await useCase.execute(ids.flujo, ids.actor);
 
     expect(respuesta.flujo.version).toBe(8);
+  });
+
+  it('numera el clon SOS después de la última versión, aunque el origen sea anterior', async () => {
+    const grupal = flujoGrupal(EstadoFlujoConversacional.PUBLICADO);
+    repository.obtenerArbol.mockResolvedValue(
+      arbol(
+        new FlujoConversacional(
+          grupal.idFlujo,
+          'Protocolo SOS',
+          ModalidadConversacional.SOS,
+          EstadoFlujoConversacional.PUBLICADO,
+          1,
+          ids.actor,
+          grupal.fechaCreacion,
+          grupal.fechaCreacion,
+        ),
+      ),
+    );
+    repository.obtenerUltimaVersionSinPerfil.mockResolvedValue(3);
+
+    const respuesta = await useCase.execute(ids.flujo, ids.actor);
+
+    expect(respuesta.flujo.version).toBe(4);
   });
 
   it('no clona un borrador', async () => {

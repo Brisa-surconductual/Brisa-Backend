@@ -140,7 +140,10 @@ model usuarios {
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
   metricas_actividad_usuario                                                        metricas_actividad_usuario?
   sugerencias_registro                                                              sugerencias_registro?
+  configuracion_terminos                                                            configuracion_terminos[]
   envios_push                                                                       envios_push[]
+  mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
+  mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
   suscripciones_push                                                                suscripciones_push[]
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
@@ -162,6 +165,7 @@ model usuarios {
   patrones_craving                                                                  patrones_craving?
   puntajes_progreso                                                                 puntajes_progreso[]
   rachas                                                                            rachas?
+  recalculos_adherencia                                                             recalculos_adherencia?
   recalculos_consumo                                                                recalculos_consumo?
   retroalimentaciones                                                               retroalimentaciones[]
   senales_racha                                                                     senales_racha[]
@@ -375,37 +379,38 @@ model recursos_modulos_destino {
 /// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model unidades_temporales {
-  id_unidad_temporal         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_cronograma              String                       @db.Uuid
-  nombre_unidad              String                       @db.VarChar(150)
-  orden_unidad               Int
-  fecha_inicio               DateTime                     @db.Date
-  fecha_fin                  DateTime                     @db.Date
-  utilizada_por_usuarios     Boolean                      @default(false)
-  fecha_creacion             DateTime                     @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion        DateTime                     @default(now()) @db.Timestamptz(6)
-  flujo_conversacion         flujo_conversacion?
-  sincronizaciones           sincronizaciones[]
-  contenidos_cronograma      contenidos_cronograma[]
-  cronogramas                cronogramas                  @relation(fields: [id_cronograma], references: [id_cronograma], onDelete: Cascade, onUpdate: NoAction, map: "fk_unidad_temporal_cronograma")
-  metricas_actividad_semanal metricas_actividad_semanal[]
-  adherencia_global          adherencia_global[]
-  adherencia_sesiones        adherencia_sesiones[]
-  cierres_unidad             cierres_unidad[]
-  craving_unidad             craving_unidad[]
-  entradas_diario            entradas_diario[]
-  episodios_craving          episodios_craving[]
-  frecuencias_diarias        frecuencias_diarias[]
-  frecuencias_unidad         frecuencias_unidad[]
-  hitos_logro                hitos_logro[]
-  inactividad                inactividad[]
-  puntajes_progreso          puntajes_progreso[]
-  retroalimentaciones        retroalimentaciones[]
-  sesiones_chat              sesiones_chat[]
-  tendencias_consumo         tendencias_consumo[]
-  uso_diario                 uso_diario[]
-  variables_sesion           variables_sesion[]
-  vista_cohorte              vista_cohorte[]
+  id_unidad_temporal                                               String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_cronograma                                                    String                       @db.Uuid
+  nombre_unidad                                                    String                       @db.VarChar(150)
+  orden_unidad                                                     Int
+  fecha_inicio                                                     DateTime                     @db.Date
+  fecha_fin                                                        DateTime                     @db.Date
+  utilizada_por_usuarios                                           Boolean                      @default(false)
+  fecha_creacion                                                   DateTime                     @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                              DateTime                     @default(now()) @db.Timestamptz(6)
+  flujo_conversacion                                               flujo_conversacion?
+  sincronizaciones                                                 sincronizaciones[]
+  contenidos_cronograma                                            contenidos_cronograma[]
+  cronogramas                                                      cronogramas                  @relation(fields: [id_cronograma], references: [id_cronograma], onDelete: Cascade, onUpdate: NoAction, map: "fk_unidad_temporal_cronograma")
+  metricas_actividad_semanal                                       metricas_actividad_semanal[]
+  adherencia_global                                                adherencia_global[]
+  adherencia_sesiones                                              adherencia_sesiones[]
+  cierres_unidad                                                   cierres_unidad[]
+  craving_unidad                                                   craving_unidad[]
+  entradas_diario                                                  entradas_diario[]
+  episodios_craving                                                episodios_craving[]
+  frecuencias_diarias                                              frecuencias_diarias[]
+  frecuencias_unidad                                               frecuencias_unidad[]
+  hitos_logro                                                      hitos_logro[]
+  inactividad                                                      inactividad[]
+  puntajes_progreso                                                puntajes_progreso[]
+  retroalimentaciones                                              retroalimentaciones[]
+  sesiones_chat                                                    sesiones_chat[]
+  sesiones_chat_sesiones_chat_id_unidad_flujoTounidades_temporales sesiones_chat[]              @relation("sesiones_chat_id_unidad_flujoTounidades_temporales")
+  tendencias_consumo                                               tendencias_consumo[]
+  uso_diario                                                       uso_diario[]
+  variables_sesion                                                 variables_sesion[]
+  vista_cohorte                                                    vista_cohorte[]
 
   @@unique([id_cronograma, orden_unidad], map: "uq_unidad_temporal_orden")
   @@index([id_cronograma], map: "ix_unidades_temporales_cronograma")
@@ -663,30 +668,31 @@ model respuestas {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model chat_sesiones {
-  id_sesion                                                                                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_usuario                                                                                      String                   @db.Uuid
-  id_flujo_conversacional                                                                         String?                  @db.Uuid
+  id_sesion                                                                                       String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario                                                                                      String                            @db.Uuid
+  id_flujo_conversacional                                                                         String?                           @db.Uuid
   version_arbol_utilizada                                                                         Int?
   modalidad_activa                                                                                modalidad_enum
   tipo_dependencia                                                                                tipo_dependencia_enum?
   tipo_craving                                                                                    tipo_craving_enum?
-  id_nodo_actual                                                                                  String?                  @db.Uuid
-  fecha_inicio                                                                                    DateTime                 @default(now()) @db.Timestamptz(6)
-  fecha_ultima_interaccion                                                                        DateTime                 @default(now()) @db.Timestamptz(6)
+  id_nodo_actual                                                                                  String?                           @db.Uuid
+  fecha_inicio                                                                                    DateTime                          @default(now()) @db.Timestamptz(6)
+  fecha_ultima_interaccion                                                                        DateTime                          @default(now()) @db.Timestamptz(6)
   estado_sesiones                                                                                 estado_sesiones?
   eventos_seguimiento                                                                             eventos_seguimiento[]
   eventos_sincronizacion                                                                          eventos_sincronizacion[]
   historial_nodos                                                                                 historial_nodos[]
   interacciones                                                                                   interacciones[]
-  intervenciones_sos_intervenciones_sos_id_sesion_pausadaTosesiones                               intervenciones_sos[]     @relation("intervenciones_sos_id_sesion_pausadaTosesiones")
-  intervenciones_sos_intervenciones_sos_id_sesion_sosTosesiones                                   intervenciones_sos?      @relation("intervenciones_sos_id_sesion_sosTosesiones")
+  intervenciones_sos_intervenciones_sos_id_sesion_pausadaTosesiones                               intervenciones_sos[]              @relation("intervenciones_sos_id_sesion_pausadaTosesiones")
+  intervenciones_sos_intervenciones_sos_id_sesion_sosTosesiones                                   intervenciones_sos?               @relation("intervenciones_sos_id_sesion_sosTosesiones")
   registro_errores                                                                                registro_errores[]
-  flujo_conversacion                                                                              flujo_conversacion?      @relation(fields: [id_flujo_conversacional], references: [id_flujo], onUpdate: NoAction, map: "fk_sesion_flujo")
-  flujo_conversacion_sesiones_id_flujo_conversacional_version_arbol_utilizadaToflujo_conversacion flujo_conversacion?      @relation("sesiones_id_flujo_conversacional_version_arbol_utilizadaToflujo_conversacion", fields: [id_flujo_conversacional, version_arbol_utilizada], references: [id_flujo, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_sesion_flujo_version")
-  nodos                                                                                           nodos?                   @relation(fields: [id_nodo_actual, id_flujo_conversacional], references: [id_nodo, id_flujo], onDelete: NoAction, onUpdate: NoAction, map: "fk_sesion_nodo_actual")
-  usuarios                                                                                        usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesion_usuario")
+  flujo_conversacion                                                                              flujo_conversacion?               @relation(fields: [id_flujo_conversacional], references: [id_flujo], onUpdate: NoAction, map: "fk_sesion_flujo")
+  flujo_conversacion_sesiones_id_flujo_conversacional_version_arbol_utilizadaToflujo_conversacion flujo_conversacion?               @relation("sesiones_id_flujo_conversacional_version_arbol_utilizadaToflujo_conversacion", fields: [id_flujo_conversacional, version_arbol_utilizada], references: [id_flujo, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_sesion_flujo_version")
+  nodos                                                                                           nodos?                            @relation(fields: [id_nodo_actual, id_flujo_conversacional], references: [id_nodo, id_flujo], onDelete: NoAction, onUpdate: NoAction, map: "fk_sesion_nodo_actual")
+  usuarios                                                                                        usuarios                          @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesion_usuario")
   sincronizaciones                                                                                sincronizaciones[]
   variables_etiquetadas                                                                           variables_etiquetadas[]
+  consolidaciones_chat_pendientes                                                                 consolidaciones_chat_pendientes[]
   sesiones_chat                                                                                   sesiones_chat?
 
   @@index([id_usuario], map: "ix_sesiones_usuario")
@@ -897,7 +903,7 @@ model intervenciones_sos {
   id_sesion_sos                                           String                          @unique(map: "uq_intervenciones_sos_sesion") @db.Uuid
   id_sesion_pausada                                       String?                         @db.Uuid
   estado_sesion_anterior                                  estado_sesion_anterior_sos_enum
-  nivel_craving                                           Int                             @default(5) @db.SmallInt
+  nivel_craving                                           Int?                            @db.SmallInt
   tipo_craving                                            tipo_craving_enum?
   estado                                                  estado_intervencion_sos_enum    @default(EN_CURSO)
   contexto_origen                                         Json?
@@ -905,6 +911,7 @@ model intervenciones_sos {
   fecha_limite                                            DateTime                        @default(dbgenerated("(statement_timestamp() + '00:01:00'::interval)")) @db.Timestamptz(6)
   fecha_cierre                                            DateTime?                       @db.Timestamptz(6)
   duracion_segundos                                       Int?                            @default(dbgenerated("(floor(EXTRACT(epoch FROM (fecha_cierre - fecha_activacion))))::integer"))
+  nivel_craving_reportado                                 Decimal?                        @db.Decimal
   eventos_seguimiento                                     eventos_seguimiento[]
   sesiones_intervenciones_sos_id_sesion_pausadaTosesiones chat_sesiones?                  @relation("intervenciones_sos_id_sesion_pausadaTosesiones", fields: [id_sesion_pausada], references: [id_sesion], onUpdate: NoAction)
   sesiones_intervenciones_sos_id_sesion_sosTosesiones     chat_sesiones                   @relation("intervenciones_sos_id_sesion_sosTosesiones", fields: [id_sesion_sos], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction)
@@ -1271,6 +1278,7 @@ model bitacora_recalculo {
   detalle_error          String?               @db.VarChar(1000)
   revision_tecnica       Boolean               @default(false)
   fecha_registro         DateTime              @default(now()) @db.Timestamptz(6)
+  detalle_consolidacion  Json?
 
   @@index([fecha_registro], map: "ix_bitacora_recalculo_revision", where: raw("revision_tecnica"))
   @@index([id_usuario, fecha_registro(sort: Desc)], map: "ix_bitacora_recalculo_usuario")
@@ -1837,27 +1845,29 @@ model senales_racha {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model sesiones_chat {
-  id_sesion           String                    @id @db.Uuid
-  id_usuario          String                    @db.Uuid
-  tipo_sesion         tipo_sesion_enum
-  estado_cierre       estado_cierre_sesion_enum
-  origen              origen_consolidacion_enum
-  modalidad           modalidad_enum
-  tipo_dependencia    tipo_dependencia_enum?
-  tipo_craving        tipo_craving_enum?
-  fecha_inicio        DateTime                  @db.Timestamptz(6)
-  fecha_fin           DateTime                  @db.Timestamptz(6)
-  total_variables     Int                       @default(0)
-  id_unidad_temporal  String?                   @db.Uuid
-  estado_unidad       estado_unidad_enum
-  en_pausa            Boolean                   @default(false)
-  fecha_creacion      DateTime                  @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion DateTime                  @default(now()) @db.Timestamptz(6)
-  frecuencias_diarias frecuencias_diarias[]
-  sesiones            chat_sesiones             @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_sesion")
-  unidades_temporales unidades_temporales?      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_sesiones_chat_unidad")
-  usuarios            usuarios                  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_usuario")
-  variables_sesion    variables_sesion[]
+  id_sesion                                                              String                    @id @db.Uuid
+  id_usuario                                                             String                    @db.Uuid
+  tipo_sesion                                                            tipo_sesion_enum
+  estado_cierre                                                          estado_cierre_sesion_enum
+  origen                                                                 origen_consolidacion_enum
+  modalidad                                                              modalidad_enum
+  tipo_dependencia                                                       tipo_dependencia_enum?
+  tipo_craving                                                           tipo_craving_enum?
+  fecha_inicio                                                           DateTime                  @db.Timestamptz(6)
+  fecha_fin                                                              DateTime                  @db.Timestamptz(6)
+  total_variables                                                        Int                       @default(0)
+  id_unidad_temporal                                                     String?                   @db.Uuid
+  estado_unidad                                                          estado_unidad_enum
+  en_pausa                                                               Boolean                   @default(false)
+  fecha_creacion                                                         DateTime                  @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                                    DateTime                  @default(now()) @db.Timestamptz(6)
+  id_unidad_flujo                                                        String?                   @db.Uuid
+  frecuencias_diarias                                                    frecuencias_diarias[]
+  sesiones                                                               chat_sesiones             @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_sesion")
+  unidades_temporales                                                    unidades_temporales?      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_sesiones_chat_unidad")
+  usuarios                                                               usuarios                  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_sesiones_chat_usuario")
+  unidades_temporales_sesiones_chat_id_unidad_flujoTounidades_temporales unidades_temporales?      @relation("sesiones_chat_id_unidad_flujoTounidades_temporales", fields: [id_unidad_flujo], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction)
+  variables_sesion                                                       variables_sesion[]
 
   @@index([fecha_inicio], map: "ix_sesiones_chat_provisional", where: raw("(estado_unidad = 'PROVISIONAL'::seguimiento.estado_unidad_enum)"))
   @@index([id_unidad_temporal], map: "ix_sesiones_chat_unidad")
@@ -1953,21 +1963,25 @@ model variables_sesion {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model vista_cohorte {
-  id_vista                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_cohorte              String               @db.Uuid
-  id_unidad_temporal      String?              @db.Uuid
-  modalidad               modalidad_enum?
-  total_participantes     Int                  @default(0)
-  distribucion_niveles    Json                 @default("{}")
-  adherencia_promedio     Decimal?             @db.Decimal(4, 1)
-  alertas_pendientes      Json                 @default("{}")
-  version_regla           String               @db.VarChar(20)
-  parametros_usados       Json
-  referencia_datos_fuente Json
-  timestamp_calculo       DateTime             @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion     DateTime             @default(now()) @db.Timestamptz(6)
-  reglas_calculo          reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
-  unidades_temporales     unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
+  id_vista                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_cohorte                    String               @db.Uuid
+  id_unidad_temporal            String?              @db.Uuid
+  modalidad                     modalidad_enum?
+  total_participantes           Int                  @default(0)
+  distribucion_niveles          Json                 @default("{}")
+  adherencia_promedio           Decimal?             @db.Decimal(4, 1)
+  alertas_pendientes            Json                 @default("{}")
+  version_regla                 String               @db.VarChar(20)
+  parametros_usados             Json
+  referencia_datos_fuente       Json
+  timestamp_calculo             DateTime             @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion           DateTime             @default(now()) @db.Timestamptz(6)
+  craving_promedio              Decimal?             @db.Decimal(3, 2)
+  alertas_generadas             Json                 @default("{}")
+  id_ultima_unidad_transcurrida String?              @db.Uuid
+  tiene_datos                   Boolean              @default(false)
+  reglas_calculo                reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
+  unidades_temporales           unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
 
   @@unique([id_cohorte, id_unidad_temporal, modalidad], map: "uq_vista_cohorte_segmento")
   @@schema("seguimiento")
@@ -2021,6 +2035,69 @@ model recalculos_consumo {
   usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([disponible_desde, id_usuario], map: "ix_recalculos_consumo_disponibles")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recalculos_adherencia {
+  id_usuario       String             @id @db.Uuid
+  fuente           fuente_evento_enum
+  disponible_desde DateTime           @db.Timestamptz(6)
+  revision         BigInt             @default(autoincrement())
+  intentos         Int                @default(0)
+  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([disponible_desde, id_usuario], map: "ix_recalculos_adherencia_disponibles")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model configuracion_terminos {
+  unica           Boolean   @id @default(true)
+  actualizado_en  DateTime  @default(now()) @db.Timestamptz(6)
+  actualizado_por String?   @db.Uuid
+  usuarios        usuarios? @relation(fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_configuracion_terminos_usuario")
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model mensajes_notificacion {
+  id_mensaje                                               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo                                                     tipo_mensaje_enum
+  contenido                                                String                 @db.VarChar(320)
+  estado                                                   estado_mensaje_enum    @default(INACTIVO)
+  momentos                                                 momento_entrega_enum[] @default([])
+  validado_en                                              DateTime?              @db.Timestamptz(6)
+  creado_en                                                DateTime               @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  creado_por                                               String                 @db.Uuid
+  actualizado_en                                           DateTime               @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  actualizado_por                                          String                 @db.Uuid
+  usuarios_mensajes_notificacion_actualizado_porTousuarios usuarios               @relation("mensajes_notificacion_actualizado_porTousuarios", fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_actualizado_por")
+  usuarios_mensajes_notificacion_creado_porTousuarios      usuarios               @relation("mensajes_notificacion_creado_porTousuarios", fields: [creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_creado_por")
+
+  @@index([tipo, estado], map: "ix_mensajes_notificacion_tipo_estado")
+  @@schema("notificaciones")
+}
+
+model terminos_restringidos {
+  normalizado String @id @db.VarChar(120)
+  termino     String @db.VarChar(120)
+  posicion    Int
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model consolidaciones_chat_pendientes {
+  id_sesion       String                    @db.Uuid
+  origen          origen_consolidacion_enum
+  solicitud       Json
+  proximo_barrido DateTime                  @db.Timestamptz(6)
+  sesiones        chat_sesiones             @relation(fields: [id_sesion], references: [id_sesion], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id_sesion, origen])
+  @@index([proximo_barrido, id_sesion], map: "ix_consolidaciones_chat_pendientes_barrido")
   @@schema("seguimiento")
 }
 
@@ -2253,6 +2330,7 @@ enum origen_evento_seguimiento_enum {
   CIERRE_SESION
   SINCRONIZACION_OFFLINE
   SOS
+  RESPUESTA
 
   @@schema("chat")
 }
@@ -2292,6 +2370,7 @@ enum estado_sesion_anterior_sos_enum {
 enum tipo_evento_seguimiento_enum {
   CHAT_SESION_FINALIZADA
   CHAT_SOS_ACTIVADO
+  CHAT_VARIABLE_REGISTRADA
 
   @@schema("chat")
 }
@@ -2418,6 +2497,7 @@ enum estado_calculo_enum {
 enum estado_cierre_sesion_enum {
   COMPLETADA
   ABANDONADA
+  EN_CURSO
 
   @@schema("seguimiento")
 }
@@ -2536,6 +2616,7 @@ enum origen_consolidacion_enum {
   CIERRE_SESION
   SOS
   ABANDONO
+  RESPUESTA
 
   @@schema("seguimiento")
 }
@@ -2645,6 +2726,33 @@ enum estado_envio_push_enum {
   ENTREGADA
   FALLIDA
   EXPIRADA
+
+  @@schema("notificaciones")
+}
+
+enum estado_mensaje_enum {
+  ACTIVO
+  INACTIVO
+
+  @@schema("notificaciones")
+}
+
+enum momento_entrega_enum {
+  MANANA
+  TARDE
+  NOCHE
+  FIN_DE_SEMANA
+
+  @@schema("notificaciones")
+}
+
+enum tipo_mensaje_enum {
+  RECORDATORIO_USO
+  PREVENCION_RECAIDA
+  MOTIVACIONAL
+  ACOMPANAMIENTO_EMOCIONAL
+  RACHA_EN_PAUSA
+  CELEBRACION_LOGRO
 
   @@schema("notificaciones")
 }

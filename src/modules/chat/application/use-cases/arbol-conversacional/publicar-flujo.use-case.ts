@@ -4,7 +4,6 @@ import {
   CoberturaTransicionesIncompletaException,
   FlujoConversacionalNoEncontradoException,
   FlujoPersonalizadoArchivadoException,
-  FlujoPublicadoUnicoExistenteException,
   FlujoSosInvalidoException,
   GrafoInvalidoException,
   NodoCapturaPerfilInvalidoException,
@@ -84,11 +83,12 @@ export class PublicarFlujoUseCase {
         await this.reemplazar(anterior, publicado, ahora, idActor);
       } else {
         this.validarRestriccionesSos(arbol);
-        const modalidad = ModalidadConversacional.SOS;
-        if ((await this.repository.buscarPublicadoUnico(modalidad)) !== null) {
-          throw new FlujoPublicadoUnicoExistenteException(modalidad);
-        }
-        await this.repository.guardarFlujo(publicado, idActor);
+        // La versión anterior se reemplaza en la misma operación: el botón
+        // SOS no puede quedar sin flujo publicado.
+        const anterior = await this.repository.buscarPublicadoUnico(
+          ModalidadConversacional.SOS,
+        );
+        await this.reemplazar(anterior, publicado, ahora, idActor);
       }
       return FlujoConversacionalDtoResponse.crear(publicado);
     });
