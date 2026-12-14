@@ -996,22 +996,23 @@ model catalogo_estado_emocional {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model entradas {
-  id_entrada                String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_usuario                String?                   @db.Uuid
-  codigo_estado             String                    @db.VarChar
-  version_catalogo_estado   Int
-  nivel_deseo_consumo       Int?                      @db.SmallInt
-  deseo_no_seguro           Boolean                   @default(false)
-  fecha_hora_registro       DateTime                  @default(now()) @db.Timestamptz(6)
-  fecha_local               DateTime?                 @default(dbgenerated("((fecha_hora_registro AT TIME ZONE 'America/Bogota'::text))::date")) @db.Date
-  anonimizada               Boolean                   @default(false)
-  fecha_anonimizacion       DateTime?                 @db.Timestamptz(6)
-  catalogo_estado_emocional catalogo_estado_emocional @relation(fields: [version_catalogo_estado, codigo_estado], references: [version_catalogo, codigo_estado], onDelete: NoAction, onUpdate: NoAction, map: "fk_entrada_estado")
-  usuarios                  usuarios?                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_entrada_usuario")
-  entradas_contenido        entradas_contenido?
-  eventos_entrada           eventos_entrada[]
-  sugerencias_registro      sugerencias_registro[]
-  entradas_diario           entradas_diario?
+  id_entrada                        String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario                        String?                            @db.Uuid
+  codigo_estado                     String                             @db.VarChar
+  version_catalogo_estado           Int
+  nivel_deseo_consumo               Int?                               @db.SmallInt
+  deseo_no_seguro                   Boolean                            @default(false)
+  fecha_hora_registro               DateTime                           @default(now()) @db.Timestamptz(6)
+  fecha_local                       DateTime?                          @default(dbgenerated("((fecha_hora_registro AT TIME ZONE 'America/Bogota'::text))::date")) @db.Date
+  anonimizada                       Boolean                            @default(false)
+  fecha_anonimizacion               DateTime?                          @db.Timestamptz(6)
+  catalogo_estado_emocional         catalogo_estado_emocional          @relation(fields: [version_catalogo_estado, codigo_estado], references: [version_catalogo, codigo_estado], onDelete: NoAction, onUpdate: NoAction, map: "fk_entrada_estado")
+  usuarios                          usuarios?                          @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_entrada_usuario")
+  entradas_contenido                entradas_contenido?
+  eventos_entrada                   eventos_entrada[]
+  sugerencias_registro              sugerencias_registro[]
+  consolidaciones_diario_pendientes consolidaciones_diario_pendientes?
+  entradas_diario                   entradas_diario?
 
   @@index([id_usuario, fecha_local], map: "ix_entradas_dia")
   @@index([id_usuario, fecha_hora_registro(sort: Desc), id_entrada(sort: Desc)], map: "ix_entradas_historial")
@@ -2098,6 +2099,19 @@ model consolidaciones_chat_pendientes {
 
   @@id([id_sesion, origen])
   @@index([proximo_barrido, id_sesion], map: "ix_consolidaciones_chat_pendientes_barrido")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model consolidaciones_diario_pendientes {
+  id_entrada      String   @id @db.Uuid
+  id_usuario      String   @db.Uuid
+  intentos        Int      @default(0)
+  ultimo_error    String?
+  proximo_intento DateTime @default(now()) @db.Timestamptz(6)
+  entradas        entradas @relation(fields: [id_entrada], references: [id_entrada], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proximo_intento, id_entrada], map: "ix_consolidaciones_diario_pendientes_intento")
   @@schema("seguimiento")
 }
 
