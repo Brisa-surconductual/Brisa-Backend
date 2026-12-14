@@ -167,7 +167,7 @@ export class ConsolidarSesionChatUseCase {
   ): Promise<void> {
     const sesion = {
       idUsuario: solicitud.id_usuario,
-      idSesion: solicitud.id_sesion,
+      idRegistro: solicitud.id_sesion,
     };
     if (solicitud.origen === 'SOS') {
       await tx.deteccion.evaluar({

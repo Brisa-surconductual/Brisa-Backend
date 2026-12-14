@@ -1,42 +1,10 @@
-import type { Prisma } from '@prisma/client';
 import type {
-  FuenteConsolidacion,
   ResultadoConsolidacion,
   SolicitudConsolidacion,
 } from '../../domain/consolidacion-chat';
-import type {
-  DeteccionCravingPort,
-  SenalCraving,
-} from '../../application/ports/deteccion-craving.port';
-import type { RecalculoPort } from '../../application/ports/recalculo.port';
+import { PrismaEfectosSeguimiento } from './prisma-efectos-seguimiento';
 
-export class PrismaEfectosConsolidacionChat
-  implements DeteccionCravingPort, RecalculoPort
-{
-  constructor(private readonly tx: Prisma.TransactionClient) {}
-
-  async evaluar(senal: SenalCraving): Promise<void> {
-    const [episodio] = await this.tx.$queryRaw<
-      { r_id_alerta: string | null }[]
-    >`
-      SELECT * FROM seguimiento.fn_registrar_episodio_craving(
-        ${senal.idUsuario}::uuid, ${senal.origen}::seguimiento.origen_episodio_enum,
-        ${senal.idSesion}::uuid, ${senal.nivelOriginal}::numeric, ${senal.fecha}::timestamptz
-      )`;
-    if (!episodio) throw new Error('RF-63 no confirmó la evaluación.');
-  }
-
-  async encolar(
-    idUsuario: string,
-    fuente: FuenteConsolidacion,
-    idSesion: string,
-  ): Promise<void> {
-    await this.tx.$queryRaw`
-      SELECT r_id_trabajo FROM seguimiento.fn_encolar_recalculo(
-        ${idUsuario}::uuid, ${fuente}::seguimiento.fuente_evento_enum, ${idSesion}::uuid
-      )`;
-  }
-
+export class PrismaEfectosConsolidacionChat extends PrismaEfectosSeguimiento {
   async registrarBitacora(
     solicitud: SolicitudConsolidacion,
     resultado: ResultadoConsolidacion,

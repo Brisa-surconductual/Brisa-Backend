@@ -76,10 +76,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
     consentimiento = documento.rows[0].id_consentimiento;
 
     const modulo = await Test.createTestingModule({
-      imports: [
-        EventEmitterModule.forRoot({ global: true }),
-        DiarioModule,
-      ],
+      imports: [EventEmitterModule.forRoot({ global: true }), DiarioModule],
     }).compile();
     app = modulo.createNestApplication();
     instalarFiltroGlobalDeBrisa(app);
@@ -200,6 +197,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
           {
             id_entrada: anterior,
             estado_emocional: 'NEUTRO',
+            version_catalogo_estado: 1,
             nivel_deseo_consumo: 3,
             deseo_no_seguro: false,
             fecha_hora_registro: '2026-11-28T04:30:00.000Z',
@@ -207,6 +205,7 @@ conPostgres('RF-51 HTTP y PostgreSQL', () => {
           {
             id_entrada: reciente,
             estado_emocional: 'NEUTRO',
+            version_catalogo_estado: 1,
             nivel_deseo_consumo: null,
             deseo_no_seguro: true,
             fecha_hora_registro: '2026-11-28T05:10:00.000Z',
