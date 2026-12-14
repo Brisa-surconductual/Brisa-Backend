@@ -166,6 +166,7 @@ model usuarios {
   puntajes_progreso                                                                 puntajes_progreso[]
   rachas                                                                            rachas?
   recalculos_adherencia                                                             recalculos_adherencia?
+  recalculos_clinicos                                                               recalculos_clinicos?
   recalculos_consumo                                                                recalculos_consumo?
   retroalimentaciones                                                               retroalimentaciones[]
   senales_racha                                                                     senales_racha[]
@@ -1246,21 +1247,23 @@ model adherencia_sesiones {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model asociaciones_emocion_craving {
-  id_usuario              String                   @id @db.Uuid
-  promedio_por_categoria  Json                     @default("{}")
-  categoria_mayor         String[]
-  promedio_maximo         Decimal?                 @db.Decimal(3, 2)
-  minimo_utilizado        Int
-  observacion             String?                  @db.VarChar(500)
-  estado_calculo          estado_calculo_enum
-  causa                   causa_no_calculada_enum?
-  version_regla           String                   @db.VarChar(20)
-  parametros_usados       Json
-  referencia_datos_fuente Json
-  timestamp_calculo       DateTime                 @db.Timestamptz(6)
-  fecha_actualizacion     DateTime                 @default(now()) @db.Timestamptz(6)
-  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_asociaciones_regla")
-  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_asociaciones_usuario")
+  id_usuario                String                   @id @db.Uuid
+  promedio_por_categoria    Json                     @default("{}")
+  categoria_mayor           String[]
+  promedio_maximo           Decimal?                 @db.Decimal(3, 2)
+  minimo_utilizado          Int
+  observacion               String?                  @db.VarChar(500)
+  estado_calculo            estado_calculo_enum
+  causa                     causa_no_calculada_enum?
+  version_regla             String                   @db.VarChar(20)
+  parametros_usados         Json
+  referencia_datos_fuente   Json
+  timestamp_calculo         DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion       DateTime                 @default(now()) @db.Timestamptz(6)
+  total_entradas_analizadas Int                      @default(0)
+  total_entradas_excluidas  Int                      @default(0)
+  reglas_calculo            reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_asociaciones_regla")
+  usuarios                  usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_asociaciones_usuario")
 
   @@schema("seguimiento")
 }
@@ -1355,24 +1358,25 @@ model cola_recalculo {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model craving_unidad {
-  id_usuario              String                   @db.Uuid
-  id_unidad_temporal      String                   @db.Uuid
-  promedio                Decimal?                 @db.Decimal(3, 2)
-  causa_promedio          causa_no_calculada_enum?
-  tendencia               tendencia_enum
-  variacion_porcentual    Decimal?                 @db.Decimal(7, 2)
-  causa_tendencia         causa_no_calculada_enum?
-  n_diario                Int                      @default(0)
-  n_chat                  Int                      @default(0)
-  total_registros         Int                      @default(0)
-  version_regla           String                   @db.VarChar(20)
-  parametros_usados       Json
-  referencia_datos_fuente Json
-  timestamp_calculo       DateTime                 @db.Timestamptz(6)
-  fecha_actualizacion     DateTime                 @default(now()) @db.Timestamptz(6)
-  reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_craving_unidad_regla")
-  unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_craving_unidad_unidad")
-  usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_craving_unidad_usuario")
+  id_usuario               String                   @db.Uuid
+  id_unidad_temporal       String                   @db.Uuid
+  promedio                 Decimal?                 @db.Decimal(3, 2)
+  causa_promedio           causa_no_calculada_enum?
+  tendencia                tendencia_enum
+  variacion_porcentual     Decimal?                 @db.Decimal(7, 2)
+  causa_tendencia          causa_no_calculada_enum?
+  n_diario                 Int                      @default(0)
+  n_chat                   Int                      @default(0)
+  total_registros          Int                      @default(0)
+  version_regla            String                   @db.VarChar(20)
+  parametros_usados        Json
+  referencia_datos_fuente  Json
+  timestamp_calculo        DateTime                 @db.Timestamptz(6)
+  fecha_actualizacion      DateTime                 @default(now()) @db.Timestamptz(6)
+  total_entradas_excluidas Int                      @default(0)
+  reglas_calculo           reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_craving_unidad_regla")
+  unidades_temporales      unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_craving_unidad_unidad")
+  usuarios                 usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_craving_unidad_usuario")
 
   @@id([id_usuario, id_unidad_temporal], map: "pk_craving_unidad")
   @@schema("seguimiento")
@@ -2112,6 +2116,19 @@ model consolidaciones_diario_pendientes {
   entradas        entradas @relation(fields: [id_entrada], references: [id_entrada], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([proximo_intento, id_entrada], map: "ix_consolidaciones_diario_pendientes_intento")
+  @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recalculos_clinicos {
+  id_usuario       String             @id @db.Uuid
+  fuente           fuente_evento_enum
+  disponible_desde DateTime           @db.Timestamptz(6)
+  revision         BigInt             @default(autoincrement())
+  intentos         Int                @default(0)
+  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([disponible_desde, id_usuario], map: "ix_recalculos_clinicos_disponibles")
   @@schema("seguimiento")
 }
 
