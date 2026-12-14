@@ -1,3 +1,4 @@
+import type { EntradaSeguimientoDiario } from '../../../diario/domain/results/datos-diario-seguimiento';
 import type {
   MetricaDiarioAdherencia,
   ValorComponente,
@@ -26,7 +27,17 @@ export type MetricasFuenteDiario =
   | { estado: 'DISPONIBLE'; metricas: MetricaDiarioAdherencia[] }
   | { estado: 'DESACTUALIZADO' | 'ACCESO_DENEGADO' };
 
+export type EntradaDiarioParaConsolidar =
+  | { estado: 'DISPONIBLE'; entrada: EntradaSeguimientoDiario }
+  | { estado: 'NO_DISPONIBLE' | 'ACCESO_DENEGADO' };
+
 export abstract class FuenteDiarioPort {
+  /** RF-54: solo campos estructurados. Un fallo técnico se propaga. */
+  abstract entradaParaConsolidar(
+    idUsuario: string,
+    idEntrada: string,
+  ): Promise<EntradaDiarioParaConsolidar>;
+
   abstract metricasActividad(
     idUsuario: string,
     desde: string,

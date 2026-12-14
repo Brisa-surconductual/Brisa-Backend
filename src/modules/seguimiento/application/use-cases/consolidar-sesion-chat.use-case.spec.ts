@@ -95,7 +95,7 @@ describe('ConsolidarSesionChatUseCase', () => {
     await expect(caso.execute(cierre)).resolves.toEqual(resultado);
     expect(evaluar).toHaveBeenCalledWith({
       idUsuario: 'usuario',
-      idSesion: 'sesion',
+      idRegistro: 'sesion',
       origen: 'CHAT',
       nivelOriginal: 8,
       fecha: variable.fecha_creacion_origen,

@@ -28,6 +28,8 @@ export interface LecturaSeguimientoDiario {
   idUsuario: string;
   periodo: { inicio: string | null; fin: string | null };
   categorias: CategoriaDatosDiario[];
+  /** Si viene, solo esa entrada y sin recorte por período. */
+  idEntrada: string | null;
   auditoria: ContextoAuditoriaSeguimiento;
 }
 
