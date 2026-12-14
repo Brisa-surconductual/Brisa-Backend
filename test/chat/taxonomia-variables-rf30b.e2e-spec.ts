@@ -60,7 +60,11 @@ conPostgres('RF-30B taxonomía y etiquetado (PostgreSQL)', () => {
       new HabilitacionNodoService(sinCronograma),
     );
     consultarVariables = new VariablesEtiquetadasService(
-      new PrismaVariablesEtiquetadasRepository(prisma),
+      new PrismaVariablesEtiquetadasRepository(prisma, {
+        aperturaDia: () => Promise.resolve(null),
+      } as ConstructorParameters<
+        typeof PrismaVariablesEtiquetadasRepository
+      >[1]),
     );
   });
 

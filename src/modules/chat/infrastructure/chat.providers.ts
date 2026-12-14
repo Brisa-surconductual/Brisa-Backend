@@ -36,16 +36,12 @@ import { HistorialInteraccionesRepository } from '../domain/repositories/histori
 import { PrismaHistorialInteraccionesRepository } from './persistence/prisma-historial-interacciones.repository';
 import { BullMqEventosSeguimientoWorker } from './messaging/bullmq-eventos-seguimiento.worker';
 import { PrismaEventosSeguimientoRepository } from './persistence/prisma-eventos-seguimiento.repository';
-import { PerfilClinicoVigentePort } from '../application/ports/perfil-clinico-vigente.port';
-import { PrismaPerfilClinicoVigenteAdapter } from './persistence/prisma-perfil-clinico-vigente.adapter';
 import { RecuperarSesionConversacionalPort } from '../application/ports/recuperar-sesion-conversacional.port';
 import { PrismaRecuperarSesionConversacionalRepository } from './persistence/prisma-recuperar-sesion-conversacional.repository';
 import { RegistroErroresConversacionalesRepository } from '../domain/repositories/registro-errores-conversacionales.repository';
 import { PrismaRegistroErroresConversacionalesRepository } from './persistence/prisma-registro-errores-conversacionales.repository';
 import { TaxonomiaVariablesRepository } from '../domain/repositories/taxonomia-variables.repository';
-import { VariablesEtiquetadasRepository } from '../domain/repositories/variables-etiquetadas.repository';
 import { PrismaTaxonomiaVariablesRepository } from './persistence/prisma-taxonomia-variables.repository';
-import { PrismaVariablesEtiquetadasRepository } from './persistence/prisma-variables-etiquetadas.repository';
 import {
   FirmarRecursoNodoPort,
   PresentacionNodoActualPort,
@@ -59,10 +55,6 @@ export const ChatInfrastructureProviders = [
   {
     provide: TaxonomiaVariablesRepository,
     useClass: PrismaTaxonomiaVariablesRepository,
-  },
-  {
-    provide: VariablesEtiquetadasRepository,
-    useClass: PrismaVariablesEtiquetadasRepository,
   },
   PrismaEventosSeguimientoRepository,
   BullMqEventosSeguimientoWorker,
@@ -81,10 +73,6 @@ export const ChatInfrastructureProviders = [
     useClass: PrismaAuditoriaAdministrativaAdapter,
   },
   ExpirarIntervencionesSosCron,
-  {
-    provide: PerfilClinicoVigentePort,
-    useClass: PrismaPerfilClinicoVigenteAdapter,
-  },
   {
     provide: RegistroErroresConversacionalesRepository,
     useClass: PrismaRegistroErroresConversacionalesRepository,

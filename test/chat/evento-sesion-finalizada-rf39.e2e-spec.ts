@@ -9,6 +9,8 @@ import {
   EventoSesionFinalizada,
 } from '../../src/modules/chat/application/ports/evento-sesion-finalizada';
 import { ProcesarRespuestaUseCase } from '../../src/modules/chat/application/use-cases/sesion/procesar-respuesta.use-case';
+import { EstadoConversacionalService } from '../../src/modules/chat/application/services/estado-conversacional.service';
+import { HabilitacionNodoService } from '../../src/modules/chat/application/services/habilitacion-nodo.service';
 import { BullMqEventosSeguimientoWorker } from '../../src/modules/chat/infrastructure/messaging/bullmq-eventos-seguimiento.worker';
 import { PrismaEventosSeguimientoRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-eventos-seguimiento.repository';
 import { PrismaProcesarRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-procesar-respuesta.repository';
@@ -46,6 +48,11 @@ conPostgres('RF-39 desde el cierre de sesión hasta M05', () => {
     responder = new ProcesarRespuestaUseCase(
       persistencia,
       new FormatoRespuestaAdapter(),
+      new EstadoConversacionalService(),
+      new HabilitacionNodoService({
+        consultar: () =>
+          Promise.resolve({ habilitado: true, fechaHabilitacion: null }),
+      }),
     );
   });
 

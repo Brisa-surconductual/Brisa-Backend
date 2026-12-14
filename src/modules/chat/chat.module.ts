@@ -5,8 +5,6 @@ import { UsersModule } from '../usuarios/users.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
 import { AdministrativoModule } from '../administrativo/administrativo.module';
 import { ChatApplicationProviders } from './application/chat.providers';
-import { PerfilClinicoVigentePort } from './application/ports/perfil-clinico-vigente.port';
-import { VariablesEtiquetadasPort } from './application/ports/variables-etiquetadas.port';
 import { TrazabilidadPort } from './application/ports/trazabilidad-sesion.port';
 import { EventosDiarioChatPort } from './application/ports/eventos-diario-chat.port';
 import { ProgramacionSesionesChatPort } from './application/ports/programacion-sesiones-chat.port';
@@ -15,10 +13,17 @@ import { ChatInfrastructureProviders } from './infrastructure/chat.providers';
 import { ChatPresentationProviders } from './presentation/chat.providers';
 import { ErrorConversacionalFilter } from './presentation/filters/error-conversacional.filter';
 import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/arbol-personalizado/consultar-publicado-personalizado.use-case';
+import { ChatLecturaModule } from './chat-lectura.module';
 
 @Module({
   // AdministrativoModule aporta el guard de permisos individuales (RF-04).
-  imports: [PrismaModule, UsersModule, CronogramaModule, AdministrativoModule],
+  imports: [
+    PrismaModule,
+    UsersModule,
+    CronogramaModule,
+    AdministrativoModule,
+    ChatLecturaModule,
+  ],
   controllers: [...ChatPresentationProviders],
   providers: [
     ...ChatApplicationProviders,
@@ -32,8 +37,7 @@ import { ConsultarPublicadoPersonalizadoUseCase } from './application/use-cases/
   ],
   exports: [
     ConsultarPublicadoPersonalizadoUseCase,
-    PerfilClinicoVigentePort,
-    VariablesEtiquetadasPort,
+    ChatLecturaModule,
     TrazabilidadPort,
     EventosDiarioChatPort,
     ProgramacionSesionesChatPort,

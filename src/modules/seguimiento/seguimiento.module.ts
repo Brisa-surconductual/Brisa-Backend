@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
+import { ChatLecturaModule } from '../chat/chat-lectura.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
 import { ParametrosVigentesPort } from './application/ports/parametros-vigentes.port';
@@ -7,6 +8,7 @@ import { VistaCohortePort } from './application/ports/vista-cohorte.port';
 import { ConsultaSeguimientoParticipantesPort } from './application/ports/consulta-seguimiento-participantes.port';
 import { SeguimientoApplicationProviders } from './application/seguimiento.providers';
 import { ActualizarParametroSeguimientoUseCase } from './application/use-cases/actualizar-parametro-seguimiento.use-case';
+import { BarridoSesionesChatUseCase } from './application/use-cases/barrido-sesiones-chat.use-case';
 import { CalcularConsumoUseCase } from './application/use-cases/calcular-consumo.use-case';
 import { ConsultarAdherenciaGlobalUseCase } from './application/use-cases/consultar-adherencia-global.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from './application/use-cases/consultar-parametros-seguimiento.use-case';
@@ -14,7 +16,7 @@ import { SeguimientoInfrastructureProviders } from './infrastructure/seguimiento
 import { SeguimientoPresentationControllers } from './presentation/seguimiento.providers';
 
 @Module({
-  imports: [PrismaModule, CronogramaModule, UsersModule],
+  imports: [PrismaModule, CronogramaModule, UsersModule, ChatLecturaModule],
   controllers: [...SeguimientoPresentationControllers],
   providers: [
     ...SeguimientoApplicationProviders,
@@ -28,6 +30,7 @@ import { SeguimientoPresentationControllers } from './presentation/seguimiento.p
     ActualizarParametroSeguimientoUseCase,
     CalcularConsumoUseCase,
     ConsultarAdherenciaGlobalUseCase,
+    BarridoSesionesChatUseCase,
   ],
 })
 export class SeguimientoModule {}
