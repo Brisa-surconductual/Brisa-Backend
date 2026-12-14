@@ -4,6 +4,7 @@ import { ConsultaSeguimientoParticipantesPort } from '../application/ports/consu
 import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
 import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
 import { RecalcularConsumoCron } from './cron/recalcular-consumo.cron';
+import { RecalcularAdherenciaCron } from './cron/recalcular-adherencia.cron';
 import { ActualizarVistaCohorteCron } from './cron/actualizar-vista-cohorte.cron';
 import { PrismaVistaCohorteRepository } from './persistence/prisma-vista-cohorte.repository';
 import { PrismaConsultaSeguimientoParticipantesRepository } from './persistence/prisma-consulta-seguimiento-participantes.repository';
@@ -14,7 +15,6 @@ import {
   SesionesProgramadasPort,
   TasaAperturaPort,
 } from '../application/ports/fuentes-adherencia.port';
-import { RecalcularAdherenciaCron } from './cron/recalcular-adherencia.cron';
 import {
   FuenteDiarioRf51Adapter,
   ProgresionNarrativaNoDisponibleAdapter,
