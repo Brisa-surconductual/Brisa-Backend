@@ -11,6 +11,7 @@ describe('validarSolicitudSeguimiento (RF-51)', () => {
       periodo_fin: null,
       categorias: ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
       unidad_temporal_referencia: null,
+      id_entrada: null,
     });
   });
 

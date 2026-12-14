@@ -12,6 +12,7 @@ export interface EntradaSolicitudSeguimiento {
   periodo_fin?: unknown;
   categorias_solicitadas?: unknown;
   unidad_temporal_referencia?: unknown;
+  id_entrada?: unknown;
   /** Parámetros fuera del contrato (solo HTTP). */
   parametros_no_reconocidos?: readonly string[];
 }
@@ -22,6 +23,7 @@ export interface ConsultaSeguimientoDiario {
   periodo_fin: string | null;
   categorias: CategoriaDatosDiario[];
   unidad_temporal_referencia: string | null;
+  id_entrada: string | null;
 }
 
 /** Lo que se puede auditar aunque la solicitud sea inválida. */
@@ -80,6 +82,11 @@ export function validarSolicitudSeguimiento(
   const unidad = entrada.unidad_temporal_referencia;
   const idUnidad = typeof unidad === 'string' && isUUID(unidad) ? unidad : null;
 
+  const idEntrada =
+    typeof entrada.id_entrada === 'string' && isUUID(entrada.id_entrada)
+      ? entrada.id_entrada
+      : null;
+
   const resumen: ResumenSolicitudSeguimiento = {
     id_usuario: idUsuario,
     periodo: { periodo_inicio: inicio, periodo_fin: fin },
@@ -92,7 +99,8 @@ export function validarSolicitudSeguimiento(
     (!ausente(entrada.periodo_inicio) && !inicio) ||
     (!ausente(entrada.periodo_fin) && !fin) ||
     !pedidas ||
-    (!ausente(unidad) && !idUnidad)
+    (!ausente(unidad) && !idUnidad) ||
+    (!ausente(entrada.id_entrada) && !idEntrada)
   ) {
     return { resumen, error: 'DIARIO_CONSULTA_INVALIDA' };
   }
@@ -107,6 +115,7 @@ export function validarSolicitudSeguimiento(
       periodo_fin: fin,
       categorias: pedidas,
       unidad_temporal_referencia: idUnidad,
+      id_entrada: idEntrada,
     },
   };
 }

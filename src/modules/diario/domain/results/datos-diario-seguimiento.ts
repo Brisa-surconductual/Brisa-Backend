@@ -18,6 +18,8 @@ export interface SolicitudDatosDiarioSeguimiento {
   periodo_fin?: string | null;
   categorias_solicitadas?: readonly CategoriaDatosDiario[] | null;
   unidad_temporal_referencia?: string | null;
+  /** RF-54: una entrada concreta, sin recorte por período ni cronograma. Solo por el puerto. */
+  id_entrada?: string | null;
 }
 
 export interface PeriodoEfectivoSeguimiento {
@@ -29,6 +31,8 @@ export interface PeriodoEfectivoSeguimiento {
 export interface EntradaSeguimientoDiario {
   id_entrada: string;
   estado_emocional: string;
+  /** Versión del catálogo con la que se interpreta `estado_emocional`. */
+  version_catalogo_estado: number;
   nivel_deseo_consumo: number | null;
   deseo_no_seguro: boolean;
   fecha_hora_registro: string;

@@ -9,6 +9,7 @@ import {
   ProgresionNarrativaPort,
   SesionesProgramadasPort,
   TasaAperturaPort,
+  type EntradaDiarioParaConsolidar,
   type MetricasFuenteDiario,
   type ProgramacionSesiones,
 } from '../../application/ports/fuentes-adherencia.port';
@@ -56,15 +57,45 @@ export class SesionesProgramadasCronogramaAdapter implements SesionesProgramadas
 export class FuenteDiarioRf51Adapter implements FuenteDiarioPort {
   constructor(private readonly modulos: ModuleRef) {}
 
+  // El puerto exportado de M-02 aplica consentimiento y auditoría de RF-51.
+  private get diario(): DatosDiarioSeguimientoPort {
+    return this.modulos.get(DatosDiarioSeguimientoPort, { strict: false });
+  }
+
+  async entradaParaConsolidar(
+    idUsuario: string,
+    idEntrada: string,
+  ): Promise<EntradaDiarioParaConsolidar> {
+    try {
+      const { datos_estructurados } = await this.diario.consultar({
+        id_usuario: idUsuario,
+        id_entrada: idEntrada,
+        categorias_solicitadas: ['DATOS_ESTRUCTURADOS'],
+      });
+      const entrada = datos_estructurados?.entradas.find(
+        (e) => e.id_entrada === idEntrada,
+      );
+      return entrada
+        ? { estado: 'DISPONIBLE', entrada }
+        : { estado: 'NO_DISPONIBLE' };
+    } catch (error) {
+      if (
+        error instanceof DatosDiarioSeguimientoException &&
+        (error.codigo === 'DIARIO_CONSENTIMIENTO_NO_VIGENTE' ||
+          error.codigo === 'DIARIO_USUARIO_NO_ENCONTRADO')
+      ) {
+        return { estado: 'ACCESO_DENEGADO' };
+      }
+      throw error;
+    }
+  }
+
   async metricasActividad(
     idUsuario: string,
     desde: string,
     hasta: string,
   ): Promise<MetricasFuenteDiario> {
-    // El puerto exportado de M-02 aplica consentimiento y auditoría de RF-51.
-    const diario = this.modulos.get(DatosDiarioSeguimientoPort, {
-      strict: false,
-    });
+    const diario = this.diario;
     try {
       const { metricas_actividad: datos } = await diario.consultar({
         id_usuario: idUsuario,

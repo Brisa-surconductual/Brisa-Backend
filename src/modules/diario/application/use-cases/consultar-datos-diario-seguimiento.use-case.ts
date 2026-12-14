@@ -99,6 +99,7 @@ export class ConsultarDatosDiarioSeguimientoUseCase {
         idUsuario: consulta.id_usuario,
         periodo: { inicio: consulta.periodo_inicio, fin: consulta.periodo_fin },
         categorias: consulta.categorias,
+        idEntrada: consulta.id_entrada,
         auditoria: contexto,
       }),
     );
