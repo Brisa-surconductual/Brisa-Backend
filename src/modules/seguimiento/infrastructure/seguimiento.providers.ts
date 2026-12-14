@@ -14,10 +14,6 @@ import {
   SesionesProgramadasPort,
   TasaAperturaPort,
 } from '../application/ports/fuentes-adherencia.port';
-import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
-import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
-import { RecalcularConsumoCron } from './cron/recalcular-consumo.cron';
-import { RecalcularAdherenciaCron } from './cron/recalcular-adherencia.cron';
 import {
   FuenteDiarioRf51Adapter,
   ProgresionNarrativaNoDisponibleAdapter,
