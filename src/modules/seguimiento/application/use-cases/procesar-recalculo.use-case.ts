@@ -6,6 +6,7 @@ import {
   type ResultadoCalculo,
   type ResultadoIndicador,
 } from '../ports/calculador-indicadores';
+import { CierresUnidadPort } from '../ports/cierres-unidad.port';
 import {
   ColaRecalculoRepository,
   type EstadoEjecucion,
@@ -14,6 +15,10 @@ import {
 import { configuracionRecalculo } from '../services/configuracion-recalculo';
 
 const META_TOTAL_MS = 10_000;
+const INDICADORES_DE_CIERRE: Indicador[] = [
+  'TENDENCIA_CONSUMO',
+  'ADHERENCIA_GLOBAL',
+];
 
 class TiempoExcedido extends Error {}
 
@@ -27,6 +32,7 @@ export class ProcesarRecalculoUseCase {
     private readonly cola: ColaRecalculoRepository,
     @Inject(CALCULADORES_INDICADORES)
     private readonly calculadores: CalculadorIndicadores[],
+    private readonly cierres: CierresUnidadPort,
   ) {}
 
   async procesarSiguiente(): Promise<boolean> {
@@ -148,6 +154,13 @@ export class ProcesarRecalculoUseCase {
       fallidos.length > 0 && fuentes.includes('CIERRE_UNIDAD');
     if (cierres.length > 0 && !cierreIncompleto)
       await this.agendar(idUsuario, cierres);
+    // RF-75: el cierre solo depende de RF-58 y RF-67, ya persistidos.
+    if (
+      !fallidos.some((r) => INDICADORES_DE_CIERRE.includes(r.indicador)) &&
+      (fuentes.includes('CIERRE_UNIDAD') ||
+        fuentes.includes('RECALCULO_PROGRAMADO'))
+    )
+      await this.cierres.registrarDefinitivos(idUsuario);
 
     const estado: EstadoEjecucion =
       fallidos.length === 0

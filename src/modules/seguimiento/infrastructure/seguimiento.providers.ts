@@ -1,5 +1,9 @@
 import { ColaRecalculoRepository } from '../application/ports/cola-recalculo.repository';
 import { PrismaColaRecalculoRepository } from './persistence/prisma-cola-recalculo.repository';
+import { CierresUnidadPort } from '../application/ports/cierres-unidad.port';
+import { ProcesoProgramadoRepository } from '../application/ports/proceso-programado.repository';
+import { CierresUnidadNoDisponibleAdapter } from './integration/cierres-unidad.adapter';
+import { PrismaProcesoProgramadoRepository } from './persistence/prisma-proceso-programado.repository';
 import { ConsumoRepository } from '../application/ports/consumo.repository';
 import { VistaCohortePort } from '../application/ports/vista-cohorte.port';
 import { ConsultaSeguimientoParticipantesPort } from '../application/ports/consulta-seguimiento-participantes.port';
@@ -7,7 +11,7 @@ import { IndicadoresClinicosRepository } from '../application/ports/indicadores-
 import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
 import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
 import { RecalculoCron } from './cron/recalculo.cron';
-import { ActualizarVistaCohorteCron } from './cron/actualizar-vista-cohorte.cron';
+import { ProcesoDiarioCron } from './cron/proceso-diario.cron';
 import { PrismaVistaCohorteRepository } from './persistence/prisma-vista-cohorte.repository';
 import { PrismaConsultaSeguimientoParticipantesRepository } from './persistence/prisma-consulta-seguimiento-participantes.repository';
 import { AdherenciaRepository } from '../application/ports/adherencia.repository';
@@ -31,7 +35,6 @@ import { ConsolidacionChatPort } from '../application/ports/consolidacion-chat.p
 import { ConsolidacionDiarioPort } from '../application/ports/consolidacion-diario.port';
 import { ConsolidarEntradasDiarioCron } from './cron/consolidar-entradas-diario.cron';
 import { PrismaConsolidacionDiarioRepository } from './persistence/prisma-consolidacion-diario.repository';
-import { BarridoSesionesChatCron } from './cron/barrido-sesiones-chat.cron';
 import { SesionFinalizadaListener } from './messaging/sesion-finalizada.listener';
 import { SosActivadoListener } from './messaging/sos-activado.listener';
 import { VariableRegistradaListener } from './messaging/variable-registrada.listener';
@@ -39,6 +42,11 @@ import { PrismaConsolidacionChatRepository } from './persistence/prisma-consolid
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ColaRecalculoRepository, useClass: PrismaColaRecalculoRepository },
+  { provide: CierresUnidadPort, useClass: CierresUnidadNoDisponibleAdapter },
+  {
+    provide: ProcesoProgramadoRepository,
+    useClass: PrismaProcesoProgramadoRepository,
+  },
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
   {
     provide: IndicadoresClinicosRepository,
@@ -78,8 +86,7 @@ export const SeguimientoInfrastructureProviders = [
     useExisting: PrismaParametrosSeguimientoRepository,
   },
   RecalculoCron,
-  ActualizarVistaCohorteCron,
-  BarridoSesionesChatCron,
+  ProcesoDiarioCron,
   ConsolidarEntradasDiarioCron,
   SesionFinalizadaListener,
   SosActivadoListener,
