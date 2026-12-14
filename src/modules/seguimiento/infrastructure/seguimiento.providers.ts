@@ -1,9 +1,11 @@
 import { ConsumoRepository } from '../application/ports/consumo.repository';
 import { VistaCohortePort } from '../application/ports/vista-cohorte.port';
 import { ConsultaSeguimientoParticipantesPort } from '../application/ports/consulta-seguimiento-participantes.port';
+import { IndicadoresClinicosRepository } from '../application/ports/indicadores-clinicos.repository';
 import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
 import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
 import { RecalcularConsumoCron } from './cron/recalcular-consumo.cron';
+import { RecalcularIndicadoresClinicosCron } from './cron/recalcular-indicadores-clinicos.cron';
 import { RecalcularAdherenciaCron } from './cron/recalcular-adherencia.cron';
 import { ActualizarVistaCohorteCron } from './cron/actualizar-vista-cohorte.cron';
 import { PrismaVistaCohorteRepository } from './persistence/prisma-vista-cohorte.repository';
@@ -23,6 +25,7 @@ import {
 } from './integration/fuentes-adherencia.adapter';
 import { PrismaAdherenciaRepository } from './persistence/prisma-adherencia.repository';
 import { PrismaConsumoRepository } from './persistence/prisma-consumo.repository';
+import { PrismaIndicadoresClinicosRepository } from './persistence/prisma-indicadores-clinicos.repository';
 import { PrismaParametrosSeguimientoRepository } from './persistence/prisma-parametros-seguimiento.repository';
 import { ConsolidacionChatPort } from '../application/ports/consolidacion-chat.port';
 import { ConsolidacionDiarioPort } from '../application/ports/consolidacion-diario.port';
@@ -36,6 +39,10 @@ import { PrismaConsolidacionChatRepository } from './persistence/prisma-consolid
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
+  {
+    provide: IndicadoresClinicosRepository,
+    useClass: PrismaIndicadoresClinicosRepository,
+  },
   { provide: VistaCohortePort, useClass: PrismaVistaCohorteRepository },
   {
     provide: ConsultaSeguimientoParticipantesPort,
@@ -70,6 +77,7 @@ export const SeguimientoInfrastructureProviders = [
     useExisting: PrismaParametrosSeguimientoRepository,
   },
   RecalcularConsumoCron,
+  RecalcularIndicadoresClinicosCron,
   ActualizarVistaCohorteCron,
   RecalcularAdherenciaCron,
   BarridoSesionesChatCron,
