@@ -260,7 +260,9 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
     await expect(owner.$queryRaw`
       SELECT nivel::float8 FROM seguimiento.episodios_craving
       WHERE id_registro_origen = ${sesion.id_sesion}::uuid
-    `).resolves.toEqual([{ nivel: 4.2 }]);
+    `).resolves.toEqual([]);
+
+    await etiquetar(sesion, 3, 'NIVEL_CRAVING', 9);
 
     await owner.$executeRaw`
       UPDATE chat.estado_sesiones SET estado_actual = 'COMPLETADA', fecha_completada = ${cierre}
@@ -268,8 +270,12 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
     await eventos.emitAsync(EVENTO_SESION_FINALIZADA, eventoCierre(sesion));
     await eventos.emitAsync(EVENTO_VARIABLE_REGISTRADA, ultimaSenal);
     await expect(registro(sesion.id_sesion)).resolves.toEqual([
-      { estado_cierre: 'COMPLETADA', total_variables: 2 },
+      { estado_cierre: 'COMPLETADA', total_variables: 3 },
     ]);
+    await expect(owner.$queryRaw`
+      SELECT nivel::float8, nivel_original::float8 AS original
+      FROM seguimiento.episodios_craving WHERE id_registro_origen = ${sesion.id_sesion}::uuid
+    `).resolves.toEqual([{ nivel: 4.6, original: 9 }]);
   });
 
   it('una sesión en curso sin actividad pasa a abandonada y su respuesta cuenta en la frecuencia', async () => {

@@ -8,6 +8,7 @@ import {
 } from '../../domain/consolidacion-diario';
 import { ConsolidacionDiarioPort } from '../ports/consolidacion-diario.port';
 import { FuenteDiarioPort } from '../ports/fuentes-adherencia.port';
+import { DetectarCravingElevadoUseCase } from './detectar-craving-elevado.use-case';
 
 const lote = 50;
 
@@ -67,16 +68,10 @@ export class ConsolidarEntradasDiarioUseCase {
           'YA_CONSOLIDADA',
         );
       } else {
-        const { nivel_deseo_consumo, fecha_hora_registro } = lectura.entrada;
-        if (nivel_deseo_consumo !== null) {
-          await tx.deteccion.evaluar({
-            idUsuario: id_usuario,
-            origen: 'DIARIO',
-            idRegistro: id_entrada,
-            nivelOriginal: nivel_deseo_consumo,
-            fecha: new Date(fecha_hora_registro),
-          });
-        }
+        await new DetectarCravingElevadoUseCase(tx.deteccion).evaluarEntrada(
+          id_usuario,
+          lectura.entrada,
+        );
         await tx.recalculo.encolar(id_usuario, 'NUEVA_ENTRADA_DIARIO', null);
         resultado = this.resultado(pendiente, ahora, 'EXITOSA');
       }

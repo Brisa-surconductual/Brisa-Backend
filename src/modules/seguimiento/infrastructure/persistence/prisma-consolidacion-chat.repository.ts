@@ -108,7 +108,7 @@ export class PrismaConsolidacionChatRepository extends ConsolidacionChatPort {
     sesion: SesionConsolidable,
   ) {
     const id = sesion.id_sesion;
-    // Serializa también la lectura de variables nuevas que se entregarán a RF-63.
+    // Ordena las consolidaciones y sus efectos por sesión, incluso si llegan juntas.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 53))`;
     const anteriores = await tx.$queryRaw<
       { id_interaccion: string; indice_elemento: number }[]
@@ -152,7 +152,6 @@ export class PrismaConsolidacionChatRepository extends ConsolidacionChatPort {
         resultado: fila.r_resultado,
         timestamp: fila.fecha.toISOString(),
       },
-      variablesNuevas: nuevas,
     };
   }
 }

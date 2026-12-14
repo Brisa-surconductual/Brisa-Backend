@@ -1,4 +1,3 @@
-import type { VariableParaConsolidacion } from '../../../chat/application/ports/variables-etiquetadas.port';
 import type {
   ResultadoConsolidacion,
   SesionConsolidable,
@@ -10,7 +9,6 @@ import type { RecalculoPort } from './recalculo.port';
 export interface ConsolidacionChatTransaccion {
   guardar(sesion: SesionConsolidable): Promise<{
     resultado: ResultadoConsolidacion;
-    variablesNuevas: VariableParaConsolidacion[];
   }>;
   deteccion: DeteccionCravingPort;
   recalculo: RecalculoPort;
