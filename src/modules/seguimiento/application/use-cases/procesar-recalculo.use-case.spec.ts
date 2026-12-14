@@ -102,8 +102,17 @@ function preparar(
     },
   });
 
+  const cerradas: string[] = [];
+  const cierres = {
+    registrarDefinitivos: (idUsuario: string) => {
+      eventos.push('cierre');
+      cerradas.push(idUsuario);
+      return Promise.resolve(1);
+    },
+  };
+
   const motor = (...calculadores: CalculadorIndicadores[]) =>
-    new ProcesarRecalculoUseCase(cola, calculadores);
+    new ProcesarRecalculoUseCase(cola, calculadores, cierres);
 
   return {
     motor,
@@ -113,6 +122,7 @@ function preparar(
     finalizados,
     agenda,
     abandonados,
+    cerradas,
   };
 }
 
@@ -120,6 +130,62 @@ describe('ProcesarRecalculoUseCase (RF-56)', () => {
   const variables = { ...process.env };
   afterEach(() => {
     process.env = { ...variables };
+  });
+
+  it.each(['CIERRE_UNIDAD', 'RECALCULO_PROGRAMADO'] as const)(
+    'RF-75: tras un %s sin fallos registra los cierres, después de calcular',
+    async (fuente) => {
+      const p = preparar({
+        fuentes: [fuente],
+        tabla: ['ADHERENCIA_GLOBAL'],
+      });
+      await p.motor(p.calculador(['ADHERENCIA_GLOBAL'])).procesarSiguiente();
+
+      expect(p.cerradas).toEqual(['u1']);
+      expect(p.eventos.indexOf('cierre')).toBeGreaterThan(
+        p.eventos.indexOf('ACTUALIZADO:ADHERENCIA_GLOBAL'),
+      );
+    },
+  );
+
+  it('RF-75: un cálculo fallido no cierra la unidad', async () => {
+    const p = preparar({
+      fuentes: ['CIERRE_UNIDAD'],
+      tabla: ['ADHERENCIA_GLOBAL'],
+    });
+    await p
+      .motor(
+        p.calculador(['ADHERENCIA_GLOBAL'], () =>
+          Promise.reject(new Error('falla')),
+        ),
+      )
+      .procesarSiguiente();
+
+    expect(p.cerradas).toEqual([]);
+  });
+
+  it('RF-75: el fallo de un indicador ajeno al cierre no lo impide', async () => {
+    const p = preparar({
+      fuentes: ['CIERRE_UNIDAD'],
+      tabla: ['ADHERENCIA_GLOBAL', 'VISTA_COHORTE'],
+    });
+    await p
+      .motor(
+        p.calculador(['ADHERENCIA_GLOBAL']),
+        p.calculador(['VISTA_COHORTE'], () =>
+          Promise.reject(new Error('falla')),
+        ),
+      )
+      .procesarSiguiente();
+
+    expect(p.cerradas).toEqual(['u1']);
+  });
+
+  it('RF-75: un evento de chat no registra cierres', async () => {
+    const p = preparar();
+    await p.motor().procesarSiguiente();
+
+    expect(p.cerradas).toEqual([]);
   });
 
   it('sin trabajo disponible no hace nada', async () => {
