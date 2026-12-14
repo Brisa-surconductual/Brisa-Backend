@@ -3,12 +3,10 @@ export const TIPOS_MENSAJE_NOTIFICACION = [
   'PREVENCION_RECAIDA',
   'MOTIVACIONAL',
   'ACOMPANAMIENTO_EMOCIONAL',
+  'RACHA_EN_PAUSA',
+  'CELEBRACION_LOGRO',
 ] as const;
-export const ESTADOS_MENSAJE_NOTIFICACION = [
-  'BORRADOR',
-  'ACTIVO',
-  'INACTIVO',
-] as const;
+export const ESTADOS_MENSAJE_NOTIFICACION = ['ACTIVO', 'INACTIVO'] as const;
 
 export type TipoMensajeNotificacion =
   (typeof TIPOS_MENSAJE_NOTIFICACION)[number];
@@ -32,6 +30,8 @@ export interface ConsultaMensajesNotificacion {
 export interface CrearMensajeNotificacion {
   tipo_mensaje: TipoMensajeNotificacion;
   contenido_mensaje: string;
+  /** RF-86: M07 valida los valores permitidos. */
+  momentos_entrega?: string[];
   justificacion_cambio?: string;
 }
 
@@ -47,6 +47,7 @@ export interface PaginaMensajesNotificacion {
     ResultadoMensajeNotificacion & {
       tipo_mensaje: TipoMensajeNotificacion;
       contenido_mensaje: string;
+      momentos_entrega: string[];
       fecha_actualizacion: string;
     }
   >;
@@ -64,4 +65,13 @@ export interface TerminosRestringidos {
   terminos: string[];
   fecha_actualizacion: string;
   aplica_retroactivamente: false;
+  /** RF-85: activos que contienen términos nuevos, al guardar la lista. */
+  mensajes_activos_afectados?: Array<{
+    id_mensaje: string;
+    contenido_mensaje: string;
+    terminos_detectados: string[];
+    /** Permiten editar el mensaje sin volver a consultarlo. */
+    tipo_mensaje: TipoMensajeNotificacion;
+    momentos_entrega: string[];
+  }>;
 }

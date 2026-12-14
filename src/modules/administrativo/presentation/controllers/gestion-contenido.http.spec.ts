@@ -9,6 +9,9 @@ import {
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
+import { GestionarBancoMensajesUseCase } from '../../../notificaciones/application/use-cases/gestionar-banco-mensajes.use-case';
+import { BancoMensajesRepository } from '../../../notificaciones/domain/repositories/banco-mensajes.repository';
+import { BancoMensajesEnMemoria } from '../../../notificaciones/infrastructure/banco-mensajes.en-memoria';
 import { SessionTokenHasher } from '../../../usuarios/application/ports/session-token-hasher';
 import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-auth.guard';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
@@ -114,6 +117,11 @@ async function iniciar(conFuentes: boolean) {
       GestionarMensajesNotificacionUseCase,
       GestionarContenidoNarrativoUseCase,
       AuditoriaService,
+      GestionarBancoMensajesUseCase,
+      {
+        provide: BancoMensajesRepository,
+        useValue: new BancoMensajesEnMemoria(['vapeo']),
+      },
       { provide: BitacoraRepository, useValue: {} },
       { provide: ColaAuditoriaPort, useValue: { encolar } },
       {
@@ -199,8 +207,8 @@ describe('Contratos HTTP RF-138 y RF-139', () => {
     expect(encolar).not.toHaveBeenCalled();
   });
 
-  it('crea borrador, edita, bloquea activación y aplica las transiciones de mensajes', async () => {
-    const borrador = { id_mensaje: ID, estado: 'BORRADOR' } as const;
+  it('crea inactivo, edita, bloquea activación y aplica las transiciones de mensajes', async () => {
+    const borrador = { id_mensaje: ID, estado: 'INACTIVO' } as const;
     const activo = { id_mensaje: ID, estado: 'ACTIVO' } as const;
     const inactivo = { id_mensaje: ID, estado: 'INACTIVO' } as const;
     mensajes.crear.mockResolvedValueOnce(borrador);
@@ -510,20 +518,133 @@ describe('Contratos HTTP RF-138 y RF-139', () => {
     expect(encolar).not.toHaveBeenCalled();
   });
 
-  it('sin proveedores responde 503 con el módulo correspondiente y sin simular cambios', async () => {
+  it('acepta los momentos de entrega y los tipos de RF-84', async () => {
+    const creado = { id_mensaje: ID, estado: 'INACTIVO' } as const;
+    mensajes.crear.mockResolvedValueOnce(creado);
+    mensajes.editar.mockResolvedValueOnce(creado);
+    const entrada = {
+      tipo_mensaje: 'RACHA_EN_PAUSA',
+      contenido_mensaje: 'Aquí seguimos.',
+      momentos_entrega: ['NOCHE', 'FIN_DE_SEMANA'],
+    };
+
+    await http().post(MENSAJES).set(autorizar).send(entrada).expect(201);
+    await http()
+      .patch(MENSAJES + '/' + ID)
+      .set(autorizar)
+      .send({ momentos_entrega: ['MANANA'] })
+      .expect(200);
+    await http()
+      .post(MENSAJES)
+      .set(autorizar)
+      .send({ ...entrada, momentos_entrega: 'NOCHE' })
+      .expect(400);
+    await http()
+      .get(MENSAJES)
+      .query({ estado: 'BORRADOR' })
+      .set(autorizar)
+      .expect(400);
+
+    expect(mensajes.crear).toHaveBeenCalledWith(ACTOR, entrada);
+    expect(mensajes.editar).toHaveBeenCalledWith(ACTOR, ID, {
+      momentos_entrega: ['MANANA'],
+    });
+  });
+
+  it('con M07 conectado, recorre crear, activar y términos restringidos', async () => {
+    const conM07 = await iniciar(false);
+    try {
+      const api = request(conM07.getHttpServer() as Server);
+      const crear = async (contenido: string) => {
+        const respuesta = await api
+          .post(MENSAJES)
+          .set(autorizar)
+          .send({ ...mensaje, contenido_mensaje: contenido })
+          .expect(201);
+        const body = respuesta.body as { id_mensaje: string; estado: string };
+        expect(body.estado).toBe('INACTIVO');
+        return body.id_mensaje;
+      };
+      const activar = (id: string) =>
+        api.post(`${MENSAJES}/${id}/activar`).set(autorizar);
+      const momentos = (id: string) =>
+        api
+          .patch(`${MENSAJES}/${id}`)
+          .set(autorizar)
+          .send({ momentos_entrega: ['NOCHE'] })
+          .expect(200);
+
+      const sano = await crear('Un paso a la vez.');
+      await activar(sano)
+        .expect(400)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            codigo: 'MENSAJE_ACTIVO_SIN_MOMENTO',
+            mensaje:
+              'Un mensaje activo debe tener al menos un momento de entrega válido asociado.',
+          }),
+        );
+      await momentos(sano);
+      await activar(sano)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toEqual({ id_mensaje: sano, estado: 'ACTIVO' }),
+        );
+      await api
+        .put(TERMINOS)
+        .set(autorizar)
+        .send({ terminos: ['vapeo', 'paso'] })
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            aplica_retroactivamente: false,
+            mensajes_activos_afectados: [
+              {
+                id_mensaje: sano,
+                contenido_mensaje: 'Un paso a la vez.',
+                terminos_detectados: ['paso'],
+                tipo_mensaje: 'MOTIVACIONAL',
+                momentos_entrega: ['NOCHE'],
+              },
+            ],
+          }),
+        );
+      const prohibido = await crear('Deja el vapeo');
+      await momentos(prohibido);
+      await activar(prohibido)
+        .expect(400)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            codigo: 'TERMINOS_RESTRINGIDOS',
+            terminos_detectados: ['vapeo'],
+          }),
+        );
+      await api
+        .get(MENSAJES)
+        .query({ estado: 'ACTIVO' })
+        .set(autorizar)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            total: 1,
+            items: [
+              {
+                id_mensaje: sano,
+                tipo_mensaje: 'MOTIVACIONAL',
+                momentos_entrega: ['NOCHE'],
+              },
+            ],
+          }),
+        );
+    } finally {
+      await conM07.close();
+    }
+  });
+
+  it('sin proveedor narrativo responde 503 sin simular cambios', async () => {
     const sinFuentes = await iniciar(false);
     try {
       const api = request(sinFuentes.getHttpServer() as Server);
-      await api
-        .post(MENSAJES)
-        .set(autorizar)
-        .send(mensaje)
-        .expect(503)
-        .expect(({ body }) =>
-          expect(body).toMatchObject({
-            codigo: 'MODULO_NOTIFICACIONES_NO_DISPONIBLE',
-          }),
-        );
       await api
         .get(COBERTURA)
         .set(autorizar)

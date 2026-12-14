@@ -48,6 +48,7 @@ Estudiante (`@AccesoEstudiante()`). CSRF en las escrituras. Envoltura `{ data }`
 ## Reglas
 
 - El flujo SOS es un flujo propio (`modalidad = SOS`), con un único publicado, como el grupal. No captura perfil clínico ni liga nodos al cronograma (422 `FLUJO_SOS_INVALIDO` al publicar).
+- Publicar una versión SOS nueva archiva la anterior en la misma operación: nunca hay un momento sin flujo publicado.
 - Activar pausa la sesión de terapia ACTIVA (`motivo_pausa = SOS_CRAVING`, `fecha_pausa`) y crea una sesión SOS. Las sesiones SOS no cuentan como pendientes para RF-24 / RF-32.
 - El inicio, el límite (+60 s) y la duración salen del reloj de PostgreSQL (`chat.intervenciones_sos`).
 - Mapeo de motivo a estado: `COMPLETADA` → `COMPLETA` (solo si la sesión SOS llegó al nodo final; si no, `INCOMPLETA`); `CERRADA_POR_USUARIO` → `INCOMPLETA`; `TIEMPO_AGOTADO` → `EXPIRADA`. Pasado el límite, el estado siempre es `EXPIRADA` y la duración queda topada en 60 s.
@@ -56,7 +57,9 @@ Estudiante (`@AccesoEstudiante()`). CSRF en las escrituras. Envoltura `{ data }`
 
 ## Evento a M05
 
-Tópico `chat.sos-activado` (misma cola BullMQ de RF-39). Payload `EventoSosActivado` (`application/ports/evento-sos-activado.ts`): `id_evento`, `tipo: CHAT_SOS_ACTIVADO`, `version: 1.0`, `id_usuario`, `id_intervencion`, `timestamp_craving` (UTC), `tipo_craving`, `duracion_intervencion`, `estado_intervencion`, `nivel_craving: 5`, `estado_sesion_anterior`.
+Tópico `chat.sos-activado` (misma cola BullMQ de RF-39). El payload `EventoSosActivado` en versión `1.1` incluye `id_evento`, `tipo: CHAT_SOS_ACTIVADO`, `id_usuario`, `id_intervencion`, `id_sesion_sos`, `timestamp_craving` (UTC), `tipo_craving`, `duracion_intervencion`, `estado_intervencion`, `nivel_craving_reportado` y `estado_sesion_anterior`.
+
+Al cerrar la intervención, Chat toma la última respuesta etiquetada como `NIVEL_CRAVING` de la propia sesión SOS, con valor entre 0 y 10. Si se omite la pregunta o el flujo publicado carece del nodo etiquetado, el evento lleva `nivel_craving_reportado: null`. Seguimiento recibe ambos casos y RF-63 aplica su parámetro `NIVEL_CRAVING_SOS` al evaluar el episodio.
 
 ## Fuera de alcance
 

@@ -19,6 +19,7 @@ import { SessionScopeGuard } from '../../../usuarios/presentation/guards/session
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { ConsultarEvolucionTemporalUseCase } from '../../application/use-cases/consultar-evolucion-temporal.use-case';
 import { contextoAuditoria } from '../http/contexto-auditoria';
+import { leerFiltrosAgregados } from '../http/filtros-agregados.query';
 
 @Controller('admin/cohortes/:id_cohorte/evolucion')
 @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
@@ -34,13 +35,31 @@ export class EvolucionTemporalController {
     @Req() request: AuthenticatedSessionRequest,
     @Query() parametros: Record<string, unknown>,
   ) {
-    if (Object.keys(parametros).length > 0) {
+    const historicas = parametros.incluir_historicas;
+    if (
+      Object.keys(parametros).some(
+        (p) => p !== 'modalidad_terapeutica' && p !== 'incluir_historicas',
+      ) ||
+      (historicas !== undefined &&
+        historicas !== 'true' &&
+        historicas !== 'false')
+    ) {
       throw new BadRequestException({
         statusCode: 400,
         codigo: 'FILTROS_RF135_NO_DISPONIBLES',
-        mensaje: 'Los filtros de evolución temporal aún no están disponibles.',
+        mensaje:
+          'Los filtros solicitados no están disponibles para la evolución temporal.',
       });
     }
-    return this.consultar.ejecutar(contextoAuditoria(request), idCohorte);
+    const ctx = contextoAuditoria(request);
+    if (Object.keys(parametros).length === 0)
+      return this.consultar.ejecutar(ctx, idCohorte);
+    const filtros = leerFiltrosAgregados(parametros);
+    return this.consultar.ejecutar(ctx, idCohorte, {
+      ...filtros,
+      ...(historicas !== undefined && {
+        incluir_historicas: historicas === 'true',
+      }),
+    });
   }
 }

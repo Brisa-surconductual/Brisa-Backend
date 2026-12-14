@@ -7,6 +7,7 @@ import {
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
+import { BancoMensajesModule } from '../notificaciones/banco-mensajes.module';
 import { SeguimientoModule } from '../seguimiento/seguimiento.module';
 import { UsersModule } from '../usuarios/users.module';
 import { AdministrativoApplicationProviders } from './application/administrativo.providers';
@@ -22,7 +23,13 @@ import { AuditoriaGeneralInterceptor } from './presentation/interceptors/auditor
 import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/solo-lectura-participantes.middleware';
 
 @Module({
-  imports: [PrismaModule, UsersModule, CronogramaModule, SeguimientoModule],
+  imports: [
+    PrismaModule,
+    UsersModule,
+    CronogramaModule,
+    SeguimientoModule,
+    BancoMensajesModule,
+  ],
   controllers: [...AdministrativoPresentationControllers],
   providers: [
     ...AdministrativoApplicationProviders,

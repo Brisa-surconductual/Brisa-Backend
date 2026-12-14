@@ -45,6 +45,15 @@ export class ClonarVersionFlujoUseCase {
           )) + 1;
       }
 
+      // El SOS no tiene unidad: se numera tras su última versión, que puede
+      // ser un borrador archivado posterior al origen.
+      if (arbol.flujo.modalidad === ModalidadConversacional.SOS) {
+        version =
+          (await this.repository.obtenerUltimaVersionSinPerfil(
+            ModalidadConversacional.SOS,
+          )) + 1;
+      }
+
       const idUnidad = arbol.flujo.idUnidadTemporal;
       // Un grupal anterior sin unidad no se versiona: su copia nunca podría
       // publicarse. Se crea un flujo nuevo en la unidad que corresponda.

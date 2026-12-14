@@ -117,6 +117,15 @@ const MENSAJES_GestionContenidoException = {
     'La lista de términos restringidos propuesta no es válida.',
   LISTA_TERMINOS_NO_CONFIGURADA:
     'No existe una lista de términos restringidos configurada.',
+  CONTENIDO_NO_PERMITIDO:
+    'El contenido del mensaje no cumple con los lineamientos definidos.',
+  MOMENTO_INVALIDO:
+    'Uno o más momentos de entrega seleccionados no son válidos.',
+  MENSAJE_ACTIVO_SIN_MOMENTO:
+    'Un mensaje activo debe tener al menos un momento de entrega válido asociado.',
+  ERROR_GUARDAR_MENSAJE: 'No fue posible guardar el mensaje de notificación.',
+  ERROR_GUARDAR_TERMINOS:
+    'No fue posible actualizar la lista de términos restringidos.',
   CAPITULO_INCOMPLETO: 'El contenido obligatorio del capítulo está incompleto.',
   CAPITULO_NO_ENCONTRADO: 'El capítulo narrativo especificado no existe.',
   CAPITULO_EN_USO:
@@ -264,6 +273,7 @@ export function serializarExcepcionAdministrativo(
     case 'SeguimientoNoDisponibleException':
       return {
         statusCode,
+        estado: 'NO_DISPONIBLE',
         codigo: exception.codigo,
         mensaje: exception.message,
       };

@@ -7,13 +7,22 @@ M-8 recibe solicitudes REST con la sesión administrativa completa y aplica la p
 | Método | Ruta bajo `/admin/notificaciones` | Respuesta |
 | --- | --- | --- |
 | GET | `/mensajes` | `200` con `items`, `total`, `offset`, `limit` |
-| POST | `/mensajes` | `201` con `id_mensaje` y estado `BORRADOR` |
+| POST | `/mensajes` | `201` con `id_mensaje` y estado `INACTIVO` |
 | PATCH | `/mensajes/:id_mensaje` | `200` con identificador y estado |
-| POST | `/mensajes/:id_mensaje/activar` | `200` con estado `ACTIVO` o `400 TERMINOS_RESTRINGIDOS` con `terminos_detectados` |
+| POST | `/mensajes/:id_mensaje/activar` | `200` con estado `ACTIVO`; `400 TERMINOS_RESTRINGIDOS` con `terminos_detectados` o `400 MENSAJE_ACTIVO_SIN_MOMENTO` |
 | POST | `/mensajes/:id_mensaje/inactivar` | `200` con estado `INACTIVO` |
 | GET, PUT | `/terminos-restringidos` | `200` con términos, fecha de actualización y `aplica_retroactivamente: false` |
 
-`MensajesNotificacionPort` permite conectar RF-84 y RF-85. Su operación de activación exige validar la lista vigente y cambiar el estado de forma atómica en M-7. El cambio de la lista se aplica a validaciones futuras. El listado acepta filtros de tipo y estado. Usa `offset=0` y `limit=20` por defecto, con un máximo de 100 por petición.
+El banco vive en M-7 (RF-84, RF-85 y RF-86); `M07MensajesNotificacionAdapter` le delega cada operación y M-8 no guarda datos de mensajes.
+
+- Tipos: `RECORDATORIO_USO`, `PREVENCION_RECAIDA`, `MOTIVACIONAL`, `ACOMPANAMIENTO_EMOCIONAL`, `RACHA_EN_PAUSA`, `CELEBRACION_LOGRO`.
+- Estados: `ACTIVO` e `INACTIVO`. Un mensaje nace `INACTIVO` y no se elimina.
+- `momentos_entrega` (opcional al crear y editar): `MANANA`, `TARDE`, `NOCHE`, `FIN_DE_SEMANA`. Para activar se necesita al menos uno.
+- `contenido_mensaje`: máximo 160 caracteres visibles, sin `{` ni `}`.
+- El listado acepta `tipo_mensaje` y `estado`, con `offset=0` y `limit=20` por defecto y máximo 100. Cada mensaje trae `momentos_entrega`.
+- Los términos se comparan por palabra o frase completa, sin distinguir mayúsculas ni tildes (la ñ se conserva).
+- El PUT de términos no es retroactivo y devuelve además `mensajes_activos_afectados` (`id_mensaje`, `contenido_mensaje`, `terminos_detectados`, `tipo_mensaje`, `momentos_entrega`).
+- Errores propios: `400 MENSAJE_INCOMPLETO`, `CONTENIDO_NO_PERMITIDO`, `MOMENTO_INVALIDO`, `LISTA_TERMINOS_INVALIDA`; `404 MENSAJE_NO_ENCONTRADO`, `LISTA_TERMINOS_NO_CONFIGURADA`; `500 ERROR_GUARDAR_MENSAJE`, `ERROR_GUARDAR_TERMINOS`.
 
 ## RF-139
 
@@ -33,6 +42,6 @@ M-8 recibe solicitudes REST con la sesión administrativa completa y aplica la p
 
 Cada cambio confirmado registra `GESTION_MENSAJES_NOTIFICACION` o `GESTION_CONTENIDO_NARRATIVO` en RF-123. `detalle.accion_solicitada` conserva la acción REST. Incluye la justificación cuando se envía. La cola existente reintenta la persistencia. Si el envío inicial a Redis falla, el backend conserva el resultado del cambio y reintenta en segundo plano con el mismo UUID, con respaldo idempotente en PostgreSQL. Los reintentos de ese envío inicial duran mientras el proceso sigue activo. El alta conserva el `201` acordado por el contrato REST durante el reintento. La advertencia queda en los logs.
 
-Mientras no existan los proveedores de M-6 y M-7, cada ruta devuelve `503` con el código del módulo correspondiente. Los casos de prueba sustituyen estos proveedores para verificar ambos contratos.
+Mientras no exista el proveedor de M-6, las rutas de RF-139 devuelven `503 MODULO_NARRATIVO_NO_DISPONIBLE`. Los casos de prueba sustituyen estos proveedores para verificar ambos contratos.
 
 El contrato REST recibido define la escritura de reglas de nivel y omite la consulta del catálogo que pide RF-139. Su ruta y respuesta quedan por definir. El ejemplo REST envía un UUID como `id_referencia` incluso para `FASE_ALCANZADA`, mientras RF-105 identifica la fase por enum. El contrato HTTP conserva el UUID del ejemplo y el mapeo debe acordarse al conectar M-6. También queda por definir el permiso específico de gestión de cada catálogo si RF-04 requiere distinguirlo de los roles administrativos vigentes.

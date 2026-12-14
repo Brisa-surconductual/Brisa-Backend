@@ -14,11 +14,11 @@ export interface AlertaResuelta {
 }
 
 export interface IndicadoresAdherencia {
-  tasa_adherencia: number;
-  dias_con_registro: number;
+  tasa_adherencia: number | null;
+  dias_con_registro: number | null;
 }
 
 export interface IndicadoresProgreso {
-  nivel_progreso: string;
+  nivel_progreso: string | null;
   unidades_completadas: number;
 }
