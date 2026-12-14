@@ -9,6 +9,7 @@ import { ChatModule } from './modules/chat/chat.module';
 import { AdministrativoModule } from './modules/administrativo/administrativo.module';
 import { DiarioModule } from './modules/diario/diario.module';
 import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
+import { SeguimientoModule } from './modules/seguimiento/seguimiento.module';
 // TEMPORAL: feedback de los demos, fuera del monolito modular.
 import { DemoFeedbackModule } from './demo-feedback/demo-feedback.module';
 import { HealthController } from './shared/presentation/controllers/health.controller';
@@ -45,6 +46,7 @@ import { serializarExcepcionUsuarios } from './modules/usuarios/presentation/fil
     AdministrativoModule,
     DiarioModule,
     NotificacionesModule,
+    SeguimientoModule,
     DemoFeedbackModule,
   ],
 })

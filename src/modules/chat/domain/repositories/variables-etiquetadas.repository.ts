@@ -30,8 +30,45 @@ export interface VariableEtiquetada {
   readonly timestampInteraccion: Date;
 }
 
+export interface VariableEtiquetadaPersistida extends VariableEtiquetada {
+  readonly fechaCreacionOrigen: Date;
+}
+
+export interface SesionParaSeguimiento {
+  id_sesion: string;
+  id_usuario: string;
+  modalidad: ModalidadConversacional;
+  tipo_dependencia: TipoDependenciaClinica | null;
+  tipo_craving: TipoCravingClinico | null;
+  fecha_inicio: Date;
+  fecha_ultima_interaccion: Date;
+  fecha_fin_sos: Date | null;
+  estado: 'ACTIVA' | 'PAUSADA' | 'COMPLETADA' | 'ERROR_CONFIGURACION';
+  id_unidad_flujo: string | null;
+  dia_nodo_actual: number | null;
+}
+
+export type IdentidadSesionSeguimiento = Pick<
+  SesionParaSeguimiento,
+  'id_sesion' | 'id_usuario'
+>;
+
 /** Lectura de las variables etiquetadas (RF-53). */
 export abstract class VariablesEtiquetadasRepository {
   /** Variables etiquetadas de la sesión, en orden de secuencia. */
-  abstract listarPorSesion(idSesion: string): Promise<VariableEtiquetada[]>;
+  abstract listarPorSesion(
+    idSesion: string,
+  ): Promise<VariableEtiquetadaPersistida[]>;
+  abstract obtenerSesion(
+    idSesion: string,
+    idUsuario: string,
+  ): Promise<SesionParaSeguimiento | null>;
+  abstract listarCandidatas(
+    anterioresA: Date,
+    despuesDe: string | null,
+    limite: number,
+  ): Promise<IdentidadSesionSeguimiento[]>;
+  abstract obtenerAperturaNodo(
+    sesion: SesionParaSeguimiento,
+  ): Promise<Date | null>;
 }

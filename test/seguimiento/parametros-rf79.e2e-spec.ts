@@ -74,6 +74,7 @@ describir('RF-79 con PostgreSQL', () => {
       .overrideProvider(PrismaService)
       .useValue(db)
       .compile();
+    await modulo.init();
     parametrosVigentes = modulo.get(ParametrosVigentesPort);
     adaptar = modulo.get(UmbralesSeguimientoAdapter);
     actualizar = new ActualizarUmbralUseCase(adaptar, {
