@@ -148,6 +148,7 @@ model usuarios {
   suscripciones_push                                                                suscripciones_push[]
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
+  agenda_cierres                                                                    agenda_cierres?
   asociaciones_emocion_craving                                                      asociaciones_emocion_craving?
   cierres_unidad                                                                    cierres_unidad[]
   cola_recalculo                                                                    cola_recalculo?
@@ -166,9 +167,6 @@ model usuarios {
   patrones_craving                                                                  patrones_craving?
   puntajes_progreso                                                                 puntajes_progreso[]
   rachas                                                                            rachas?
-  recalculos_adherencia                                                             recalculos_adherencia?
-  recalculos_clinicos                                                               recalculos_clinicos?
-  recalculos_consumo                                                                recalculos_consumo?
   retroalimentaciones                                                               retroalimentaciones[]
   senales_racha                                                                     senales_racha[]
   sesiones_chat                                                                     sesiones_chat[]
@@ -2032,32 +2030,6 @@ model suscripciones_push {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model recalculos_consumo {
-  id_usuario       String             @id @db.Uuid
-  fuente           fuente_evento_enum
-  disponible_desde DateTime           @db.Timestamptz(6)
-  revision         BigInt             @default(autoincrement())
-  intentos         Int                @default(0)
-  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([disponible_desde, id_usuario], map: "ix_recalculos_consumo_disponibles")
-  @@schema("seguimiento")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model recalculos_adherencia {
-  id_usuario       String             @id @db.Uuid
-  fuente           fuente_evento_enum
-  disponible_desde DateTime           @db.Timestamptz(6)
-  revision         BigInt             @default(autoincrement())
-  intentos         Int                @default(0)
-  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([disponible_desde, id_usuario], map: "ix_recalculos_adherencia_disponibles")
-  @@schema("seguimiento")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model configuracion_terminos {
   unica           Boolean   @id @default(true)
   actualizado_en  DateTime  @default(now()) @db.Timestamptz(6)
@@ -2121,19 +2093,6 @@ model consolidaciones_diario_pendientes {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model recalculos_clinicos {
-  id_usuario       String             @id @db.Uuid
-  fuente           fuente_evento_enum
-  disponible_desde DateTime           @db.Timestamptz(6)
-  revision         BigInt             @default(autoincrement())
-  intentos         Int                @default(0)
-  usuarios         usuarios           @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([disponible_desde, id_usuario], map: "ix_recalculos_clinicos_disponibles")
-  @@schema("seguimiento")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model parametros_notificacion {
   tipo            String    @id @db.VarChar(30)
   valor           Json
@@ -2142,6 +2101,15 @@ model parametros_notificacion {
   usuarios        usuarios? @relation(fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_parametros_notificacion_usuario")
 
   @@schema("notificaciones")
+}
+
+model agenda_cierres {
+  id_usuario     String   @id @db.Uuid
+  proximo_cierre DateTime @db.Timestamptz(6)
+  usuarios       usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([proximo_cierre], map: "ix_agenda_cierres_proximo")
+  @@schema("seguimiento")
 }
 
 enum estado_aplicacion_enum {
