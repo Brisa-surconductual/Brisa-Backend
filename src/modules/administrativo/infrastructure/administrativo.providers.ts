@@ -27,7 +27,7 @@ import { VistasAgregadasRepository } from '../domain/repositories/vistas-agregad
 import { BullMqAuditoriaAdapter } from './messaging/bullmq-auditoria.adapter';
 import { MockNarrativaIndividualAdapter } from './narrativa/mock-narrativa-individual.adapter';
 import { MockNotificacionesIndividualAdapter } from './notificaciones/mock-notificaciones-individual.adapter';
-import { MockParametrosNotificacionAdapter } from './notificaciones/mock-parametros-notificacion.adapter';
+import { M07ParametrosNotificacionAdapter } from './notificaciones/m07-parametros-notificacion.adapter';
 import { PrismaAlertasGestionRepository } from './persistence/prisma-alertas-gestion.repository';
 import { PrismaBitacoraRepository } from './persistence/prisma-bitacora.repository';
 import { PrismaDiarioAdministrativoRepository } from './persistence/prisma-diario-administrativo.repository';
@@ -95,8 +95,8 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
   },
   {
     provide: ParametrosNotificacionPort,
-    // Reemplazar por el adaptador real cuando M07 publique RF-87 / RF-88 / RF-89.
-    useClass: MockParametrosNotificacionAdapter,
+    // M07: límite diario, intervalo y franjas (RF-87 a RF-89).
+    useClass: M07ParametrosNotificacionAdapter,
   },
   {
     provide: VistasAgregadasRepository,
