@@ -69,7 +69,13 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
 
   private async leerEn(
     tx: Prisma.TransactionClient,
-    { idUsuario, periodo, categorias, auditoria }: LecturaSeguimientoDiario,
+    {
+      idUsuario,
+      periodo,
+      categorias,
+      idEntrada,
+      auditoria,
+    }: LecturaSeguimientoDiario,
   ): Promise<DatosLeidosDiario | null> {
     // Se repite dentro de la transacción: el consentimiento pudo revocarse.
     const [permiso] = await tx.$queryRaw<{ autorizado: boolean }[]>`
@@ -95,8 +101,8 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
     const hayPeriodo = rango.inicio <= rango.fin;
 
     const entradas = categorias.includes('DATOS_ESTRUCTURADOS')
-      ? hayPeriodo
-        ? await this.entradas(tx, idUsuario, rango)
+      ? idEntrada || hayPeriodo
+        ? await this.entradas(tx, idUsuario, rango, idEntrada)
         : []
       : null;
 
@@ -142,20 +148,27 @@ export class PrismaDatosDiarioSeguimientoRepository implements DatosDiarioSeguim
     tx: Prisma.TransactionClient,
     idUsuario: string,
     rango: { inicio: string; fin: string },
+    idEntrada: string | null,
   ): Promise<EntradaSeguimientoDiario[]> {
+    // Pedida por id, el período no recorta: la entrada puede ser anterior al programa.
+    const inicio = idEntrada ? null : rango.inicio;
+    const fin = idEntrada ? null : rango.fin;
     const filas = await tx.$queryRaw<
       (Omit<EntradaSeguimientoDiario, 'fecha_hora_registro'> & {
         fecha_hora_registro: Date;
       })[]
     >`
-      SELECT id_entrada, codigo_estado AS estado_emocional, nivel_deseo_consumo,
-             deseo_no_seguro, fecha_hora_registro
-      FROM diario.datos_para_seguimiento(${idUsuario}::uuid, ${rango.inicio}::date, ${rango.fin}::date)
-      ORDER BY fecha_hora_registro, id_entrada
+      SELECT d.id_entrada, d.codigo_estado AS estado_emocional, e.version_catalogo_estado,
+             d.nivel_deseo_consumo, d.deseo_no_seguro, d.fecha_hora_registro
+      FROM diario.datos_para_seguimiento(${idUsuario}::uuid, ${inicio}::date, ${fin}::date) d
+      JOIN diario.entradas e ON e.id_entrada = d.id_entrada
+      WHERE ${idEntrada}::uuid IS NULL OR d.id_entrada = ${idEntrada}::uuid
+      ORDER BY d.fecha_hora_registro, d.id_entrada
     `;
     return filas.map((fila) => ({
       id_entrada: fila.id_entrada,
       estado_emocional: fila.estado_emocional,
+      version_catalogo_estado: fila.version_catalogo_estado,
       nivel_deseo_consumo: fila.nivel_deseo_consumo,
       deseo_no_seguro: fila.deseo_no_seguro,
       fecha_hora_registro: fila.fecha_hora_registro.toISOString(),

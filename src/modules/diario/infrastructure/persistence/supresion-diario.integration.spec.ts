@@ -240,6 +240,8 @@ conPostgres('RF-157 supresión del diario con PostgreSQL', () => {
     });
     expect(await rastro(persona)).toEqual([
       'diario.solicitudes_supresion',
+      'seguimiento.cola_recalculo',
+      'seguimiento.recalculos_adherencia',
       'usuario.usuarios',
     ]);
     expect(await datosSolicitud(id)).toMatchObject({
@@ -267,9 +269,94 @@ conPostgres('RF-157 supresión del diario con PostgreSQL', () => {
     });
     expect(await rastro(persona)).toEqual([
       'diario.solicitudes_supresion',
+      'seguimiento.cola_recalculo',
+      'seguimiento.recalculos_adherencia',
       'usuario.usuarios',
     ]);
     expect(await estado(otra)).toEqual(intacto);
+  });
+
+  /** Entrada con deseo 4 consolidada con su alerta, más una alerta del chat. */
+  async function conAlertas(): Promise<Titular> {
+    const persona = await titular(0);
+    await sql.query(
+      `SELECT diario.registrar_entrada($1, 'Texto privado', 'NEUTRO', 4::smallint, false)`,
+      [persona.id],
+    );
+    await sql.query(
+      `SELECT seguimiento.fn_consolidar_entrada_diario(e.id_entrada, e.id_usuario,
+         e.codigo_estado, e.version_catalogo_estado, e.nivel_deseo_consumo,
+         e.deseo_no_seguro, e.fecha_hora_registro),
+         seguimiento.fn_registrar_episodio_craving(e.id_usuario, 'DIARIO',
+           e.id_entrada, e.nivel_deseo_consumo, e.fecha_hora_registro)
+       FROM diario.entradas e WHERE e.id_usuario = $1`,
+      [persona.id],
+    );
+    await sql.query(
+      `SELECT seguimiento.fn_registrar_episodio_craving($1, 'CHAT', $2, 8, now())`,
+      [persona.id, randomUUID()],
+    );
+    const filas = await sql.query<{ id_entrada: string }>(
+      'SELECT id_entrada FROM diario.entradas WHERE id_usuario = $1',
+      [persona.id],
+    );
+    return { ...persona, entradas: filas.rows.map((f) => f.id_entrada) };
+  }
+
+  async function derivados({ id }: Titular) {
+    const alertas = await sql.query<{ origen: string }>(
+      `SELECT origen::text AS origen FROM seguimiento.episodios_craving
+        WHERE id_usuario = $1 ORDER BY origen`,
+      [id],
+    );
+    const pendientes = await sql.query(
+      `SELECT 1 FROM seguimiento.consolidaciones_diario_pendientes
+        WHERE id_usuario = $1`,
+      [id],
+    );
+    const cola = await sql.query(
+      `SELECT fuentes::text AS fuentes, cardinality(ids_registro_origen) AS ids
+         FROM seguimiento.cola_recalculo WHERE id_usuario = $1`,
+      [id],
+    );
+    return {
+      alertas: alertas.rows.map((f) => f.origen),
+      pendientes: pendientes.rowCount,
+      cola: cola.rows,
+    };
+  }
+
+  it.each(['ANONIMIZACION', 'SUPRESION_TOTAL'] as const)(
+    '%s elimina las alertas del diario, conserva las demás y pide recalcular',
+    async (tipo) => {
+      const persona = await conAlertas();
+      const otra = await conAlertas();
+      expect((await derivados(persona)).alertas).toEqual(['CHAT', 'DIARIO']);
+
+      await ejecutar(await solicitud(persona, tipo));
+
+      expect(await derivados(persona)).toEqual({
+        alertas: ['CHAT'],
+        pendientes: 0,
+        cola: [{ fuentes: '{NUEVA_ENTRADA_DIARIO}', ids: 0 }],
+      });
+      expect(await derivados(otra)).toEqual({
+        alertas: ['CHAT', 'DIARIO'],
+        pendientes: 1,
+        cola: [],
+      });
+    },
+  );
+
+  it('no permite borrar una alerta del diario si la entrada sigue vigente', async () => {
+    const persona = await conAlertas();
+
+    await expect(
+      sql.query(
+        'DELETE FROM seguimiento.episodios_craving WHERE id_usuario = $1',
+        [persona.id],
+      ),
+    ).rejects.toMatchObject({ code: 'SG403' });
   });
 
   it('deja auditoría de la ejecución sin datos personales', async () => {

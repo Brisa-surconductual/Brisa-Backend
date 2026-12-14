@@ -57,6 +57,7 @@ describe('ConsultarDatosDiarioSeguimientoUseCase (RF-51)', () => {
       {
         id_entrada: 'e1',
         estado_emocional: 'NEUTRO',
+        version_catalogo_estado: 1,
         nivel_deseo_consumo: null,
         deseo_no_seguro: true,
         fecha_hora_registro: '2026-12-01T13:00:00.000Z',
@@ -158,6 +159,7 @@ describe('ConsultarDatosDiarioSeguimientoUseCase (RF-51)', () => {
       idUsuario: id,
       periodo: { inicio: null, fin: null },
       categorias: ['DATOS_ESTRUCTURADOS', 'METRICAS_ACTIVIDAD'],
+      idEntrada: null,
       auditoria: {
         idModulo: 'mod-seguim',
         idUsuario: id,
