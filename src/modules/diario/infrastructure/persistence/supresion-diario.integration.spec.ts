@@ -241,7 +241,6 @@ conPostgres('RF-157 supresión del diario con PostgreSQL', () => {
     expect(await rastro(persona)).toEqual([
       'diario.solicitudes_supresion',
       'seguimiento.cola_recalculo',
-      'seguimiento.recalculos_adherencia',
       'usuario.usuarios',
     ]);
     expect(await datosSolicitud(id)).toMatchObject({
@@ -270,7 +269,6 @@ conPostgres('RF-157 supresión del diario con PostgreSQL', () => {
     expect(await rastro(persona)).toEqual([
       'diario.solicitudes_supresion',
       'seguimiento.cola_recalculo',
-      'seguimiento.recalculos_adherencia',
       'usuario.usuarios',
     ]);
     expect(await estado(otra)).toEqual(intacto);

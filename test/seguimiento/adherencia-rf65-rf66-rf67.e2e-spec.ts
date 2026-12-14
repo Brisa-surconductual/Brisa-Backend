@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DiarioModule } from '../../src/modules/diario/diario.module';
 import { ProcesarMetricasDiarioUseCase } from '../../src/modules/diario/application/use-cases/procesar-metricas-diario.use-case';
-import { CalcularAdherenciaUseCase } from '../../src/modules/seguimiento/application/use-cases/calcular-adherencia.use-case';
+import { ProcesarRecalculoUseCase } from '../../src/modules/seguimiento/application/use-cases/procesar-recalculo.use-case';
 import { ConsultarAdherenciaGlobalUseCase } from '../../src/modules/seguimiento/application/use-cases/consultar-adherencia-global.use-case';
 import {
   diaColombia,
@@ -19,7 +19,7 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
   let propietario: PrismaService;
   let backend: PrismaService;
   let modulo: TestingModule;
-  let calcular: CalcularAdherenciaUseCase;
+  let motor: ProcesarRecalculoUseCase;
   const estudiante = randomUUID();
   const psicologia = randomUUID();
   const cronograma = randomUUID();
@@ -60,7 +60,7 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
       .overrideProvider(PrismaService)
       .useValue(backend)
       .compile();
-    calcular = modulo.get(CalcularAdherenciaUseCase);
+    motor = modulo.get(ProcesarRecalculoUseCase);
 
     const consentimiento = randomUUID();
     await propietario.$executeRaw`
@@ -102,6 +102,20 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
     },
   });
 
+  /** Da por cumplida la ventana de desduplicación y procesa el trabajo. */
+  async function calcular(): Promise<boolean> {
+    await propietario.$executeRaw`
+      UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE estado = 'PENDIENTE'`;
+    return motor.procesarSiguiente();
+  }
+
+  const fuentesPendientes = async () => {
+    const [fila] = await propietario.$queryRaw<{ fuentes: string[] }[]>`
+      SELECT fuentes::text[] FROM seguimiento.cola_recalculo
+      WHERE id_usuario = ${estudiante}::uuid AND estado = 'PENDIENTE'`;
+    return fila?.fuentes ?? [];
+  };
+
   async function crearCierre(): Promise<string> {
     const id = randomUUID();
     await propietario.$executeRaw`
@@ -125,7 +139,14 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
   }
 
   it('persiste el cálculo y conserva el último uso del diario cuando RF-51 no responde', async () => {
-    await expect(calcular.procesarSiguiente()).resolves.toBe(true);
+    // Asignar el cronograma guardó la fila y dejó su evento en la cola.
+    await expect(fuentesPendientes()).resolves.toEqual([
+      'RECALCULO_PROGRAMADO',
+    ]);
+    await expect(calcular()).resolves.toBe(true);
+    await expect(propietario.$queryRaw`
+      SELECT proximo_cierre FROM seguimiento.agenda_cierres WHERE id_usuario = ${estudiante}::uuid
+    `).resolves.toEqual([{ proximo_cierre: fecha(moverDia(hoy, 5)) }]);
     const definitiva = await propietario.adherencia_global.findUniqueOrThrow({
       where: unidad(cerrada),
     });
@@ -139,7 +160,7 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
     const chat = await crearCierre();
     await backend.$executeRaw`
       SELECT seguimiento.fn_encolar_recalculo(${estudiante}::uuid, 'NUEVA_SESION_CHAT', ${chat}::uuid, interval '0 seconds')`;
-    await expect(calcular.procesarSiguiente()).resolves.toBe(true);
+    await expect(calcular()).resolves.toBe(true);
     const pendiente = await propietario.estado_indicadores.findUniqueOrThrow({
       where: {
         id_usuario_indicador: {
@@ -169,10 +190,10 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
     await modulo
       .get(ProcesarMetricasDiarioUseCase)
       .execute(estudiante, [evento.id], 6);
-    const [fuente] = await propietario.$queryRaw<{ fuente: string }[]>`
-      SELECT fuente::text FROM seguimiento.recalculos_adherencia WHERE id_usuario = ${estudiante}::uuid`;
-    expect(fuente.fuente).toBe('NUEVA_ENTRADA_DIARIO');
-    await expect(calcular.procesarSiguiente()).resolves.toBe(true);
+    await expect(fuentesPendientes()).resolves.toContain(
+      'NUEVA_ENTRADA_DIARIO',
+    );
+    await expect(calcular()).resolves.toBe(true);
     const sesiones = await propietario.adherencia_sesiones.findUniqueOrThrow({
       where: unidad(abierta),
     });
@@ -221,7 +242,7 @@ conPostgres('Indicadores RF-65, RF-66 y RF-67 con PostgreSQL', () => {
     await propietario.$executeRaw`UPDATE cronograma.modulos_sistema SET activo = false WHERE codigo_modulo = 'SEGUIM'`;
     await backend.$executeRaw`
       SELECT seguimiento.fn_encolar_recalculo(${estudiante}::uuid, 'RECALCULO_PROGRAMADO', NULL, interval '0 seconds')`;
-    await expect(calcular.procesarSiguiente()).resolves.toBe(true);
+    await expect(calcular()).resolves.toBe(true);
     await expect(
       propietario.uso_diario.findUniqueOrThrow({ where: unidad(abierta) }),
     ).resolves.toEqual(uso);

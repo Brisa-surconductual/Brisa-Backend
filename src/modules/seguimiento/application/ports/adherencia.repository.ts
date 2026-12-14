@@ -31,12 +31,6 @@ export interface CalculoAdherencia {
   proximoCierre: Date | null;
 }
 
-export type CalcularAdherencia = (
-  idUsuario: string,
-  sesiones: SesionConsolidadaAdherencia[],
-  ahora: Date,
-) => Promise<CalculoAdherencia>;
-
 export interface ResultadoAdherenciaGlobal {
   codigo_indicador: 'RF-67';
   id_usuario: string;
@@ -52,7 +46,16 @@ export interface ResultadoAdherenciaGlobal {
 }
 
 export abstract class AdherenciaRepository {
-  abstract procesarSiguiente(calcular: CalcularAdherencia): Promise<boolean>;
+  abstract obtenerSesiones(
+    idUsuario: string,
+    ahora: Date,
+  ): Promise<SesionConsolidadaAdherencia[]>;
+  /** Persiste las unidades no definitivas; devuelve las que cambiaron. */
+  abstract guardar(
+    idUsuario: string,
+    ahora: Date,
+    calculo: CalculoAdherencia,
+  ): Promise<string[]>;
   abstract obtenerGlobal(
     idUsuario: string,
     idUnidad: string,

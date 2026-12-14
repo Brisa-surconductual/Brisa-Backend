@@ -13,4 +13,6 @@ export abstract class SeguimientoAgregadoPort implements FuenteVistaAgregada {
     idCohorte: string,
     consulta?: ConsultaFuenteAgregada,
   ): Promise<ResultadoSeguimientoAgregado>;
+  /** RF-78: vuelve a agregar las cohortes activas del participante. */
+  abstract refrescarPorParticipante(idParticipante: string): Promise<void>;
 }

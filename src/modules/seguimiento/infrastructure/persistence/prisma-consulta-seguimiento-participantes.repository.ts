@@ -90,8 +90,10 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
     return this.prisma.$queryRaw<ResumenParticipanteSeguimiento[]>`
       SELECT p.codigo_participante, a.indice::float8 AS adherencia,
         NULLIF(n.nivel, 'NO_CLASIFICABLE')::text AS nivel, t.tendencia::text,
-        d.dias, c.total AS unidades_cerradas, alertas.items AS alertas,
-        greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha) AS fecha
+        d.dias, c.total AS unidades_cerradas, alertas.items AS alertas, estados.items AS estados,
+        -- Un intento fallido no rejuvenece los valores: solo cuenta si no hay ninguno.
+        COALESCE(greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha),
+          estados.fecha) AS fecha
       FROM administrativo.fn_participantes_seguimiento(${codigos}::text[]) p
       LEFT JOIN LATERAL (
         SELECT indice, timestamp_calculo FROM seguimiento.adherencia_global
@@ -117,7 +119,17 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
         SELECT ${ALERTAS_JSON} AS items, max(a.fecha_alerta) AS fecha
         FROM seguimiento.v_alertas a WHERE a.id_usuario = p.id_usuario AND ${ES_ALERTA_ABIERTA}
       ) alertas
-      WHERE greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha) IS NOT NULL
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(jsonb_object_agg(e.indicador, jsonb_build_object(
+            'estado', e.estado, 'fecha_ultimo_calculo',
+            to_char(e.fecha_ultimo_calculo_exitoso AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))), '{}') AS items,
+          max(e.fecha_ultimo_intento) AS fecha
+        FROM seguimiento.estado_indicadores e
+        WHERE e.id_usuario = p.id_usuario
+          AND e.indicador IN ('ADHERENCIA_GLOBAL', 'USO_DIARIO', 'TENDENCIA_CONSUMO', 'NIVEL_PROGRESO')
+      ) estados
+      WHERE greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha,
+        estados.fecha) IS NOT NULL
       ORDER BY p.codigo_participante`;
   }
 }

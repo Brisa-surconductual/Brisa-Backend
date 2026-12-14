@@ -3,12 +3,14 @@ import { isUUID } from 'class-validator';
 import {
   ConsultaSeguimientoParticipantesPort,
   type AlertaSeguimiento,
+  type EstadosParticipanteSeguimiento,
 } from '../../../seguimiento/application/ports/consulta-seguimiento-participantes.port';
 import type { NivelSeguimiento } from '../../../seguimiento/application/ports/vista-cohorte.port';
 import {
   SeguimientoIndividualPort,
   type AlertaM05,
 } from '../../application/ports/seguimiento-individual.port';
+import type { EstadosIndicadores } from '../../domain/results/seguimiento-individual';
 import { NivelProgreso } from '../../domain/enums/nivel-progreso.enum';
 import type { EstadoResolucionAlerta } from '../../domain/enums/estado-resolucion-alerta.enum';
 
@@ -18,6 +20,15 @@ function nivel(valor: NivelSeguimiento | null): NivelProgreso | null {
 
 function fraccion(porcentaje: number | null): number | null {
   return porcentaje === null ? null : porcentaje / 100;
+}
+
+function estados(valores: EstadosParticipanteSeguimiento): EstadosIndicadores {
+  return {
+    tasa_adherencia: valores.ADHERENCIA_GLOBAL ?? null,
+    dias_con_registro: valores.USO_DIARIO ?? null,
+    tendencia_consumo: valores.TENDENCIA_CONSUMO ?? null,
+    nivel_progreso: valores.NIVEL_PROGRESO ?? null,
+  };
 }
 
 function estadoAlerta(alerta: AlertaSeguimiento): EstadoResolucionAlerta {
@@ -56,6 +67,7 @@ export class SeguimientoIndividualAdapter implements SeguimientoIndividualPort {
       tendencia_consumo: perfil.tendencia ?? ('NO_CALCULADA' as const),
       alertas_activas: perfil.alertas.map(proyectarAlerta),
       fecha_actualizacion: perfil.fecha.toISOString(),
+      estados_indicadores: estados(perfil.estados),
     };
   }
 
@@ -102,6 +114,7 @@ export class SeguimientoIndividualAdapter implements SeguimientoIndividualPort {
       codigo_participante: fila.codigo_participante,
       nivel_progreso: nivel(fila.nivel),
       tasa_adherencia: fraccion(fila.adherencia),
+      estados_indicadores: estados(fila.estados),
       alertas_activas: fila.alertas.map((alerta) => ({
         id_alerta: alerta.id_alerta,
         tipo_alerta: alerta.tipo_alerta,

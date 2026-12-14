@@ -13,7 +13,19 @@ export interface AlertasParticipanteSeguimiento {
   alertas: AlertaSeguimiento[];
   total: number;
 }
+export type IndicadorExpuesto =
+  'ADHERENCIA_GLOBAL' | 'USO_DIARIO' | 'TENDENCIA_CONSUMO' | 'NIVEL_PROGRESO';
+export type EstadosParticipanteSeguimiento = Partial<
+  Record<
+    IndicadorExpuesto,
+    {
+      estado: 'ACTUALIZADO' | 'CALCULANDO' | 'ERROR_CALCULO' | 'DESACTUALIZADO';
+      fecha_ultimo_calculo: string | null;
+    }
+  >
+>;
 export interface ResumenParticipanteSeguimiento {
+  estados: EstadosParticipanteSeguimiento;
   codigo_participante: string;
   adherencia: number | null;
   nivel: NivelSeguimiento | null;

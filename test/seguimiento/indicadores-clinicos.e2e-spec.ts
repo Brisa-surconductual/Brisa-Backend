@@ -2,12 +2,13 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CalcularIndicadoresClinicosUseCase } from '../../src/modules/seguimiento/application/use-cases/calcular-indicadores-clinicos.use-case';
+import { SesionesProgramadasPort } from '../../src/modules/seguimiento/application/ports/fuentes-adherencia.port';
+import { ProcesarRecalculoUseCase } from '../../src/modules/seguimiento/application/use-cases/procesar-recalculo.use-case';
 import {
   diaColombia,
   moverDia,
 } from '../../src/modules/seguimiento/domain/consumo/frecuencia-consumo.calculador';
-import { RecalcularIndicadoresClinicosCron } from '../../src/modules/seguimiento/infrastructure/cron/recalcular-indicadores-clinicos.cron';
+import { RecalculoCron } from '../../src/modules/seguimiento/infrastructure/cron/recalculo.cron';
 import { SeguimientoModule } from '../../src/modules/seguimiento/seguimiento.module';
 
 const urlPruebas = process.env.RF60_TEST_DATABASE_URL;
@@ -57,6 +58,11 @@ conPostgres('RF-60, RF-61, RF-62 y RF-64 con PostgreSQL', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(backend)
+      // Adherencia consulta a Chat, que este montaje no incluye.
+      .overrideProvider(SesionesProgramadasPort)
+      .useValue({
+        obtener: () => Promise.resolve({ unidades: [], cierresChat: [] }),
+      })
       .compile();
     const [documento] = await prisma.$queryRaw<{ id_consentimiento: string }[]>`
       INSERT INTO usuario.consentimientos (version_consentimiento, url_contenido, titulo)
@@ -152,7 +158,7 @@ conPostgres('RF-60, RF-61, RF-62 y RF-64 con PostgreSQL', () => {
     return sesion;
   }
 
-  it('integra cronograma, diario, chat, cron, estados y auditoría sin reclamar la cola general', async () => {
+  it('integra cronograma, diario, chat, cron, estados y una sola auditoría por el motor', async () => {
     const ultimoDiaAnterior = moverDia(hoy, -4);
     const primeroActual = moverDia(hoy, -3);
     const entrada = await escribir(
@@ -183,7 +189,9 @@ conPostgres('RF-60, RF-61, RF-62 y RF-64 con PostgreSQL', () => {
     const sesion = await responderChat(fecha(primeroActual, '12:00:00'));
     await prisma.$queryRaw`SELECT r_id_trabajo FROM seguimiento.fn_encolar_recalculo(${estudiante}::uuid, 'NUEVA_ENTRADA_DIARIO', ${entrada}::uuid, interval '0')`;
     await prisma.$queryRaw`SELECT r_id_trabajo FROM seguimiento.fn_encolar_recalculo(${estudiante}::uuid, 'NUEVA_SESION_CHAT', ${sesion}::uuid, interval '0')`;
-    await modulo.get(RecalcularIndicadoresClinicosCron).ejecutar();
+    await prisma.$executeRaw`
+      UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${estudiante}::uuid`;
+    await modulo.get(RecalculoCron).ejecutar();
 
     const [p] = await prisma.$queryRaw<object[]>`
       SELECT patron_hora_pico::text[], promedio_craving_hora_pico::float8, total_entradas_validas,
@@ -245,19 +253,18 @@ conPostgres('RF-60, RF-61, RF-62 y RF-64 con PostgreSQL', () => {
       total_entradas_excluidas: 2,
     });
     const [estado] = await prisma.$queryRaw<object[]>`
-      SELECT (SELECT count(*)::int FROM seguimiento.estado_indicadores WHERE id_usuario = ${estudiante}::uuid AND estado = 'ACTUALIZADO') AS indicadores,
+      SELECT (SELECT count(*)::int FROM seguimiento.estado_indicadores WHERE id_usuario = ${estudiante}::uuid AND estado = 'ACTUALIZADO'
+        AND indicador IN ('PATRONES_CRAVING', 'DISTRIBUCION_EMOCIONAL', 'CRAVING_UNIDAD', 'ASOCIACION_EMOCION_CRAVING')) AS indicadores,
         (SELECT count(*)::int FROM seguimiento.bitacora_recalculo WHERE id_usuario = ${estudiante}::uuid AND estado = 'EXITOSO') AS auditorias,
-        (SELECT estado::text FROM seguimiento.cola_recalculo WHERE id_usuario = ${estudiante}::uuid) AS cola_general,
-        (SELECT count(*)::int FROM seguimiento.recalculos_clinicos WHERE id_usuario = ${estudiante}::uuid) AS cola_clinica`;
+        (SELECT estado::text FROM seguimiento.cola_recalculo WHERE id_usuario = ${estudiante}::uuid) AS cola_general`;
     expect(estado).toEqual({
       indicadores: 4,
       auditorias: 1,
-      cola_general: 'PENDIENTE',
-      cola_clinica: 0,
+      cola_general: 'COMPLETADO',
     });
   }, 30_000);
 
-  it('revierte los indicadores cuando falla la bitácora y un reintento concurrente guarda una sola vez', async () => {
+  it('si un indicador no se puede guardar, persiste los demás y el reintento lo completa una sola vez', async () => {
     const id = randomUUID();
     await crearEstudiante(id);
     const entrada = await escribir(
@@ -268,39 +275,46 @@ conPostgres('RF-60, RF-61, RF-62 y RF-64 con PostgreSQL', () => {
     );
     await prisma.$queryRaw`SELECT r_id_trabajo FROM seguimiento.fn_encolar_recalculo(${id}::uuid, 'NUEVA_ENTRADA_DIARIO', ${entrada}::uuid, interval '0')`;
     await prisma.$executeRaw`
-      CREATE FUNCTION seguimiento.fn_fallar_bitacora_rf60_prueba() RETURNS trigger LANGUAGE plpgsql AS $$
+      CREATE FUNCTION seguimiento.fn_fallar_distribucion_rf60_prueba() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
-        IF NEW.estado = 'EXITOSO' THEN RAISE EXCEPTION 'Fallo de bitácora simulado'; END IF;
-        RETURN NEW;
+        RAISE EXCEPTION 'Fallo de guardado simulado';
       END;
       $$`;
     await prisma.$executeRaw`
-      CREATE TRIGGER trg_fallar_bitacora_rf60_prueba BEFORE INSERT ON seguimiento.bitacora_recalculo
-      FOR EACH ROW EXECUTE FUNCTION seguimiento.fn_fallar_bitacora_rf60_prueba()`;
-    const useCase = modulo.get(CalcularIndicadoresClinicosUseCase);
+      CREATE TRIGGER trg_fallar_distribucion_rf60_prueba BEFORE INSERT ON seguimiento.distribuciones_emocionales
+      FOR EACH STATEMENT EXECUTE FUNCTION seguimiento.fn_fallar_distribucion_rf60_prueba()`;
+    const motor = modulo.get(ProcesarRecalculoUseCase);
     try {
-      await expect(useCase.procesarSiguiente()).resolves.toBe(true);
+      await expect(motor.procesarSiguiente()).resolves.toBe(true);
     } finally {
-      await prisma.$executeRaw`DROP TRIGGER trg_fallar_bitacora_rf60_prueba ON seguimiento.bitacora_recalculo`;
-      await prisma.$executeRaw`DROP FUNCTION seguimiento.fn_fallar_bitacora_rf60_prueba()`;
+      await prisma.$executeRaw`DROP TRIGGER trg_fallar_distribucion_rf60_prueba ON seguimiento.distribuciones_emocionales`;
+      await prisma.$executeRaw`DROP FUNCTION seguimiento.fn_fallar_distribucion_rf60_prueba()`;
     }
     const [fallo] = await prisma.$queryRaw<object[]>`
       SELECT (SELECT count(*)::int FROM seguimiento.patrones_craving WHERE id_usuario = ${id}::uuid) AS patrones,
-        (SELECT intentos FROM seguimiento.recalculos_clinicos WHERE id_usuario = ${id}::uuid) AS intentos,
-        (SELECT count(*)::int FROM seguimiento.bitacora_recalculo WHERE id_usuario = ${id}::uuid AND estado = 'FALLIDO') AS fallidos`;
-    expect(fallo).toEqual({ patrones: 0, intentos: 1, fallidos: 1 });
-    await prisma.$executeRaw`UPDATE seguimiento.recalculos_clinicos SET disponible_desde = now() WHERE id_usuario = ${id}::uuid`;
+        (SELECT estado::text FROM seguimiento.estado_indicadores
+          WHERE id_usuario = ${id}::uuid AND indicador = 'DISTRIBUCION_EMOCIONAL') AS distribucion,
+        (SELECT estado::text FROM seguimiento.cola_recalculo WHERE id_usuario = ${id}::uuid) AS trabajo,
+        (SELECT estado::text FROM seguimiento.bitacora_recalculo WHERE id_usuario = ${id}::uuid) AS bitacora`;
+    expect(fallo).toEqual({
+      patrones: 1,
+      distribucion: 'ERROR_CALCULO',
+      trabajo: 'ERROR_REINTENTO',
+      bitacora: 'PARCIAL',
+    });
+    await prisma.$executeRaw`UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${id}::uuid`;
     expect(
       (
         await Promise.all([
-          useCase.procesarSiguiente(),
-          useCase.procesarSiguiente(),
+          motor.procesarSiguiente(),
+          motor.procesarSiguiente(),
         ])
       ).sort(),
     ).toEqual([false, true]);
     const [exito] = await prisma.$queryRaw<object[]>`
-      SELECT (SELECT causa::text FROM seguimiento.patrones_craving WHERE id_usuario = ${id}::uuid) AS causa,
+      SELECT (SELECT estado::text FROM seguimiento.estado_indicadores
+          WHERE id_usuario = ${id}::uuid AND indicador = 'DISTRIBUCION_EMOCIONAL') AS distribucion,
         (SELECT count(*)::int FROM seguimiento.bitacora_recalculo WHERE id_usuario = ${id}::uuid AND estado = 'EXITOSO') AS exitosos`;
-    expect(exito).toEqual({ causa: 'DATOS_INSUFICIENTES', exitosos: 1 });
+    expect(exito).toEqual({ distribucion: 'ACTUALIZADO', exitosos: 1 });
   }, 30_000);
 });
