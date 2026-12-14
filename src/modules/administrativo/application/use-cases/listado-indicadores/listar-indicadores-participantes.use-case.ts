@@ -157,6 +157,10 @@ export class ListarIndicadoresParticipantesUseCase {
               tipos_alerta_activa: [
                 ...new Set(noAtendidas.map((alerta) => alerta.tipo_alerta)),
               ],
+              estado_adherencia:
+                indicadores?.estados_indicadores?.tasa_adherencia ?? null,
+              estado_nivel:
+                indicadores?.estados_indicadores?.nivel_progreso ?? null,
             };
           },
         );

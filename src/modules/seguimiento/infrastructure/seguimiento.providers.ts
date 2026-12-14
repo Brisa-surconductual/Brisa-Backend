@@ -1,12 +1,12 @@
+import { ColaRecalculoRepository } from '../application/ports/cola-recalculo.repository';
+import { PrismaColaRecalculoRepository } from './persistence/prisma-cola-recalculo.repository';
 import { ConsumoRepository } from '../application/ports/consumo.repository';
 import { VistaCohortePort } from '../application/ports/vista-cohorte.port';
 import { ConsultaSeguimientoParticipantesPort } from '../application/ports/consulta-seguimiento-participantes.port';
 import { IndicadoresClinicosRepository } from '../application/ports/indicadores-clinicos.repository';
 import { ParametrosVigentesPort } from '../application/ports/parametros-vigentes.port';
 import { ParametrosSeguimientoRepository } from '../domain/repositories/parametros-seguimiento.repository';
-import { RecalcularConsumoCron } from './cron/recalcular-consumo.cron';
-import { RecalcularIndicadoresClinicosCron } from './cron/recalcular-indicadores-clinicos.cron';
-import { RecalcularAdherenciaCron } from './cron/recalcular-adherencia.cron';
+import { RecalculoCron } from './cron/recalculo.cron';
 import { ActualizarVistaCohorteCron } from './cron/actualizar-vista-cohorte.cron';
 import { PrismaVistaCohorteRepository } from './persistence/prisma-vista-cohorte.repository';
 import { PrismaConsultaSeguimientoParticipantesRepository } from './persistence/prisma-consulta-seguimiento-participantes.repository';
@@ -38,6 +38,7 @@ import { VariableRegistradaListener } from './messaging/variable-registrada.list
 import { PrismaConsolidacionChatRepository } from './persistence/prisma-consolidacion-chat.repository';
 
 export const SeguimientoInfrastructureProviders = [
+  { provide: ColaRecalculoRepository, useClass: PrismaColaRecalculoRepository },
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
   {
     provide: IndicadoresClinicosRepository,
@@ -76,10 +77,8 @@ export const SeguimientoInfrastructureProviders = [
     provide: ParametrosVigentesPort,
     useExisting: PrismaParametrosSeguimientoRepository,
   },
-  RecalcularConsumoCron,
-  RecalcularIndicadoresClinicosCron,
+  RecalculoCron,
   ActualizarVistaCohorteCron,
-  RecalcularAdherenciaCron,
   BarridoSesionesChatCron,
   ConsolidarEntradasDiarioCron,
   SesionFinalizadaListener,

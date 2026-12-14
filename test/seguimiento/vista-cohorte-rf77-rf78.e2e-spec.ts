@@ -1,3 +1,6 @@
+import { DiarioModule } from '../../src/modules/diario/diario.module';
+import { ProcesarMetricasDiarioUseCase } from '../../src/modules/diario/application/use-cases/procesar-metricas-diario.use-case';
+import { ProcesarRecalculoUseCase } from '../../src/modules/seguimiento/application/use-cases/procesar-recalculo.use-case';
 import type { INestApplication } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -7,6 +10,7 @@ import request from 'supertest';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdministrativoModule } from '../../src/modules/administrativo/administrativo.module';
 import { SeguimientoIndividualPort } from '../../src/modules/administrativo/application/ports/seguimiento-individual.port';
+import { SesionesProgramadasPort } from '../../src/modules/seguimiento/application/ports/fuentes-adherencia.port';
 import { VistaCohortePort } from '../../src/modules/seguimiento/application/ports/vista-cohorte.port';
 import {
   diaColombia,
@@ -68,10 +72,25 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
       imports: [
         EventEmitterModule.forRoot({ global: true }),
         AdministrativoModule,
+        DiarioModule,
       ],
     })
       .overrideProvider(PrismaService)
       .useValue(backend)
+      // Adherencia consulta a Chat, que este montaje no incluye.
+      .overrideProvider(SesionesProgramadasPort)
+      .useValue({
+        obtener: () =>
+          Promise.resolve({
+            unidades: unidades.map((id_unidad_temporal, i) => ({
+              id_unidad_temporal,
+              inicio: moverDia(inicio, 7 * i),
+              fin: moverDia(inicio, 7 * i + 6),
+              publicada: false,
+            })),
+            cierresChat: [],
+          }),
+      })
       .compile();
     app = modulo.createNestApplication({ logger: false });
     app.use(cookieParser());
@@ -379,5 +398,208 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
     await expect(
       individual.obtenerAlertasActivasLote([codigo]),
     ).resolves.toEqual([]);
+  });
+
+  /** Segunda cohorte activa con su propio cronograma y una fotografía previa. */
+  async function crearOtraCohorte() {
+    const id = randomUUID();
+    const otroCronograma = randomUUID();
+    await propietario.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma)
+      VALUES (${otroCronograma}::uuid, ${'Cronograma RF-78 ' + otroCronograma})`;
+    await propietario.$executeRaw`
+      INSERT INTO cronograma.unidades_temporales
+        (id_unidad_temporal, id_cronograma, nombre_unidad, orden_unidad, fecha_inicio, fecha_fin)
+      VALUES (${randomUUID()}::uuid, ${otroCronograma}::uuid, 'Unidad 1', 1, ${inicio}::date, ${moverDia(inicio, 6)}::date)`;
+    await propietario.$executeRaw`
+      UPDATE cronograma.cronogramas SET estado = 'ACTIVO', fecha_activacion = now()
+      WHERE id_cronograma = ${otroCronograma}::uuid`;
+    await propietario.$executeRaw`
+      INSERT INTO administrativo.cohortes
+        (id_cohorte, nombre_cohorte, fecha_inicio_programa, fecha_fin_programa, id_cronograma, estado, creado_por)
+      VALUES (${id}::uuid, ${'Cohorte RF-78 ' + id}, ${inicio}::date, ${moverDia(inicio, 20)}::date,
+        ${otroCronograma}::uuid, 'ACTIVA', ${admin.id}::uuid)`;
+    await propietario.$executeRaw`SELECT seguimiento.fn_actualizar_vista_cohorte(${id}::uuid)`;
+    const otraCohorte = async () => {
+      const [fila] = await propietario.$queryRaw<{ fecha: Date }[]>`
+        SELECT max(timestamp_calculo) AS fecha FROM seguimiento.vista_cohorte WHERE id_cohorte = ${id}::uuid`;
+      return fila.fecha;
+    };
+    const inicial = await otraCohorte();
+    return { otraCohorte, fechaOtra: () => Promise.resolve(inicial) };
+  }
+
+  it('atender una alerta y un evento del estudiante refrescan al momento solo su cohorte', async () => {
+    const { otraCohorte, fechaOtra } = await crearOtraCohorte();
+    const foto = async () => {
+      const [fila] = await propietario.$queryRaw<
+        { pendientes: number; fecha: Date }[]
+      >`
+        SELECT (alertas_pendientes->>'CRAVING_ELEVADO')::int AS pendientes, timestamp_calculo AS fecha
+        FROM seguimiento.vista_cohorte
+        WHERE id_cohorte = ${cohorte}::uuid AND id_unidad_temporal IS NULL AND modalidad IS NULL`;
+      return fila;
+    };
+    const antes = await foto();
+    expect(antes.pendientes).toBe(1);
+
+    const servidor = app.getHttpServer() as Parameters<typeof request>[0];
+    await request(servidor)
+      .post(`/admin/alertas/${alerta}/atender`)
+      .set('Cookie', admin.cookie)
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ motivo: 'Se contactó al participante.' })
+      .expect(200);
+
+    const atendida = await foto();
+    expect(atendida.pendientes).toBe(0);
+    expect(atendida.fecha.getTime()).toBeGreaterThan(antes.fecha.getTime());
+
+    // Un SOS del estudiante recorre la cola, la tabla y el motor.
+    await backend.$executeRaw`
+      SELECT seguimiento.fn_encolar_recalculo(${grupal.id}::uuid, 'SOS_ACTIVADO', NULL, interval '0')`;
+    await propietario.$executeRaw`
+      UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${grupal.id}::uuid`;
+    await expect(
+      app.get(ProcesarRecalculoUseCase).procesarSiguiente(),
+    ).resolves.toBe(true);
+    expect((await foto()).fecha.getTime()).toBeGreaterThan(
+      atendida.fecha.getTime(),
+    );
+
+    // Nada de lo anterior tocó la fotografía de la otra cohorte.
+    await expect(fechaOtra()).resolves.toEqual(await otraCohorte());
+
+    const vista = app.get(VistaCohortePort);
+    // Quien no participa activamente en una cohorte no refresca nada.
+    await expect(vista.actualizarPorUsuario(pendiente.id)).resolves.toBe(0);
+    await expect(
+      Promise.all([
+        vista.actualizarPorUsuario(grupal.id),
+        vista.actualizarPorUsuario(personalizada.id),
+      ]),
+    ).resolves.toHaveLength(2);
+  });
+
+  it('RF-77: un indicador en error sin valores previos se expone con su estado', async () => {
+    const nuevo = await crearActorConSesion(
+      app,
+      propietario,
+      'ESTUDIANTE',
+      'RF-78',
+    );
+    await propietario.$executeRaw`
+      INSERT INTO administrativo.cohorte_participantes (id_cohorte, id_usuario, estado, actualizado_por)
+      VALUES (${cohorte}::uuid, ${nuevo.id}::uuid, 'PENDIENTE_VALIDACION', ${admin.id}::uuid)`;
+    const [{ codigo_participante: codigo }] = await propietario.$queryRaw<
+      { codigo_participante: string }[]
+    >`SELECT codigo_participante FROM administrativo.seudonimos_participante WHERE id_usuario = ${nuevo.id}::uuid`;
+    await backend.$executeRaw`
+      SELECT seguimiento.fn_marcar_indicadores(${nuevo.id}::uuid,
+        ARRAY['ADHERENCIA_GLOBAL']::seguimiento.indicador_enum[], 'ERROR_CALCULO', 'FALLO_CALCULO')`;
+    const individual = app.get(SeguimientoIndividualPort);
+    const estados = {
+      tasa_adherencia: {
+        estado: 'ERROR_CALCULO',
+        fecha_ultimo_calculo: null,
+      },
+      dias_con_registro: null,
+      tendencia_consumo: null,
+      nivel_progreso: null,
+    };
+
+    await expect(
+      individual.obtenerPerfilSeguimiento(codigo),
+    ).resolves.toMatchObject({
+      indicadores_adherencia: { tasa_adherencia: null },
+      estados_indicadores: estados,
+    });
+    await expect(
+      individual.obtenerIndicadoresLote([codigo]),
+    ).resolves.toMatchObject([{ estados_indicadores: estados }]);
+  });
+
+  it('recorrido: escribir en el diario cambia ficha y cohorte, y sin datos nuevos los valores se repiten (RF-80)', async () => {
+    const motor = app.get(ProcesarRecalculoUseCase);
+    const individual = app.get(SeguimientoIndividualPort);
+    const procesar = async () => {
+      await propietario.$executeRaw`
+        UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${grupal.id}::uuid`;
+      while (await motor.procesarSiguiente());
+    };
+    const valores = async () => {
+      const ficha = await individual.obtenerPerfilSeguimiento(codigoGrupal);
+      const cohortes = await propietario.$queryRaw<Record<string, unknown>[]>`
+        SELECT to_jsonb(v) - 'id_vista' - 'timestamp_calculo' - 'referencia_datos_fuente' - 'fecha_actualizacion' AS fila
+        FROM seguimiento.vista_cohorte v WHERE id_cohorte = ${cohorte}::uuid
+        ORDER BY id_unidad_temporal NULLS FIRST, modalidad NULLS FIRST`;
+      return {
+        adherencia: ficha?.indicadores_adherencia,
+        progreso: ficha?.indicadores_progreso,
+        tendencia: ficha?.tendencia_consumo,
+        cohortes,
+      };
+    };
+    const fotografia = async () => {
+      const [fila] = await propietario.$queryRaw<{ fecha: Date }[]>`
+        SELECT max(timestamp_calculo) AS fecha FROM seguimiento.vista_cohorte
+        WHERE id_cohorte = ${cohorte}::uuid`;
+      return fila.fecha.getTime();
+    };
+    // El diario exige un consentimiento vigente.
+    const consentimiento = randomUUID();
+    await propietario.$executeRaw`
+      INSERT INTO usuario.consentimientos (id_consentimiento, version_consentimiento, url_contenido, titulo)
+      VALUES (${consentimiento}::uuid, ${consentimiento.slice(0, 18)}, 'https://example.invalid/consentimiento', 'Consentimiento del recorrido')`;
+    await propietario.$executeRaw`
+      UPDATE usuario.usuarios SET id_consentimiento = ${consentimiento}::uuid WHERE id_usuario = ${grupal.id}::uuid`;
+    await procesar();
+    const antes = await valores();
+    const fechaAntes = await fotografia();
+
+    const [entrada] = await backend.$queryRaw<{ id_entrada: string }[]>`
+      SELECT id_entrada::text FROM diario.registrar_entrada(${grupal.id}::uuid, 'Entrada del recorrido',
+        'NEUTRO'::varchar, 2::smallint, false, NULL::uuid, NULL::integer)`;
+    // En producción lo ejecuta el worker de métricas del diario.
+    const [evento] = await propietario.$queryRaw<{ id: string }[]>`
+      SELECT id_evento::text AS id FROM diario.eventos_entrada WHERE id_entrada = ${entrada.id_entrada}::uuid`;
+    await app
+      .get(ProcesarMetricasDiarioUseCase)
+      .execute(grupal.id, [evento.id], 6);
+    await procesar();
+
+    const despues = await valores();
+    expect(despues.adherencia?.dias_con_registro ?? 0).toBeGreaterThan(
+      antes.adherencia?.dias_con_registro ?? 0,
+    );
+    expect(await fotografia()).toBeGreaterThan(fechaAntes);
+
+    await backend.$executeRaw`
+      SELECT seguimiento.fn_encolar_recalculo(${grupal.id}::uuid, 'RECALCULO_PROGRAMADO', NULL, interval '0')`;
+    await procesar();
+    await expect(valores()).resolves.toEqual(despues);
+  });
+
+  it('en una ráfaga de la misma cohorte solo refresca el último trabajo', async () => {
+    const vista = app.get(VistaCohortePort);
+    await propietario.$executeRaw`DELETE FROM seguimiento.cola_recalculo`;
+    await expect(
+      vista.actualizarPorUsuario(grupal.id),
+    ).resolves.toBeGreaterThan(0);
+    await backend.$executeRaw`
+      SELECT seguimiento.fn_encolar_recalculo(${personalizada.id}::uuid, 'SOS_ACTIVADO', NULL, interval '0')`;
+
+    await expect(vista.actualizarPorUsuario(grupal.id)).resolves.toBe(0);
+    // Con la fotografía vieja se refresca aunque queden trabajos en espera.
+    await propietario.$executeRaw`
+      UPDATE seguimiento.vista_cohorte SET timestamp_calculo = now() - interval '6 seconds'
+      WHERE id_cohorte = ${cohorte}::uuid`;
+    await expect(
+      vista.actualizarPorUsuario(grupal.id),
+    ).resolves.toBeGreaterThan(0);
+    // El último de la ráfaga siempre refresca.
+    await expect(
+      vista.actualizarPorUsuario(personalizada.id),
+    ).resolves.toBeGreaterThan(0);
   });
 });

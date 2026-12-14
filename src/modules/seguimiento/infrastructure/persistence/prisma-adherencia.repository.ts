@@ -1,32 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import {
   AdherenciaRepository,
-  type CalcularAdherencia,
+  type CalculoAdherencia,
   type ResultadoAdherenciaGlobal,
   type SesionConsolidadaAdherencia,
 } from '../../application/ports/adherencia.repository';
-import {
-  guardarAdherencia,
-  marcarAdherencia,
-  type FuenteAdherencia,
-} from './guardar-adherencia';
-
-interface TrabajoAdherencia {
-  id_usuario: string;
-  fuente: FuenteAdherencia;
-  revision: bigint;
-  intentos: number;
-}
-
-function reintentarEn(ahora: Date, intentos: number): Date {
-  return new Date(ahora.getTime() + 1000 * Math.min(300, 2 ** (intentos + 1)));
-}
+import { configuracionRecalculo } from '../../application/services/configuracion-recalculo';
+import { guardarAdherencia } from './guardar-adherencia';
 
 @Injectable()
 export class PrismaAdherenciaRepository implements AdherenciaRepository {
-  private readonly logger = new Logger(PrismaAdherenciaRepository.name);
-
   constructor(private readonly prisma: PrismaService) {}
 
   async obtenerGlobal(
@@ -68,76 +52,25 @@ export class PrismaAdherenciaRepository implements AdherenciaRepository {
     };
   }
 
-  async procesarSiguiente(calcular: CalcularAdherencia): Promise<boolean> {
-    let trabajo: TrabajoAdherencia | undefined;
-    try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          [trabajo] = await tx.$queryRaw<TrabajoAdherencia[]>`
-          SELECT id_usuario, fuente::text, revision, intentos
-          FROM seguimiento.recalculos_adherencia WHERE disponible_desde <= now()
-          ORDER BY disponible_desde, id_usuario LIMIT 1 FOR UPDATE SKIP LOCKED`;
-          if (!trabajo) return false;
-          const id = trabajo.id_usuario;
-          const ahora = new Date();
-          const sesiones = await tx.$queryRaw<SesionConsolidadaAdherencia[]>`
-          SELECT id_sesion, id_unidad_temporal
-          FROM seguimiento.sesiones_chat
-          WHERE id_usuario = ${id}::uuid AND tipo_sesion = 'REGULAR'
-            AND estado_cierre = 'COMPLETADA' AND fecha_fin <= ${ahora}`;
-          const calculo = await calcular(id, sesiones, ahora);
-          await guardarAdherencia(tx, id, ahora, trabajo.fuente, calculo);
-
-          const siguiente = calculo.reintentar
-            ? reintentarEn(ahora, trabajo.intentos)
-            : calculo.proximoCierre;
-          if (siguiente) {
-            const fuente = calculo.reintentar
-              ? trabajo.fuente
-              : 'CIERRE_UNIDAD';
-            const intentos = calculo.reintentar
-              ? Math.min(trabajo.intentos + 1, 9)
-              : 0;
-            await tx.$executeRaw`
-            UPDATE seguimiento.recalculos_adherencia SET disponible_desde = ${siguiente},
-              fuente = ${fuente}::seguimiento.fuente_evento_enum, intentos = ${intentos}
-            WHERE id_usuario = ${id}::uuid`;
-          } else {
-            await tx.$executeRaw`DELETE FROM seguimiento.recalculos_adherencia WHERE id_usuario = ${id}::uuid`;
-          }
-          return true;
-        },
-        { timeout: 30_000 },
-      );
-    } catch (cause) {
-      if (!trabajo) throw cause;
-      await this.aplazar(trabajo);
-      this.logger.warn(
-        'No se pudo calcular la adherencia. Se programó un reintento.',
-      );
-      return true;
-    }
+  obtenerSesiones(
+    id: string,
+    ahora: Date,
+  ): Promise<SesionConsolidadaAdherencia[]> {
+    return this.prisma.$queryRaw<SesionConsolidadaAdherencia[]>`
+      SELECT id_sesion, id_unidad_temporal
+      FROM seguimiento.sesiones_chat
+      WHERE id_usuario = ${id}::uuid AND tipo_sesion = 'REGULAR'
+        AND estado_cierre = 'COMPLETADA' AND fecha_fin <= ${ahora}`;
   }
 
-  private async aplazar(trabajo: TrabajoAdherencia): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const id = trabajo.id_usuario;
-      const siguiente = reintentarEn(new Date(), trabajo.intentos);
-      const actualizado = await tx.$executeRaw`
-        UPDATE seguimiento.recalculos_adherencia SET disponible_desde = ${siguiente},
-          intentos = LEAST(intentos + 1, 9) WHERE id_usuario = ${id}::uuid AND revision = ${trabajo.revision}`;
-      if (actualizado === 0) return;
-      const motivo = 'No se pudo calcular la adherencia.';
-      for (const indicador of [
-        'ADHERENCIA_SESIONES',
-        'USO_DIARIO',
-        'ADHERENCIA_GLOBAL',
-      ] as const)
-        await marcarAdherencia(tx, id, indicador, 'ERROR_CALCULO', motivo);
-      await tx.$executeRaw`
-        SELECT seguimiento.fn_registrar_bitacora('RECALCULO', ${id}::uuid,
-          ${trabajo.fuente}::seguimiento.fuente_evento_enum, NULL,
-          '[{"indicador":"ADHERENCIA_GLOBAL"}]'::jsonb, 'FALLIDO', 0, ${motivo}::text, true)`;
-    });
+  guardar(
+    id: string,
+    ahora: Date,
+    calculo: CalculoAdherencia,
+  ): Promise<string[]> {
+    return this.prisma.$transaction(
+      (tx) => guardarAdherencia(tx, id, ahora, calculo),
+      { timeout: configuracionRecalculo().timeoutMs },
+    );
   }
 }

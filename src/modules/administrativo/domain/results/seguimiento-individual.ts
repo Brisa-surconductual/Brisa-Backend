@@ -13,6 +13,20 @@ export interface AlertaResuelta {
   fecha_resolucion: string | null;
 }
 
+/** RF-56: situación del último cálculo de un indicador. */
+export interface EstadoCalculoIndicador {
+  estado: 'ACTUALIZADO' | 'CALCULANDO' | 'ERROR_CALCULO' | 'DESACTUALIZADO';
+  fecha_ultimo_calculo: string | null;
+}
+
+/** null: M05 nunca ha calculado ese indicador para el participante. */
+export interface EstadosIndicadores {
+  tasa_adherencia: EstadoCalculoIndicador | null;
+  dias_con_registro: EstadoCalculoIndicador | null;
+  tendencia_consumo: EstadoCalculoIndicador | null;
+  nivel_progreso: EstadoCalculoIndicador | null;
+}
+
 export interface IndicadoresAdherencia {
   tasa_adherencia: number | null;
   dias_con_registro: number | null;

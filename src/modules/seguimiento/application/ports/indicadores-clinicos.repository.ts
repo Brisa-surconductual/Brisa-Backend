@@ -32,12 +32,31 @@ export interface CalculoIndicadoresClinicos {
   umbral: number;
 }
 
+/** Cada indicador se guarda por separado para que un fallo no arrastre al resto (RF-56). */
 export abstract class IndicadoresClinicosRepository {
-  abstract procesarSiguiente(
-    calcular: (
-      idUsuario: string,
-      datos: DatosClinicos,
-      ahora: Date,
-    ) => Promise<CalculoIndicadoresClinicos>,
-  ): Promise<boolean>;
+  abstract leerDatos(idUsuario: string): Promise<DatosClinicos>;
+  abstract guardarPatrones(
+    idUsuario: string,
+    ahora: Date,
+    patrones: CalculoIndicadoresClinicos['patrones'],
+    minimo: number,
+  ): Promise<void>;
+  abstract guardarDistribuciones(
+    idUsuario: string,
+    ahora: Date,
+    agrupacion: AgrupacionEmocional,
+    distribuciones: CalculoIndicadoresClinicos['distribuciones'],
+  ): Promise<void>;
+  abstract guardarCravingPorUnidad(
+    idUsuario: string,
+    ahora: Date,
+    filas: CalculoIndicadoresClinicos['cravingPorUnidad'],
+    umbral: number,
+  ): Promise<void>;
+  abstract guardarAsociacion(
+    idUsuario: string,
+    ahora: Date,
+    asociacion: CalculoIndicadoresClinicos['asociacion'],
+    minimo: number,
+  ): Promise<void>;
 }

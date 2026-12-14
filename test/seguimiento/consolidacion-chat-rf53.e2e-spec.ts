@@ -282,15 +282,10 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
     await expect(registro(sesion.id_sesion)).resolves.toEqual([
       { estado_cierre: 'ABANDONADA', total_variables: 1 },
     ]);
-    const valores: number[] = [];
-    const consumo = new PrismaConsumoRepository(prisma);
-    await owner.$executeRaw`DELETE FROM seguimiento.recalculos_consumo WHERE id_usuario <> ${sesion.id_usuario}::uuid`;
-    await owner.$executeRaw`UPDATE seguimiento.recalculos_consumo SET disponible_desde = now()`;
-    await consumo.procesarSiguiente((_id, reportes) => {
-      valores.push(...reportes.map((reporte) => reporte.valor));
-      return Promise.reject(new Error('solo se inspeccionan los reportes'));
-    });
-    expect(valores).toEqual([6]);
+    const reportes = await new PrismaConsumoRepository(prisma).obtenerReportes(
+      sesion.id_usuario,
+    );
+    expect(reportes.map((reporte) => reporte.valor)).toEqual([6]);
   });
 
   it('consolida una vez ante reenvíos concurrentes y conserva las fechas e identidades correctas', async () => {

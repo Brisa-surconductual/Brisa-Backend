@@ -137,6 +137,8 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           alertas_activas: 1,
           alertas_atendidas: 1,
           tipos_alerta_activa: ['INACTIVIDAD'],
+          estado_adherencia: null,
+          estado_nivel: null,
         },
         {
           codigo_participante: 'P-BBBBBBBB',
@@ -145,6 +147,8 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           alertas_activas: 0,
           alertas_atendidas: 0,
           tipos_alerta_activa: [],
+          estado_adherencia: null,
+          estado_nivel: null,
         },
         {
           codigo_participante: 'P-CCCCCCCC',
@@ -153,6 +157,8 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           alertas_activas: 0,
           alertas_atendidas: 0,
           tipos_alerta_activa: [],
+          estado_adherencia: null,
+          estado_nivel: null,
         },
       ],
       total: 3,
@@ -197,6 +203,31 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
     expect(insertar.mock.calls[0][0]).toBe(tx);
   });
 
+  it('entrega el estado de cálculo de cada indicador, o null si no existe', async () => {
+    const lote = loteM05();
+    lote[0].estados_indicadores = {
+      tasa_adherencia: {
+        estado: 'ERROR_CALCULO',
+        fecha_ultimo_calculo: '2026-11-20T10:00:00.000Z',
+      },
+      nivel_progreso: null,
+      dias_con_registro: null,
+      tendencia_consumo: null,
+    };
+    obtenerIndicadoresLote.mockResolvedValue(lote);
+
+    const r = await useCase.execute(ctx, COHORTE, consulta());
+
+    expect(r.items[0]).toMatchObject({
+      estado_adherencia: {
+        estado: 'ERROR_CALCULO',
+        fecha_ultimo_calculo: '2026-11-20T10:00:00.000Z',
+      },
+      estado_nivel: null,
+    });
+    expect(r.items[1]).toMatchObject({ estado_adherencia: null });
+  });
+
   it('filtra, ordena y pagina en el back; con_alertas usa las no atendidas', async () => {
     const r = await useCase.execute(
       ctx,
@@ -229,6 +260,8 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
       'alertas_activas',
       'alertas_atendidas',
       'codigo_participante',
+      'estado_adherencia',
+      'estado_nivel',
       'nivel_progreso',
       'tasa_adherencia',
       'tipos_alerta_activa',

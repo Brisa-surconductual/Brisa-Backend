@@ -4,12 +4,21 @@ import {
   AdherenciaSesionesCalculador,
   PESOS_ADHERENCIA_POR_DEFECTO,
   UsoDiarioCalculador,
+  VERSION_ADHERENCIA,
+  VERSION_DIARIO,
+  VERSION_SESIONES,
   type ComponentesAdherencia,
 } from '../../domain/adherencia/adherencia.calculadores';
 import {
   diaColombia,
   moverDia,
 } from '../../domain/consumo/frecuencia-consumo.calculador';
+import type {
+  CalculadorIndicadores,
+  Indicador,
+  ResultadoCalculo,
+  ResultadoIndicador,
+} from '../ports/calculador-indicadores';
 import {
   AdherenciaRepository,
   type AdherenciaUnidad,
@@ -25,7 +34,7 @@ import {
 import { ParametrosVigentesPort } from '../ports/parametros-vigentes.port';
 
 @Injectable()
-export class CalcularAdherenciaUseCase {
+export class CalcularAdherenciaUseCase implements CalculadorIndicadores {
   private readonly logger = new Logger(CalcularAdherenciaUseCase.name);
 
   constructor(
@@ -37,13 +46,50 @@ export class CalcularAdherenciaUseCase {
     private readonly parametros: ParametrosVigentesPort,
   ) {}
 
-  procesarSiguiente(): Promise<boolean> {
-    return this.repositorio.procesarSiguiente((id, sesiones, ahora) =>
-      this.calcular(id, sesiones, ahora),
-    );
-  }
+  readonly indicadores = [
+    'ADHERENCIA_SESIONES',
+    'USO_DIARIO',
+    'ADHERENCIA_GLOBAL',
+  ] as const;
 
   async calcular(
+    idUsuario: string,
+    solicitados: Indicador[],
+    ahora: Date,
+  ): Promise<ResultadoCalculo> {
+    const sesiones = await this.repositorio.obtenerSesiones(idUsuario, ahora);
+    const calculo = await this.derivar(idUsuario, sesiones, ahora);
+    const unidades = await this.repositorio.guardar(idUsuario, ahora, calculo);
+    const detalle: Partial<Record<Indicador, ResultadoIndicador>> = {
+      ADHERENCIA_SESIONES: {
+        indicador: 'ADHERENCIA_SESIONES',
+        estado: calculo.chatPendiente ? 'DESACTUALIZADO' : 'ACTUALIZADO',
+        version: VERSION_SESIONES,
+        evidencia: { pendiente: calculo.chatPendiente },
+      },
+      USO_DIARIO: {
+        indicador: 'USO_DIARIO',
+        estado: calculo.diarioDesactualizado ? 'DESACTUALIZADO' : 'ACTUALIZADO',
+        version: VERSION_DIARIO,
+      },
+      ADHERENCIA_GLOBAL: {
+        indicador: 'ADHERENCIA_GLOBAL',
+        estado:
+          calculo.chatPendiente || calculo.reintentar
+            ? 'DESACTUALIZADO'
+            : 'ACTUALIZADO',
+        version: VERSION_ADHERENCIA,
+        evidencia: { unidades },
+      },
+    };
+    return {
+      indicadores: solicitados.flatMap((i) => detalle[i] ?? []),
+      proximoCierre: calculo.proximoCierre,
+      reintentar: calculo.reintentar,
+    };
+  }
+
+  private async derivar(
     idUsuario: string,
     sesiones: SesionConsolidadaAdherencia[],
     ahora: Date,

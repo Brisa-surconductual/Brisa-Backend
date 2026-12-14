@@ -7,84 +7,29 @@ import {
   type LecturaConsumo,
 } from '../../application/ports/consumo.repository';
 import type { ReporteConsumo } from '../../domain/consumo/frecuencia-consumo.calculador';
-import {
-  guardarConsumo,
-  registrarEstadoConsumo,
-  type FuenteConsumo,
-} from './guardar-consumo';
-
-interface TrabajoConsumo {
-  id_usuario: string;
-  fuente: FuenteConsumo;
-  revision: bigint;
-}
+import { configuracionRecalculo } from '../../application/services/configuracion-recalculo';
+import { guardarConsumo } from './guardar-consumo';
 
 @Injectable()
 export class PrismaConsumoRepository implements ConsumoRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async procesarSiguiente(
-    calcular: (
-      id: string,
-      reportes: ReporteConsumo[],
-      ahora: Date,
-    ) => Promise<CalculoConsumo>,
-  ): Promise<boolean> {
-    let trabajo: TrabajoConsumo | undefined;
-    try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          [trabajo] = await tx.$queryRaw<TrabajoConsumo[]>`
-          SELECT id_usuario, fuente::text, revision FROM seguimiento.recalculos_consumo
-          WHERE disponible_desde <= now() ORDER BY disponible_desde, id_usuario LIMIT 1 FOR UPDATE SKIP LOCKED`;
-          if (!trabajo) return false;
-          const id = trabajo.id_usuario;
-          const ahora = new Date();
-          const reportes = await tx.$queryRaw<ReporteConsumo[]>`
-          SELECT v.fecha_dia_local::text AS fecha,
-            CASE WHEN v.fecha_corregida THEN v.fecha_creacion_origen ELSE v.timestamp_interaccion END AS capturado,
-            v.valor_numerico::float8 AS valor, v.id_sesion, v.id_interaccion,
-            v.id_unidad_temporal, v.estado_unidad::text, v.fuera_de_rango
-          FROM seguimiento.variables_sesion v JOIN seguimiento.sesiones_chat s USING (id_sesion)
-          WHERE v.id_usuario = ${id}::uuid AND v.codigo_variable = 'FRECUENCIA_VAPEO'
-            AND s.tipo_sesion = 'REGULAR'`;
-          const resultado = await calcular(id, reportes, ahora);
-          await guardarConsumo(tx, id, ahora, trabajo.fuente, resultado);
-          if (resultado.proximoCierre === null) {
-            await tx.$executeRaw`DELETE FROM seguimiento.recalculos_consumo WHERE id_usuario = ${id}::uuid`;
-          } else {
-            await tx.$executeRaw`
-            UPDATE seguimiento.recalculos_consumo SET fuente = 'CIERRE_UNIDAD', disponible_desde = ${resultado.proximoCierre}, intentos = 0
-            WHERE id_usuario = ${id}::uuid`;
-          }
-          return true;
-        },
-        { timeout: 15_000 },
-      );
-    } catch (cause) {
-      if (!trabajo) throw cause;
-      await this.aplazar(trabajo);
-      return true;
-    }
+  obtenerReportes(id: string): Promise<ReporteConsumo[]> {
+    return this.prisma.$queryRaw<ReporteConsumo[]>`
+      SELECT v.fecha_dia_local::text AS fecha,
+        CASE WHEN v.fecha_corregida THEN v.fecha_creacion_origen ELSE v.timestamp_interaccion END AS capturado,
+        v.valor_numerico::float8 AS valor, v.id_sesion, v.id_interaccion,
+        v.id_unidad_temporal, v.estado_unidad::text, v.fuera_de_rango
+      FROM seguimiento.variables_sesion v JOIN seguimiento.sesiones_chat s USING (id_sesion)
+      WHERE v.id_usuario = ${id}::uuid AND v.codigo_variable = 'FRECUENCIA_VAPEO'
+        AND s.tipo_sesion = 'REGULAR'`;
   }
 
-  private async aplazar(trabajo: TrabajoConsumo): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const id = trabajo.id_usuario;
-      const aplazado = await tx.$executeRaw`
-        UPDATE seguimiento.recalculos_consumo
-        SET disponible_desde = now() + make_interval(secs => LEAST(60, power(2, LEAST(intentos + 1, 6)))),
-            intentos = LEAST(intentos + 1, 6)
-        WHERE id_usuario = ${id}::uuid AND revision = ${trabajo.revision}`;
-      if (aplazado === 0) return;
-      const error =
-        'No se pudo persistir el recálculo de consumo. Se programó un reintento.';
-      await registrarEstadoConsumo(tx, id, new Date(), 'ERROR_CALCULO', error);
-      await tx.$queryRaw`
-        SELECT seguimiento.fn_registrar_bitacora('RECALCULO', ${id}::uuid,
-          ${trabajo.fuente}::seguimiento.fuente_evento_enum, NULL,
-          '[{"indicador":"FRECUENCIA_CONSUMO"},{"indicador":"TENDENCIA_CONSUMO"}]'::jsonb, 'FALLIDO', 0, ${error}, true)`;
-    });
+  guardar(id: string, ahora: Date, calculo: CalculoConsumo): Promise<string[]> {
+    return this.prisma.$transaction(
+      (tx) => guardarConsumo(tx, id, ahora, calculo),
+      { timeout: configuracionRecalculo().timeoutMs },
+    );
   }
 
   leer(
@@ -118,7 +63,7 @@ export class PrismaConsumoRepository implements ConsumoRepository {
         const [alerta] = await tx.$queryRaw<{ excluidos: number }[]>`
         SELECT jsonb_array_length(i->'excluidos') AS excluidos
         FROM seguimiento.bitacora_recalculo b CROSS JOIN LATERAL jsonb_array_elements(b.indicadores_procesados) i
-        WHERE b.id_usuario = ${id}::uuid AND b.estado = 'EXITOSO' AND i->>'indicador' = 'FRECUENCIA_CONSUMO' AND i ? 'excluidos'
+        WHERE b.id_usuario = ${id}::uuid AND b.estado IN ('EXITOSO', 'PARCIAL') AND i->>'indicador' = 'FRECUENCIA_CONSUMO' AND i ? 'excluidos'
         ORDER BY b.fecha_registro DESC, b.id_bitacora DESC LIMIT 1`;
         return {
           diarias,

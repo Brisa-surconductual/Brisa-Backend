@@ -1,4 +1,9 @@
+import {
+  CALCULADORES_INDICADORES,
+  type CalculadorIndicadores,
+} from './ports/calculador-indicadores';
 import { UnidadesConsumoService } from './services/unidades-consumo.service';
+import { ActualizarVistaCohorteUsuarioUseCase } from './use-cases/actualizar-vista-cohorte-usuario.use-case';
 import { ActualizarParametroSeguimientoUseCase } from './use-cases/actualizar-parametro-seguimiento.use-case';
 import { BarridoSesionesChatUseCase } from './use-cases/barrido-sesiones-chat.use-case';
 import { CalcularAdherenciaUseCase } from './use-cases/calcular-adherencia.use-case';
@@ -9,10 +14,12 @@ import { ConsolidarSesionChatUseCase } from './use-cases/consolidar-sesion-chat.
 import { ConsultarAdherenciaGlobalUseCase } from './use-cases/consultar-adherencia-global.use-case';
 import { ConsultarFrecuenciaConsumoUseCase } from './use-cases/consultar-frecuencia-consumo.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from './use-cases/consultar-parametros-seguimiento.use-case';
+import { ProcesarRecalculoUseCase } from './use-cases/procesar-recalculo.use-case';
 
 export const SeguimientoApplicationProviders = [
   UnidadesConsumoService,
   ActualizarParametroSeguimientoUseCase,
+  ActualizarVistaCohorteUsuarioUseCase,
   BarridoSesionesChatUseCase,
   CalcularAdherenciaUseCase,
   CalcularConsumoUseCase,
@@ -22,4 +29,16 @@ export const SeguimientoApplicationProviders = [
   ConsultarAdherenciaGlobalUseCase,
   ConsultarFrecuenciaConsumoUseCase,
   ConsultarParametrosSeguimientoUseCase,
+  ProcesarRecalculoUseCase,
+  // Cada cálculo que migre al motor se añade aquí.
+  {
+    provide: CALCULADORES_INDICADORES,
+    useFactory: (...calculadores: CalculadorIndicadores[]) => calculadores,
+    inject: [
+      CalcularConsumoUseCase,
+      CalcularIndicadoresClinicosUseCase,
+      CalcularAdherenciaUseCase,
+      ActualizarVistaCohorteUsuarioUseCase,
+    ],
+  },
 ];
