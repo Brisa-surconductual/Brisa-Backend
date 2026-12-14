@@ -42,13 +42,14 @@ export interface LecturaConsumo {
 }
 
 export abstract class ConsumoRepository {
-  abstract procesarSiguiente(
-    calcular: (
-      idUsuario: string,
-      reportes: ReporteConsumo[],
-      ahora: Date,
-    ) => Promise<CalculoConsumo>,
-  ): Promise<boolean>;
+  abstract obtenerReportes(idUsuario: string): Promise<ReporteConsumo[]>;
+
+  /** Persiste frecuencia y tendencia; devuelve las tendencias que cambiaron. */
+  abstract guardar(
+    idUsuario: string,
+    ahora: Date,
+    calculo: CalculoConsumo,
+  ): Promise<string[]>;
 
   abstract leer(
     idUsuario: string,

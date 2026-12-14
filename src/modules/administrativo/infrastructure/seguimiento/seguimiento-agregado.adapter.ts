@@ -34,6 +34,10 @@ export class SeguimientoAgregadoAdapter implements SeguimientoAgregadoPort {
 
   constructor(private readonly vista: VistaCohortePort) {}
 
+  async refrescarPorParticipante(idParticipante: string): Promise<void> {
+    await this.vista.actualizarPorUsuario(idParticipante);
+  }
+
   async obtener(
     id_cohorte: string,
     consulta?: ConsultaFuenteAgregada,

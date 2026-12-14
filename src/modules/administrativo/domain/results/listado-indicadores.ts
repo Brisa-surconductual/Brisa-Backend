@@ -1,5 +1,8 @@
 import type { NivelProgreso } from '../enums/nivel-progreso.enum';
-import type { TipoAlerta } from './seguimiento-individual';
+import type {
+  EstadoCalculoIndicador,
+  TipoAlerta,
+} from './seguimiento-individual';
 
 /**
  * Fila del listado de indicadores de una cohorte (RF-142). Solo seudónimo e
@@ -17,6 +20,9 @@ export interface IndicadoresParticipanteListado {
   alertas_atendidas: number;
   /** Tipos de las alertas no atendidas. */
   tipos_alerta_activa: TipoAlerta[];
+  /** RF-56: situación del cálculo de adherencia y nivel; null si no hay. */
+  estado_adherencia: EstadoCalculoIndicador | null;
+  estado_nivel: EstadoCalculoIndicador | null;
 }
 
 /** Filtros tipados del listado; todos opcionales y combinables. */

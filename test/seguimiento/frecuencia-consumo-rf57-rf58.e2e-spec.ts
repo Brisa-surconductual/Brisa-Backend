@@ -5,7 +5,8 @@ import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CalcularConsumoUseCase } from '../../src/modules/seguimiento/application/use-cases/calcular-consumo.use-case';
+import { SesionesProgramadasPort } from '../../src/modules/seguimiento/application/ports/fuentes-adherencia.port';
+import { ProcesarRecalculoUseCase } from '../../src/modules/seguimiento/application/use-cases/procesar-recalculo.use-case';
 import {
   diaColombia,
   moverDia,
@@ -63,6 +64,11 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(backend)
+      // Adherencia consulta a Chat, que este montaje no incluye.
+      .overrideProvider(SesionesProgramadasPort)
+      .useValue({
+        obtener: () => Promise.resolve({ unidades: [], cierresChat: [] }),
+      })
       .compile();
     app = modulo.createNestApplication();
     app.use(cookieParser());
@@ -181,8 +187,11 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
       fecha_ultimo_calculo: null,
       frecuencia_unidad: { estado: 'NO_CALCULADA' },
     });
+    // La asignación del cronograma dejó un evento en espera: se da por cumplida.
+    await prisma.$executeRaw`
+      UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${alumno.id}::uuid`;
     await expect(
-      app.get(CalcularConsumoUseCase).procesarSiguiente(),
+      app.get(ProcesarRecalculoUseCase).procesarSiguiente(),
     ).resolves.toBe(true);
 
     const vigente = await request(api)
@@ -252,7 +261,12 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     });
     await expect(prisma.$queryRaw`
       SELECT estado::text FROM seguimiento.cola_recalculo WHERE id_usuario = ${alumno.id}::uuid
-    `).resolves.toEqual([{ estado: 'PENDIENTE' }]);
+    `).resolves.toEqual([{ estado: 'COMPLETADO' }]);
+    await expect(prisma.$queryRaw`
+      SELECT proximo_cierre FROM seguimiento.agenda_cierres WHERE id_usuario = ${alumno.id}::uuid
+    `).resolves.toEqual([
+      { proximo_cierre: fecha(moverDia(hoy, 5), '00:00:00') },
+    ]);
     const auditoria = await prisma.$queryRaw<
       Array<{ excluidos: { valor: number; id_interaccion: string }[] }>
     >`

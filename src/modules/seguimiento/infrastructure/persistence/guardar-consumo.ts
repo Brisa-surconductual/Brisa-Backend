@@ -1,41 +1,14 @@
 import type { Prisma } from '@prisma/client';
-import type {
-  CalculoConsumo,
-  EstadoIndicadorConsumo,
-} from '../../application/ports/consumo.repository';
+import type { CalculoConsumo } from '../../application/ports/consumo.repository';
 import { VERSION_FRECUENCIA_CONSUMO } from '../../domain/consumo/frecuencia-consumo.calculador';
 import { VERSION_TENDENCIA_CONSUMO } from '../../domain/consumo/tendencia-consumo.calculador';
-
-export type FuenteConsumo = 'NUEVA_SESION_CHAT' | 'CIERRE_UNIDAD';
-
-export async function registrarEstadoConsumo(
-  tx: Prisma.TransactionClient,
-  id: string,
-  ahora: Date,
-  estado: EstadoIndicadorConsumo,
-  error: string | null = null,
-): Promise<void> {
-  const exito = estado === 'ACTUALIZADO' ? ahora : null;
-  await tx.$executeRaw`
-    INSERT INTO seguimiento.estado_indicadores (id_usuario, indicador, estado,
-      fecha_ultimo_calculo_exitoso, fecha_ultimo_intento, ultimo_error, version_regla)
-    SELECT ${id}::uuid, indicador::seguimiento.indicador_enum, ${estado}::seguimiento.estado_indicador_enum,
-      ${exito}::timestamptz, ${ahora}::timestamptz, ${error}, version
-    FROM (VALUES ('FRECUENCIA_CONSUMO', ${VERSION_FRECUENCIA_CONSUMO}),
-      ('TENDENCIA_CONSUMO', ${VERSION_TENDENCIA_CONSUMO})) r(indicador, version)
-    ON CONFLICT (id_usuario, indicador) DO UPDATE SET
-      estado = EXCLUDED.estado, fecha_ultimo_intento = EXCLUDED.fecha_ultimo_intento,
-      fecha_ultimo_calculo_exitoso = COALESCE(EXCLUDED.fecha_ultimo_calculo_exitoso, estado_indicadores.fecha_ultimo_calculo_exitoso),
-      ultimo_error = EXCLUDED.ultimo_error, version_regla = EXCLUDED.version_regla`;
-}
 
 export async function guardarConsumo(
   tx: Prisma.TransactionClient,
   id: string,
   ahora: Date,
-  fuente: FuenteConsumo,
   calculo: CalculoConsumo,
-): Promise<void> {
+): Promise<string[]> {
   const parametros = JSON.stringify({
     RANGO_FRECUENCIA_DIARIA: calculo.maximo,
   });
@@ -96,24 +69,5 @@ export async function guardarConsumo(
       RETURNING id_unidad_temporal
     ) SELECT COALESCE(array_agg(id_unidad_temporal), '{}'::uuid[]) AS unidades FROM cambios`;
 
-  const indicadores = [
-    {
-      indicador: 'FRECUENCIA_CONSUMO',
-      version: VERSION_FRECUENCIA_CONSUMO,
-      excluidos: calculo.excluidos.map(({ id_interaccion, valor }) => ({
-        id_interaccion,
-        valor,
-      })),
-      dias_con_reportes_contradictorios: calculo.contradictorios,
-    },
-    {
-      indicador: 'TENDENCIA_CONSUMO',
-      version: VERSION_TENDENCIA_CONSUMO,
-      unidades: actualizadas.unidades,
-    },
-  ];
-  await tx.$queryRaw`
-    SELECT seguimiento.fn_registrar_bitacora('RECALCULO', ${id}::uuid, ${fuente}::seguimiento.fuente_evento_enum,
-      NULL, ${JSON.stringify(indicadores)}::jsonb, 'EXITOSO', 0)`;
-  await registrarEstadoConsumo(tx, id, ahora, 'ACTUALIZADO');
+  return actualizadas.unidades;
 }

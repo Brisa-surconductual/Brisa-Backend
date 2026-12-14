@@ -62,6 +62,9 @@ export class ConsultarPerfilSeguimientoUseCase {
             estado_resolucion: alerta.estado_resolucion,
           })),
           fecha_actualizacion: perfil.fecha_actualizacion,
+          ...(perfil.estados_indicadores && {
+            estados_indicadores: perfil.estados_indicadores,
+          }),
           modo_consulta: MODO_SOLO_LECTURA,
         };
       },

@@ -35,4 +35,10 @@ export class PrismaVistaCohorteRepository implements VistaCohortePort {
       SELECT seguimiento.fn_programar_vista_cohorte() AS total`;
     return resultado.total;
   }
+
+  async actualizarPorUsuario(idUsuario: string): Promise<number> {
+    const [resultado] = await this.prisma.$queryRaw<{ total: number }[]>`
+      SELECT seguimiento.fn_actualizar_vista_cohorte_usuario(${idUsuario}::uuid) AS total`;
+    return resultado.total;
+  }
 }

@@ -6,34 +6,12 @@ import {
   VERSION_SESIONES,
 } from '../../domain/adherencia/adherencia.calculadores';
 
-export type FuenteAdherencia =
-  | 'NUEVA_SESION_CHAT'
-  | 'NUEVA_ENTRADA_DIARIO'
-  | 'RECALCULO_PROGRAMADO'
-  | 'CIERRE_UNIDAD';
-
-type IndicadorAdherencia =
-  'ADHERENCIA_SESIONES' | 'USO_DIARIO' | 'ADHERENCIA_GLOBAL';
-
-export async function marcarAdherencia(
-  tx: Prisma.TransactionClient,
-  idUsuario: string,
-  indicador: IndicadorAdherencia,
-  estado: 'ACTUALIZADO' | 'DESACTUALIZADO' | 'ERROR_CALCULO',
-  error?: string,
-): Promise<void> {
-  await tx.$executeRaw`
-    SELECT seguimiento.fn_marcar_indicadores(${idUsuario}::uuid,
-      ARRAY[${indicador}::seguimiento.indicador_enum], ${estado}::seguimiento.estado_indicador_enum, ${error ?? null}::text)`;
-}
-
 export async function guardarAdherencia(
   tx: Prisma.TransactionClient,
   idUsuario: string,
   ahora: Date,
-  fuente: FuenteAdherencia,
   calculo: CalculoAdherencia,
-): Promise<void> {
+): Promise<string[]> {
   const modificadas: string[] = [];
   const definitivas = new Set(
     (
@@ -119,45 +97,5 @@ export async function guardarAdherencia(
     });
     modificadas.push(unidad.idUnidad);
   }
-  if (calculo.unidades.length === 0) return;
-  await marcarAdherencia(
-    tx,
-    idUsuario,
-    'ADHERENCIA_SESIONES',
-    calculo.chatPendiente ? 'DESACTUALIZADO' : 'ACTUALIZADO',
-  );
-  await marcarAdherencia(
-    tx,
-    idUsuario,
-    'USO_DIARIO',
-    calculo.diarioDesactualizado ? 'DESACTUALIZADO' : 'ACTUALIZADO',
-  );
-  await marcarAdherencia(
-    tx,
-    idUsuario,
-    'ADHERENCIA_GLOBAL',
-    calculo.chatPendiente || calculo.reintentar
-      ? 'DESACTUALIZADO'
-      : 'ACTUALIZADO',
-  );
-  const evidencia = JSON.stringify([
-    {
-      indicador: 'ADHERENCIA_SESIONES',
-      version: VERSION_SESIONES,
-      pendiente: calculo.chatPendiente,
-    },
-    {
-      indicador: 'USO_DIARIO',
-      version: VERSION_DIARIO,
-      desactualizado: calculo.diarioDesactualizado,
-    },
-    {
-      indicador: 'ADHERENCIA_GLOBAL',
-      version: VERSION_ADHERENCIA,
-      unidades: modificadas,
-    },
-  ]);
-  await tx.$executeRaw`
-    SELECT seguimiento.fn_registrar_bitacora('RECALCULO', ${idUsuario}::uuid,
-      ${fuente}::seguimiento.fuente_evento_enum, NULL, ${evidencia}::jsonb, 'EXITOSO', 0)`;
+  return modificadas;
 }

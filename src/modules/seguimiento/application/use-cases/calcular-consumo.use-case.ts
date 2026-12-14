@@ -4,9 +4,19 @@ import {
   diaColombia,
   FrecuenciaConsumoCalculador,
   moverDia,
+  VERSION_FRECUENCIA_CONSUMO,
   type ReporteConsumo,
 } from '../../domain/consumo/frecuencia-consumo.calculador';
-import { TendenciaConsumoCalculador } from '../../domain/consumo/tendencia-consumo.calculador';
+import {
+  TendenciaConsumoCalculador,
+  VERSION_TENDENCIA_CONSUMO,
+} from '../../domain/consumo/tendencia-consumo.calculador';
+import type {
+  CalculadorIndicadores,
+  Indicador,
+  ResultadoCalculo,
+  ResultadoIndicador,
+} from '../ports/calculador-indicadores';
 import {
   ConsumoRepository,
   type CalculoConsumo,
@@ -15,7 +25,7 @@ import { ParametrosVigentesPort } from '../ports/parametros-vigentes.port';
 import { UnidadesConsumoService } from '../services/unidades-consumo.service';
 
 @Injectable()
-export class CalcularConsumoUseCase {
+export class CalcularConsumoUseCase implements CalculadorIndicadores {
   constructor(
     private readonly repositorio: ConsumoRepository,
     private readonly unidades: UnidadesConsumoService,
@@ -23,13 +33,43 @@ export class CalcularConsumoUseCase {
     private readonly parametros: ParametrosVigentesPort,
   ) {}
 
-  procesarSiguiente(): Promise<boolean> {
-    return this.repositorio.procesarSiguiente((id, reportes, ahora) =>
-      this.calcular(id, reportes, ahora),
-    );
+  readonly indicadores = ['FRECUENCIA_CONSUMO', 'TENDENCIA_CONSUMO'] as const;
+
+  async calcular(
+    idUsuario: string,
+    solicitados: Indicador[],
+    ahora: Date,
+  ): Promise<ResultadoCalculo> {
+    const reportes = await this.repositorio.obtenerReportes(idUsuario);
+    const calculo = await this.derivar(idUsuario, reportes, ahora);
+    const unidades = await this.repositorio.guardar(idUsuario, ahora, calculo);
+    const detalle: Partial<Record<Indicador, ResultadoIndicador>> = {
+      FRECUENCIA_CONSUMO: {
+        indicador: 'FRECUENCIA_CONSUMO',
+        estado: 'ACTUALIZADO',
+        version: VERSION_FRECUENCIA_CONSUMO,
+        evidencia: {
+          excluidos: calculo.excluidos.map(({ id_interaccion, valor }) => ({
+            id_interaccion,
+            valor,
+          })),
+          dias_con_reportes_contradictorios: calculo.contradictorios,
+        },
+      },
+      TENDENCIA_CONSUMO: {
+        indicador: 'TENDENCIA_CONSUMO',
+        estado: 'ACTUALIZADO',
+        version: VERSION_TENDENCIA_CONSUMO,
+        evidencia: { unidades },
+      },
+    };
+    return {
+      indicadores: solicitados.flatMap((i) => detalle[i] ?? []),
+      proximoCierre: calculo.proximoCierre,
+    };
   }
 
-  private async calcular(
+  private async derivar(
     idUsuario: string,
     reportes: ReporteConsumo[],
     ahora: Date,

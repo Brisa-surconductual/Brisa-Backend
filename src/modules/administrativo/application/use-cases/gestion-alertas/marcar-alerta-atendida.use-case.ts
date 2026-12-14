@@ -14,6 +14,7 @@ import { MotivoAtencion } from '../../../domain/value-objects/motivo-atencion.vo
 import type { AlertaAtendidaDtoResponse } from '../../dto/gestion-alertas/alerta-atendida.dto-response';
 import { GestionAlertaException } from '../../exceptions/gestion-alerta.exception';
 import { BitacoraRepository } from '../../ports/auditoria.port';
+import { SeguimientoAgregadoPort } from '../../ports/seguimiento-agregado.port';
 import {
   type AlertaParticipanteM05,
   SeguimientoIndividualPort,
@@ -48,6 +49,7 @@ export class MarcarAlertaAtendidaUseCase {
     private readonly alertas: AlertasGestionRepository,
     private readonly transacciones: BitacoraRepository,
     private readonly auditoria: AuditoriaService,
+    private readonly vistaCohorte: SeguimientoAgregadoPort,
   ) {}
 
   async execute(
@@ -99,6 +101,20 @@ export class MarcarAlertaAtendidaUseCase {
           ctx,
         );
       });
+
+      // La atención ya quedó guardada: un fallo aquí no la revierte.
+      // Con límite: si tarda, sigue en segundo plano sin retener la respuesta.
+      const refrescada = await consultarFuenteConLimite(
+        () =>
+          this.vistaCohorte
+            .refrescarPorParticipante(accion.idParticipante!)
+            .then(() => true),
+        false,
+      );
+      if (!refrescada)
+        this.logger.warn(
+          'No se confirmó el refresco de la vista de cohorte tras atender la alerta.',
+        );
 
       return {
         id_alerta: idAlerta,
