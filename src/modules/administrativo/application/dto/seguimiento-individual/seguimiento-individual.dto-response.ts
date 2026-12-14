@@ -1,6 +1,7 @@
 import type { EstadoResolucionAlerta } from '../../../domain/enums/estado-resolucion-alerta.enum';
 import type { TendenciaConsumo } from '../../../domain/enums/tendencia-consumo.enum';
 import type {
+  EstadosIndicadores,
   FuenteAlerta,
   IndicadoresAdherencia,
   IndicadoresProgreso,
@@ -22,6 +23,7 @@ export interface PerfilSeguimientoDtoResponse {
     estado_resolucion: EstadoResolucionAlerta;
   }[];
   fecha_actualizacion: string;
+  estados_indicadores?: EstadosIndicadores;
   modo_consulta: typeof MODO_SOLO_LECTURA;
 }
 

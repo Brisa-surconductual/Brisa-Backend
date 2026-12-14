@@ -15,6 +15,8 @@ const fila = (
   alertas_activas: 0,
   alertas_atendidas: 0,
   tipos_alerta_activa: [],
+  estado_adherencia: null,
+  estado_nivel: null,
   ...cambios,
 });
 

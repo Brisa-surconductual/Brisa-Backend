@@ -7,6 +7,7 @@ import type {
   FuenteRecalculo,
   RecalculoPort,
 } from '../../application/ports/recalculo.port';
+import { configuracionRecalculo } from '../../application/services/configuracion-recalculo';
 
 /** RF-63 y RF-56 dentro de la transacción de quien consolida. */
 export class PrismaEfectosSeguimiento
@@ -30,9 +31,11 @@ export class PrismaEfectosSeguimiento
     fuente: FuenteRecalculo,
     idRegistro: string | null,
   ): Promise<void> {
+    const ventana = configuracionRecalculo().ventanaMs / 1000;
     await this.tx.$queryRaw`
       SELECT r_id_trabajo FROM seguimiento.fn_encolar_recalculo(
-        ${idUsuario}::uuid, ${fuente}::seguimiento.fuente_evento_enum, ${idRegistro}::uuid
+        ${idUsuario}::uuid, ${fuente}::seguimiento.fuente_evento_enum, ${idRegistro}::uuid,
+        make_interval(secs => ${ventana}::float8)
       )`;
   }
 }

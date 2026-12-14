@@ -2,6 +2,7 @@ import type { EstadoResolucionAlerta } from '../../domain/enums/estado-resolucio
 import type { NivelProgreso } from '../../domain/enums/nivel-progreso.enum';
 import type { TendenciaConsumo } from '../../domain/enums/tendencia-consumo.enum';
 import type {
+  EstadosIndicadores,
   FuenteAlerta,
   IndicadoresAdherencia,
   IndicadoresProgreso,
@@ -24,6 +25,7 @@ export interface PerfilSeguimientoDto {
   tendencia_consumo: TendenciaConsumo;
   alertas_activas: AlertaActivaM05[];
   fecha_actualizacion: string;
+  estados_indicadores?: EstadosIndicadores;
 }
 
 /** Alerta del historial expuesta por M05 (RF-63, RF-68). */
@@ -52,6 +54,7 @@ export interface IndicadoresParticipanteM05 {
     AlertaActivaM05,
     'id_alerta' | 'tipo_alerta' | 'estado_resolucion'
   >[];
+  estados_indicadores?: EstadosIndicadores;
 }
 
 /** Alerta abierta de un participante en la consulta por lote de M05 (RF-146). */

@@ -29,4 +29,7 @@ export abstract class VistaCohortePort {
   ): Promise<SnapshotCohorte[]>;
 
   abstract actualizarProgramada(): Promise<number>;
+
+  /** Refresca las cohortes activas del usuario; devuelve las fotografías escritas. */
+  abstract actualizarPorUsuario(idUsuario: string): Promise<number>;
 }

@@ -11,6 +11,7 @@ import type { AccionAuditable } from '../../../domain/results/accion-auditable';
 import type { ContextoAuditoria } from '../../../domain/results/contexto-auditoria';
 import { RegistroAuditoriaException } from '../../exceptions/registro-auditoria.exception';
 import type { BitacoraRepository } from '../../ports/auditoria.port';
+import type { SeguimientoAgregadoPort } from '../../ports/seguimiento-agregado.port';
 import type {
   AlertaParticipanteM05,
   SeguimientoIndividualPort,
@@ -69,6 +70,8 @@ describe('MarcarAlertaAtendidaUseCase (RF-147)', () => {
     [ContextoAuditoria, AccionAuditable, string]
   >();
 
+  const refrescarPorParticipante = jest.fn<Promise<void>, [string]>();
+
   const repositorio = {
     buscarIdParticipante,
     buscarAlertasAtendidas,
@@ -85,6 +88,7 @@ describe('MarcarAlertaAtendidaUseCase (RF-147)', () => {
       },
     } as unknown as BitacoraRepository,
     { registrarIntento } as unknown as AuditoriaService,
+    { refrescarPorParticipante } as unknown as SeguimientoAgregadoPort,
   );
 
   const errorDe = async (motivo = MOTIVO) => {
@@ -112,6 +116,7 @@ describe('MarcarAlertaAtendidaUseCase (RF-147)', () => {
       fecha_atencion: new Date('2026-11-23T03:20:00Z'),
     });
     registrarIntento.mockReset().mockResolvedValue(undefined);
+    refrescarPorParticipante.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => jest.useRealTimers());
@@ -138,6 +143,33 @@ describe('MarcarAlertaAtendidaUseCase (RF-147)', () => {
     );
     // El éxito lo audita fn_atender_alerta en la misma transacción.
     expect(registrarIntento).not.toHaveBeenCalled();
+  });
+
+  it('pide refrescar la vista de la cohorte del participante (RF-78)', async () => {
+    await useCase.execute(ctx, ID_ALERTA, MOTIVO);
+    expect(refrescarPorParticipante).toHaveBeenCalledWith(ID_PARTICIPANTE);
+  });
+
+  it('si el refresco de la vista falla, la alerta queda atendida igual', async () => {
+    refrescarPorParticipante.mockRejectedValue(new Error('caída'));
+    await expect(
+      useCase.execute(ctx, ID_ALERTA, MOTIVO),
+    ).resolves.toMatchObject({ estado: 'ATENDIDA' });
+    expect(registrarIntento).not.toHaveBeenCalled();
+  });
+
+  it('un refresco lento no retiene la respuesta más de 2 s', async () => {
+    jest.useFakeTimers();
+    refrescarPorParticipante.mockReturnValue(new Promise(() => undefined));
+    const respuesta = useCase.execute(ctx, ID_ALERTA, MOTIVO);
+    await jest.advanceTimersByTimeAsync(2_000);
+    await expect(respuesta).resolves.toMatchObject({ estado: 'ATENDIDA' });
+  });
+
+  it('no refresca la vista si la alerta no se atendió', async () => {
+    buscarAlerta.mockResolvedValue(null);
+    await errorDe();
+    expect(refrescarPorParticipante).not.toHaveBeenCalled();
   });
 
   it('consulta M05 antes de abrir la transacción', async () => {

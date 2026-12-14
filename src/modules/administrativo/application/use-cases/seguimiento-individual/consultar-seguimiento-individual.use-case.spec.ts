@@ -159,6 +159,29 @@ describe('Casos de uso de seguimiento individual (RF-128, RF-129)', () => {
       ]);
     });
 
+    it('incluye el estado de cálculo de cada indicador que entrega M05', async () => {
+      const estados = {
+        tasa_adherencia: {
+          estado: 'CALCULANDO' as const,
+          fecha_ultimo_calculo: null,
+        },
+        dias_con_registro: null,
+        tendencia_consumo: {
+          estado: 'DESACTUALIZADO' as const,
+          fecha_ultimo_calculo: '2026-11-20T10:00:00.000Z',
+        },
+        nivel_progreso: null,
+      };
+      obtenerPerfilSeguimiento.mockResolvedValue({
+        ...perfilM05(),
+        estados_indicadores: estados,
+      });
+
+      await expect(perfil.execute(ctx, CODIGO)).resolves.toMatchObject({
+        estados_indicadores: estados,
+      });
+    });
+
     it('marca ATENDIDA una alerta activa gestionada localmente y la mantiene en la lista', async () => {
       buscarAlertasAtendidas.mockResolvedValue(
         new Map([[ALERTA_INACTIVIDAD, new Date('2026-11-21T08:00:00Z')]]),
