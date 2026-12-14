@@ -15,6 +15,7 @@ import { ConsultarAdherenciaGlobalUseCase } from './use-cases/consultar-adherenc
 import { ConsultarFrecuenciaConsumoUseCase } from './use-cases/consultar-frecuencia-consumo.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from './use-cases/consultar-parametros-seguimiento.use-case';
 import { ProcesarRecalculoUseCase } from './use-cases/procesar-recalculo.use-case';
+import { EvaluarInactividadUseCase } from './use-cases/evaluar-inactividad.use-case';
 
 export const SeguimientoApplicationProviders = [
   UnidadesConsumoService,
@@ -30,11 +31,13 @@ export const SeguimientoApplicationProviders = [
   ConsultarFrecuenciaConsumoUseCase,
   ConsultarParametrosSeguimientoUseCase,
   ProcesarRecalculoUseCase,
+  EvaluarInactividadUseCase,
   // Cada cálculo que migre al motor se añade aquí.
   {
     provide: CALCULADORES_INDICADORES,
     useFactory: (...calculadores: CalculadorIndicadores[]) => calculadores,
     inject: [
+      EvaluarInactividadUseCase,
       CalcularConsumoUseCase,
       CalcularIndicadoresClinicosUseCase,
       CalcularAdherenciaUseCase,

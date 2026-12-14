@@ -36,8 +36,13 @@ import { SesionFinalizadaListener } from './messaging/sesion-finalizada.listener
 import { SosActivadoListener } from './messaging/sos-activado.listener';
 import { VariableRegistradaListener } from './messaging/variable-registrada.listener';
 import { PrismaConsolidacionChatRepository } from './persistence/prisma-consolidacion-chat.repository';
+import { InactividadRepository } from '../application/ports/inactividad.repository';
+import { PrismaInactividadRepository } from './persistence/prisma-inactividad.repository';
+import { EvaluarInactividadCron } from './cron/evaluar-inactividad.cron';
 
 export const SeguimientoInfrastructureProviders = [
+  { provide: InactividadRepository, useClass: PrismaInactividadRepository },
+  EvaluarInactividadCron,
   { provide: ColaRecalculoRepository, useClass: PrismaColaRecalculoRepository },
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
   {
