@@ -21,7 +21,6 @@ import {
   CoberturaTransicionesIncompletaException,
   EstadoFlujoInvalidoException,
   FlujoConversacionalNoEncontradoException,
-  FlujoPublicadoUnicoExistenteException,
   FlujoSosInvalidoException,
   FlujoPersonalizadoArchivadoException,
   GrafoInvalidoException,
@@ -627,24 +626,26 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
     expect(repository.buscarPublicadoUnico).toHaveBeenCalledWith(
       ModalidadConversacional.SOS,
     );
-    const [guardado] = repository.guardarFlujo.mock.calls[0];
+    const [[guardado]] = repository.guardarFlujos.mock.calls.at(-1)!;
     expect(guardado.modalidad).toBe(ModalidadConversacional.SOS);
     expect(respuesta.estado).toBe(EstadoFlujoConversacional.PUBLICADO);
   });
 
-  it('no publica un segundo flujo SOS', async () => {
+  // El botón SOS no puede quedarse sin flujo mientras se cambia de versión.
+  it('publica una versión SOS nueva archivando la anterior en la misma operación', async () => {
     repository.obtenerArbol.mockResolvedValue(arbolSos());
     repository.buscarPublicadoUnico.mockResolvedValue(
       flujoSos(EstadoFlujoConversacional.PUBLICADO),
     );
+    repository.guardarFlujos.mockClear();
 
-    const error = await useCase
-      .execute(ids.flujo, ids.actor)
-      .catch((e: unknown) => e);
+    await useCase.execute(ids.flujo, ids.actor);
 
-    expect(error).toBeInstanceOf(FlujoPublicadoUnicoExistenteException);
-    expect((error as Error).message).toContain('SOS');
-    expect(repository.guardarFlujo).not.toHaveBeenCalled();
+    const [guardados] = repository.guardarFlujos.mock.calls[0];
+    expect(guardados.map((flujo) => flujo.estado)).toEqual([
+      EstadoFlujoConversacional.ARCHIVADO,
+      EstadoFlujoConversacional.PUBLICADO,
+    ]);
   });
 
   it('rechaza nodos que capturan perfil clínico', async () => {

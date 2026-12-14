@@ -47,7 +47,7 @@ export class PrismaConsumoRepository implements ConsumoRepository {
             v.id_unidad_temporal, v.estado_unidad::text, v.fuera_de_rango
           FROM seguimiento.variables_sesion v JOIN seguimiento.sesiones_chat s USING (id_sesion)
           WHERE v.id_usuario = ${id}::uuid AND v.codigo_variable = 'FRECUENCIA_VAPEO'
-            AND s.tipo_sesion = 'REGULAR' AND s.estado_cierre = 'COMPLETADA'`;
+            AND s.tipo_sesion = 'REGULAR'`;
           const resultado = await calcular(id, reportes, ahora);
           await guardarConsumo(tx, id, ahora, trabajo.fuente, resultado);
           if (resultado.proximoCierre === null) {

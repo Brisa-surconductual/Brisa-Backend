@@ -24,6 +24,12 @@ import {
 import { PrismaAdherenciaRepository } from './persistence/prisma-adherencia.repository';
 import { PrismaConsumoRepository } from './persistence/prisma-consumo.repository';
 import { PrismaParametrosSeguimientoRepository } from './persistence/prisma-parametros-seguimiento.repository';
+import { ConsolidacionChatPort } from '../application/ports/consolidacion-chat.port';
+import { BarridoSesionesChatCron } from './cron/barrido-sesiones-chat.cron';
+import { SesionFinalizadaListener } from './messaging/sesion-finalizada.listener';
+import { SosActivadoListener } from './messaging/sos-activado.listener';
+import { VariableRegistradaListener } from './messaging/variable-registrada.listener';
+import { PrismaConsolidacionChatRepository } from './persistence/prisma-consolidacion-chat.repository';
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ConsumoRepository, useClass: PrismaConsumoRepository },
@@ -43,6 +49,10 @@ export const SeguimientoInfrastructureProviders = [
     useClass: ProgresionNarrativaNoDisponibleAdapter,
   },
   { provide: TasaAperturaPort, useClass: TasaAperturaNoDisponibleAdapter },
+  {
+    provide: ConsolidacionChatPort,
+    useClass: PrismaConsolidacionChatRepository,
+  },
   PrismaParametrosSeguimientoRepository,
   {
     provide: ParametrosSeguimientoRepository,
@@ -55,4 +65,8 @@ export const SeguimientoInfrastructureProviders = [
   RecalcularConsumoCron,
   ActualizarVistaCohorteCron,
   RecalcularAdherenciaCron,
+  BarridoSesionesChatCron,
+  SesionFinalizadaListener,
+  SosActivadoListener,
+  VariableRegistradaListener,
 ];

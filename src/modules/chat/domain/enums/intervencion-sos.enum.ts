@@ -29,6 +29,3 @@ export enum ModuloOrigenSos {
   PERFIL = 'PERFIL',
   OTRO = 'OTRO',
 }
-
-/** RF-43, restricción 5: el SOS registra siempre el nivel máximo de craving. */
-export const NIVEL_CRAVING_SOS = 5;

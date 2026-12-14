@@ -18,14 +18,15 @@ import {
 const sos: EventoSeguimientoChat = {
   id_evento: '00000000-0000-4000-8000-000000000001',
   tipo: 'CHAT_SOS_ACTIVADO',
-  version: '1.0',
+  version: '1.1',
   id_usuario: '00000000-0000-4000-8000-000000000002',
   id_intervencion: '00000000-0000-4000-8000-000000000003',
+  id_sesion_sos: '00000000-0000-4000-8000-000000000006',
   timestamp_craving: '2026-11-20T09:40:00.000Z',
   tipo_craving: null,
   duracion_intervencion: 15,
   estado_intervencion: EstadoIntervencionSos.INCOMPLETA,
-  nivel_craving: 5,
+  nivel_craving_reportado: 8,
   estado_sesion_anterior: EstadoSesionAnteriorSos.ACTIVA,
 };
 
@@ -45,6 +46,8 @@ const cierre: EventoSeguimientoChat = {
 describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () => {
   let eventos: EventEmitter2;
   let repositorio: jest.Mocked<PrismaEventosSeguimientoRepository>;
+  let marcarEntregado: jest.Mock;
+  let marcarError: jest.Mock;
   let worker: BullMqEventosSeguimientoWorker;
   const entregar = (evento: EventoSeguimientoChat) =>
     (
@@ -55,10 +58,12 @@ describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () 
 
   beforeEach(() => {
     eventos = new EventEmitter2();
+    marcarEntregado = jest.fn().mockResolvedValue(undefined);
+    marcarError = jest.fn().mockResolvedValue(undefined);
     repositorio = {
       estaPendiente: jest.fn().mockResolvedValue(true),
-      marcarEntregado: jest.fn().mockResolvedValue(undefined),
-      marcarError: jest.fn().mockResolvedValue(undefined),
+      marcarEntregado,
+      marcarError,
     } as unknown as jest.Mocked<PrismaEventosSeguimientoRepository>;
     worker = new BullMqEventosSeguimientoWorker(repositorio, eventos);
   });
@@ -67,6 +72,7 @@ describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () 
     expect(TOPICO_POR_TIPO).toEqual({
       CHAT_SESION_FINALIZADA: EVENTO_SESION_FINALIZADA,
       CHAT_SOS_ACTIVADO: EVENTO_SOS_ACTIVADO,
+      CHAT_VARIABLE_REGISTRADA: 'chat.variable-registrada',
     });
   });
 
@@ -80,7 +86,7 @@ describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () 
 
     expect(recibido).toHaveBeenCalledWith(sos);
     expect(otro).not.toHaveBeenCalled();
-    expect(repositorio.marcarEntregado).toHaveBeenCalledWith(sos.id_evento);
+    expect(marcarEntregado).toHaveBeenCalledWith(sos.id_evento);
   });
 
   it('CHAT_SESION_FINALIZADA sigue en chat.sesion-finalizada', async () => {
@@ -97,7 +103,7 @@ describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () 
 
     await expect(entregar(sos)).rejects.toThrow();
 
-    expect(repositorio.marcarError).toHaveBeenCalledWith([sos.id_evento]);
-    expect(repositorio.marcarEntregado).not.toHaveBeenCalled();
+    expect(marcarError).toHaveBeenCalledWith([sos.id_evento]);
+    expect(marcarEntregado).not.toHaveBeenCalled();
   });
 });

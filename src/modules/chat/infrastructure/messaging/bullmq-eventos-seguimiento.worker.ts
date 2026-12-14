@@ -17,6 +17,10 @@ import {
   EventoSeguimientoChat,
   TIPO_EVENTO_SOS_ACTIVADO,
 } from '../../application/ports/evento-sos-activado';
+import {
+  EVENTO_VARIABLE_REGISTRADA,
+  TIPO_EVENTO_VARIABLE_REGISTRADA,
+} from '../../application/ports/evento-variable-registrada';
 import { PrismaEventosSeguimientoRepository } from '../persistence/prisma-eventos-seguimiento.repository';
 
 /**
@@ -28,6 +32,7 @@ export const TOPICO_POR_TIPO: Readonly<
 > = {
   [TIPO_EVENTO_SESION_FINALIZADA]: EVENTO_SESION_FINALIZADA,
   [TIPO_EVENTO_SOS_ACTIVADO]: EVENTO_SOS_ACTIVADO,
+  [TIPO_EVENTO_VARIABLE_REGISTRADA]: EVENTO_VARIABLE_REGISTRADA,
 };
 
 function enteroPositivo(valor: string | undefined, defecto: number): number {
@@ -148,6 +153,13 @@ export class BullMqEventosSeguimientoWorker
     if (!(await this.repositorio.estaPendiente(evento.id_evento))) return;
 
     try {
+      if (
+        evento.tipo === TIPO_EVENTO_SOS_ACTIVADO &&
+        evento.version !== '1.1'
+      ) {
+        // Un trabajo previo al despliegue se vuelve a leer del outbox en 1.1.
+        throw new Error('El evento SOS requiere volver a publicarse.');
+      }
       const topico = TOPICO_POR_TIPO[evento.tipo];
       if (topico === undefined || !this.eventos.hasListeners(topico)) {
         throw new Error('M05 no está disponible.');

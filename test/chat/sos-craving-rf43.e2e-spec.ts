@@ -227,11 +227,13 @@ conPostgres('RF-43 protocolo SOS (PostgreSQL)', () => {
     ) as EventoSosActivado;
     expect(evento).toMatchObject({
       tipo: 'CHAT_SOS_ACTIVADO',
+      version: '1.1',
       id_intervencion: activada.id_intervencion,
+      id_sesion_sos: activada.id_sesion_sos,
       tipo_craving: 'POSITIVO',
       duracion_intervencion: fin.duracion_segundos,
       estado_intervencion: 'COMPLETA',
-      nivel_craving: 5,
+      nivel_craving_reportado: null,
       estado_sesion_anterior: 'ACTIVA',
     });
   });
@@ -264,5 +266,29 @@ conPostgres('RF-43 protocolo SOS (PostgreSQL)', () => {
     expect(otra.id_intervencion).not.toBe(activada.id_intervencion);
     // La terapia ya estaba pausada: se ofrece retomarla sin volver a pausar.
     expect(otra.sesion_pausada).toEqual(activada.sesion_pausada);
+  });
+
+  it('publica una versión nueva reemplazando la anterior, sin chocar con el índice único', async () => {
+    const repositorio = new PrismaArbolConversacionalRepository(prisma);
+    const [{ id_flujo: anterior }] = await prisma.$queryRaw<
+      { id_flujo: string }[]
+    >`SELECT id_flujo FROM chat.flujo_conversacion WHERE modalidad = 'SOS' AND estado = 'PUBLICADO'`;
+    const arbol = (await repositorio.obtenerArbol(anterior))!;
+    const borrador = arbol.clonar(arbol.flujo.version + 1, admin);
+    await repositorio.guardarArbolClonado(borrador, anterior, admin);
+    const nuevo = (await repositorio.obtenerArbol(borrador.flujo.idFlujo))!;
+    const archivado = (await repositorio.obtenerArbol(anterior))!.flujo;
+
+    await repositorio.guardarFlujos(
+      [archivado.archivar(new Date()), nuevo.flujo.publicar(new Date())],
+      admin,
+    );
+
+    await expect(
+      prisma.$queryRaw`SELECT id_flujo, estado::text FROM chat.flujo_conversacion WHERE modalidad = 'SOS' ORDER BY version`,
+    ).resolves.toEqual([
+      { id_flujo: anterior, estado: 'ARCHIVADO' },
+      { id_flujo: borrador.flujo.idFlujo, estado: 'PUBLICADO' },
+    ]);
   });
 });
