@@ -14,6 +14,7 @@ import { ConsolidarSesionChatUseCase } from './use-cases/consolidar-sesion-chat.
 import { ConsultarAdherenciaGlobalUseCase } from './use-cases/consultar-adherencia-global.use-case';
 import { ConsultarFrecuenciaConsumoUseCase } from './use-cases/consultar-frecuencia-consumo.use-case';
 import { ConsultarParametrosSeguimientoUseCase } from './use-cases/consultar-parametros-seguimiento.use-case';
+import { EjecutarProcesoDiarioUseCase } from './use-cases/ejecutar-proceso-diario.use-case';
 import { ProcesarRecalculoUseCase } from './use-cases/procesar-recalculo.use-case';
 
 export const SeguimientoApplicationProviders = [
@@ -29,6 +30,7 @@ export const SeguimientoApplicationProviders = [
   ConsultarAdherenciaGlobalUseCase,
   ConsultarFrecuenciaConsumoUseCase,
   ConsultarParametrosSeguimientoUseCase,
+  EjecutarProcesoDiarioUseCase,
   ProcesarRecalculoUseCase,
   // Cada cálculo que migre al motor se añade aquí.
   {
