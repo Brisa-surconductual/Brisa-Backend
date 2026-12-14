@@ -17,49 +17,60 @@ export class BarridoSesionesChatUseCase {
     private readonly consolidar: ConsolidarSesionChatUseCase,
   ) {}
 
-  async execute(ahora = new Date()): Promise<void> {
-    await this.reintentarPendientes(ahora);
-    await this.buscarAbandonos(ahora);
+  async execute(
+    ahora = new Date(),
+  ): Promise<{ abandonadas: number; reintentadas: number }> {
+    const reintentadas = await this.reintentarPendientes(ahora);
+    const abandonadas = await this.buscarAbandonos(ahora);
     await this.repositorio.retroetiquetarProvisionales();
+    return { abandonadas, reintentadas };
   }
 
-  private async buscarAbandonos(ahora: Date): Promise<void> {
+  private async buscarAbandonos(ahora: Date): Promise<number> {
+    let consolidadas = 0;
     const horas = await this.repositorio.obtenerHorasAbandono();
     const corte = new Date(ahora.getTime() - horas * 60 * 60 * 1000);
     let cursor: string | null = null;
     let sesiones: IdentidadSesionSeguimiento[];
     do {
       sesiones = await this.chat.listarCandidatasAbandono(corte, cursor, lote);
-      if (sesiones.length === 0) return;
+      if (sesiones.length === 0) break;
       const procesadas = await this.repositorio.excluirAbandonosProcesados(
         sesiones.map((s) => s.id_sesion),
       );
       for (const sesion of sesiones) {
         if (!procesadas.has(sesion.id_sesion)) {
-          await this.procesar({
+          const consolidada = await this.procesar({
             ...sesion,
             origen: 'ABANDONO',
             anterior_a: corte.toISOString(),
           });
+          if (consolidada) consolidadas++;
         }
       }
       cursor = sesiones[sesiones.length - 1].id_sesion;
     } while (sesiones.length === lote);
+    return consolidadas;
   }
 
-  private async reintentarPendientes(ahora: Date): Promise<void> {
+  private async reintentarPendientes(ahora: Date): Promise<number> {
     // Un lote finito también protege el barrido cuando falla el registro del reintento.
     const pendientes = await this.repositorio.listarPendientes(ahora, lote);
-    for (const pendiente of pendientes) await this.procesar(pendiente);
+    let consolidadas = 0;
+    for (const pendiente of pendientes)
+      if (await this.procesar(pendiente)) consolidadas++;
+    return consolidadas;
   }
 
-  private async procesar(solicitud: SolicitudConsolidacion): Promise<void> {
+  private async procesar(solicitud: SolicitudConsolidacion): Promise<boolean> {
     try {
-      await this.consolidar.execute(solicitud);
+      const resultado = await this.consolidar.execute(solicitud);
+      return resultado?.resultado === 'EXITOSA';
     } catch {
       this.logger.error(
         'No fue posible confirmar ni registrar una consolidación pendiente.',
       );
+      return false;
     }
   }
 }
