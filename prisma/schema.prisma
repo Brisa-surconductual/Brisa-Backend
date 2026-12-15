@@ -2112,6 +2112,12 @@ model agenda_cierres {
   @@schema("seguimiento")
 }
 
+model evaluaciones_craving {
+  id_registro_origen String @id @db.Uuid
+
+  @@schema("seguimiento")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
