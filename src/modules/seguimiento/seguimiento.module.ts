@@ -5,6 +5,7 @@ import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsersModule } from '../usuarios/users.module';
 import { ParametrosVigentesPort } from './application/ports/parametros-vigentes.port';
 import { VistaCohortePort } from './application/ports/vista-cohorte.port';
+import { SenalesRachaPort } from './application/ports/senales-racha.port';
 import { ConsultaSeguimientoParticipantesPort } from './application/ports/consulta-seguimiento-participantes.port';
 import { SeguimientoApplicationProviders } from './application/seguimiento.providers';
 import { ActualizarParametroSeguimientoUseCase } from './application/use-cases/actualizar-parametro-seguimiento.use-case';
@@ -26,6 +27,7 @@ import { SeguimientoPresentationControllers } from './presentation/seguimiento.p
     ParametrosVigentesPort,
     VistaCohortePort,
     ConsultaSeguimientoParticipantesPort,
+    SenalesRachaPort,
     ConsultarParametrosSeguimientoUseCase,
     ActualizarParametroSeguimientoUseCase,
     CalcularConsumoUseCase,
