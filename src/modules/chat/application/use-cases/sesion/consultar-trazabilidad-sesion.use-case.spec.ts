@@ -13,6 +13,7 @@ import {
 import { SesionConversacionalRepository } from '../../../domain/repositories/sesion-conversacional.repository';
 import { HistorialConversacionalInconsistenteException } from '../../exceptions/historial-conversacional-inconsistente.exception';
 import { SeudonimoParticipantePort } from '../../ports/seudonimo-participante.port';
+import { ClasificarAtrasoRespuestasService } from '../../services/clasificar-atraso-respuestas.service';
 import { DescribirContenidoHistoricoService } from '../../services/describir-contenido-historico.service';
 import { PrepararEntradaNodoActualService } from '../../services/preparar-entrada-nodo-actual.service';
 import { ConsultarTrazabilidadSesionUseCase } from './consultar-trazabilidad-sesion.use-case';
@@ -64,6 +65,10 @@ const registros = (): RegistroTrazabilidad[] => [
     valor: null,
   },
 ];
+
+// El flujo de estas pruebas no tiene unidad temporal: nada se clasifica.
+const atraso = (arboles: ArbolConversacionalRepository) =>
+  new ClasificarAtrasoRespuestasService(arboles, {} as never);
 
 describe('ConsultarTrazabilidadSesionUseCase', () => {
   let sesiones: jest.Mocked<
@@ -144,6 +149,7 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
         arboles as unknown as ArbolConversacionalRepository,
         new PrepararEntradaNodoActualService(),
       ),
+      atraso(arboles as unknown as ArbolConversacionalRepository),
       new CohorteParticipanteEnMemoria({
         [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },
       }),
@@ -173,6 +179,7 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
           tipo_nodo: 'PREGUNTA',
           texto_nodo: '¿Dormiste bien?',
           etiqueta_respuesta: 'Sí, bien',
+          atraso: null,
         },
         {
           secuencia: 2,
@@ -186,6 +193,7 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
           tipo_nodo: 'MENSAJE',
           texto_nodo: 'Gracias por responder.',
           etiqueta_respuesta: null,
+          atraso: null,
         },
       ],
     });
@@ -203,6 +211,7 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
         tipo_nodo: null,
         texto_nodo: null,
         etiqueta_respuesta: null,
+        atraso: null,
       });
     }
     // La trazabilidad técnica no cambia.
@@ -320,6 +329,12 @@ describe('ConsultarTrazabilidadSesionUseCase', () => {
           'obtenerFlujo',
         ]) as unknown as ArbolConversacionalRepository,
         new PrepararEntradaNodoActualService(),
+      ),
+      atraso(
+        soloLectura(arboles, [
+          'buscarNodosPorIds',
+          'obtenerFlujo',
+        ]) as unknown as ArbolConversacionalRepository,
       ),
       new CohorteParticipanteEnMemoria({
         [idUsuario]: { id_cohorte: 'c1', nombre_cohorte: 'Cohorte 2027-1' },

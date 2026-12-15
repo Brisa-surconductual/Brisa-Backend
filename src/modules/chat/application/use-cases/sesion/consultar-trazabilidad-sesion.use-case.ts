@@ -6,6 +6,7 @@ import { TrazabilidadSesionDtoResponse } from '../../dto/trazabilidad-sesion.dto
 import { HistorialConversacionalInconsistenteException } from '../../exceptions/historial-conversacional-inconsistente.exception';
 import { SeudonimoParticipantePort } from '../../ports/seudonimo-participante.port';
 import { TrazabilidadPort } from '../../ports/trazabilidad-sesion.port';
+import { ClasificarAtrasoRespuestasService } from '../../services/clasificar-atraso-respuestas.service';
 import { DescribirContenidoHistoricoService } from '../../services/describir-contenido-historico.service';
 
 import { CohorteParticipantePort } from '../../../../../shared/application/ports/cohorte-participante.port';
@@ -32,6 +33,7 @@ export class ConsultarTrazabilidadSesionUseCase implements TrazabilidadPort {
     private readonly historial: HistorialInteraccionesRepository,
     private readonly seudonimos: SeudonimoParticipantePort,
     private readonly contenidoHistorico: DescribirContenidoHistoricoService,
+    private readonly atraso: ClasificarAtrasoRespuestasService,
     private readonly cohortes: CohorteParticipantePort,
   ) {}
 
@@ -61,6 +63,7 @@ export class ConsultarTrazabilidadSesionUseCase implements TrazabilidadPort {
       sesion,
       registros,
     );
+    const atrasos = await this.atraso.clasificar(sesion, registros);
     const idParticipante = await this.seudonimos.obtener(sesion.idUsuario);
     const cohortes = await this.cohortes.porIdsUsuario([sesion.idUsuario]);
     return TrazabilidadSesionDtoResponse.crear(
@@ -69,6 +72,7 @@ export class ConsultarTrazabilidadSesionUseCase implements TrazabilidadPort {
       registros,
       descripciones,
       cohortes.get(sesion.idUsuario) ?? null,
+      atrasos,
     );
   }
 }

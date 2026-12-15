@@ -12,6 +12,7 @@ import { AdministrativoModule } from '../../src/modules/administrativo/administr
 import { SeguimientoIndividualPort } from '../../src/modules/administrativo/application/ports/seguimiento-individual.port';
 import { SesionesProgramadasPort } from '../../src/modules/seguimiento/application/ports/fuentes-adherencia.port';
 import { VistaCohortePort } from '../../src/modules/seguimiento/application/ports/vista-cohorte.port';
+import { ProcesoDiarioCron } from '../../src/modules/seguimiento/infrastructure/cron/proceso-diario.cron';
 import {
   diaColombia,
   moverDia,
@@ -77,6 +78,10 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(backend)
+      // RF-75 recupera al arrancar el día sin procesar y publicaría una
+      // fotografía que estas pruebas no esperan.
+      .overrideProvider(ProcesoDiarioCron)
+      .useValue({})
       // Adherencia consulta a Chat, que este montaje no incluye.
       .overrideProvider(SesionesProgramadasPort)
       .useValue({
