@@ -43,7 +43,28 @@ import { InactividadRepository } from '../application/ports/inactividad.reposito
 import { PrismaInactividadRepository } from './persistence/prisma-inactividad.repository';
 import { EvaluarInactividadCron } from './cron/evaluar-inactividad.cron';
 
+import {
+  InteraccionesGamificacionPort,
+  InteraccionesUsuarioPort,
+} from '../application/ports/interacciones-usuario.port';
+import { RachaRepository } from '../application/ports/racha.repository';
+import { SenalesRachaPort } from '../application/ports/senales-racha.port';
+import { InteraccionesGamificacionNoDisponibleAdapter } from './integration/interacciones-gamificacion.adapter';
+import { PrismaInteraccionesUsuarioRepository } from './persistence/prisma-interacciones-usuario.repository';
+import { PrismaRachaRepository } from './persistence/prisma-racha.repository';
+import { PrismaSenalesRachaRepository } from './persistence/prisma-senales-racha.repository';
+
 export const SeguimientoInfrastructureProviders = [
+  { provide: RachaRepository, useClass: PrismaRachaRepository },
+  { provide: SenalesRachaPort, useClass: PrismaSenalesRachaRepository },
+  {
+    provide: InteraccionesUsuarioPort,
+    useClass: PrismaInteraccionesUsuarioRepository,
+  },
+  {
+    provide: InteraccionesGamificacionPort,
+    useClass: InteraccionesGamificacionNoDisponibleAdapter,
+  },
   { provide: InactividadRepository, useClass: PrismaInactividadRepository },
   EvaluarInactividadCron,
   { provide: ColaRecalculoRepository, useClass: PrismaColaRecalculoRepository },
