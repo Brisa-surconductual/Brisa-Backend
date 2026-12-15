@@ -8,6 +8,8 @@ import { ActualizarParametroSeguimientoUseCase } from './use-cases/actualizar-pa
 import { BarridoSesionesChatUseCase } from './use-cases/barrido-sesiones-chat.use-case';
 import { CalcularAdherenciaUseCase } from './use-cases/calcular-adherencia.use-case';
 import { CalcularConsumoUseCase } from './use-cases/calcular-consumo.use-case';
+import { CalcularRachaUseCase } from './use-cases/calcular-racha.use-case';
+import { ConsultarRachaUseCase } from './use-cases/consultar-racha.use-case';
 import { CalcularIndicadoresClinicosUseCase } from './use-cases/calcular-indicadores-clinicos.use-case';
 import { ConsolidarEntradasDiarioUseCase } from './use-cases/consolidar-entradas-diario.use-case';
 import { ConsolidarSesionChatUseCase } from './use-cases/consolidar-sesion-chat.use-case';
@@ -26,6 +28,8 @@ export const SeguimientoApplicationProviders = [
   CalcularAdherenciaUseCase,
   CalcularConsumoUseCase,
   CalcularIndicadoresClinicosUseCase,
+  CalcularRachaUseCase,
+  ConsultarRachaUseCase,
   ConsolidarEntradasDiarioUseCase,
   ConsolidarSesionChatUseCase,
   ConsultarAdherenciaGlobalUseCase,
@@ -41,6 +45,7 @@ export const SeguimientoApplicationProviders = [
     inject: [
       EvaluarInactividadUseCase,
       CalcularConsumoUseCase,
+      CalcularRachaUseCase,
       CalcularIndicadoresClinicosUseCase,
       CalcularAdherenciaUseCase,
       ActualizarVistaCohorteUsuarioUseCase,
