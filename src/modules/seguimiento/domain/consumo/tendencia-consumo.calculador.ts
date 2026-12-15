@@ -1,4 +1,4 @@
-export const VERSION_TENDENCIA_CONSUMO = 'RF-58_v2.0';
+export const VERSION_TENDENCIA_CONSUMO = 'RF-58_v2.1';
 
 export interface TendenciaConsumo {
   valor: 'REDUCCION' | 'ESTABLE' | 'INCREMENTO' | 'NO_CALCULADA';

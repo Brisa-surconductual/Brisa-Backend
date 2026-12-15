@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SesionesProgramadasPort } from '../../src/modules/seguimiento/application/ports/fuentes-adherencia.port';
+import { ConsumoRepository } from '../../src/modules/seguimiento/application/ports/consumo.repository';
 import { ProcesarRecalculoUseCase } from '../../src/modules/seguimiento/application/use-cases/procesar-recalculo.use-case';
 import {
   diaColombia,
@@ -137,10 +138,14 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     dia: string,
     hora: string,
     valor: number,
+    opciones: { unidadFlujo?: string; recibida?: Date } = {},
   ) {
     const sesion = randomUUID();
     const interaccion = randomUUID();
     const capturada = fecha(dia, hora);
+    // Sin red, el servidor la recibe después de capturada.
+    const recibida = opciones.recibida ?? capturada;
+    const unidadFlujo = opciones.unidadFlujo ?? null;
     await prisma.$transaction([
       prisma.$executeRaw`
         INSERT INTO chat.sesiones (id_sesion, id_usuario, id_flujo_conversacional, version_arbol_utilizada,
@@ -148,17 +153,17 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
         VALUES (${sesion}::uuid, ${usuario}::uuid, ${flujo}::uuid, 1, 'GRUPAL', ${nodo}::uuid, ${capturada}, ${capturada})`,
       prisma.$executeRaw`
         INSERT INTO chat.interacciones (id_interaccion, id_sesion, id_nodo, secuencia, timestamp_interaccion, fecha_creacion)
-        VALUES (${interaccion}::uuid, ${sesion}::uuid, ${nodo}::uuid, 1, ${capturada}, ${capturada})`,
+        VALUES (${interaccion}::uuid, ${sesion}::uuid, ${nodo}::uuid, 1, ${capturada}, ${recibida})`,
       prisma.$executeRaw`
         INSERT INTO seguimiento.sesiones_chat (id_sesion, id_usuario, tipo_sesion, estado_cierre, origen,
-          modalidad, fecha_inicio, fecha_fin, id_unidad_temporal, estado_unidad, total_variables)
+          modalidad, fecha_inicio, fecha_fin, id_unidad_temporal, estado_unidad, total_variables, id_unidad_flujo)
         VALUES (${sesion}::uuid, ${usuario}::uuid, 'REGULAR', 'COMPLETADA', 'CIERRE_SESION',
-          'GRUPAL', ${capturada}, ${capturada}, ${unidad}::uuid, 'ASIGNADA', 1)`,
+          'GRUPAL', ${capturada}, ${capturada}, ${unidad}::uuid, 'ASIGNADA', 1, ${unidadFlujo}::uuid)`,
       prisma.$executeRaw`
         INSERT INTO seguimiento.variables_sesion (id_interaccion, id_sesion, id_usuario, codigo_variable, valor, fuera_de_rango,
           timestamp_interaccion, fecha_creacion_origen, fecha_dia_local, estado_etiquetado, id_unidad_temporal, estado_unidad)
         VALUES (${interaccion}::uuid, ${sesion}::uuid, ${usuario}::uuid, 'FRECUENCIA_VAPEO', ${String(valor)}::jsonb,
-          ${valor > 50}, ${capturada}, ${capturada}, ${dia}::date, 'PENDIENTE_PERFIL', ${unidad}::uuid, 'ASIGNADA')`,
+          ${valor > 50}, ${capturada}, ${recibida}, ${dia}::date, 'PENDIENTE_PERFIL', ${unidad}::uuid, 'ASIGNADA')`,
     ]);
     return sesion;
   }
@@ -303,4 +308,32 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     const anonima = await request(api).get(ruta).expect(401);
     expect(anonima.body).toMatchObject({ codigo: 'NO_AUTENTICADO' });
   }, 45_000);
+
+  it('marca la unidad terminada con la hora de captura y el calendario de la trazabilidad', async () => {
+    // Usa el programa que dejó la prueba anterior.
+    const tarde = await crearActor('ESTUDIANTE');
+    // Empezó a las 15:00: su último día termina igualmente a medianoche.
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas_usuario (id_usuario, id_cronograma, fecha_inicio_usuario)
+      VALUES (${tarde.id}::uuid, ${cronograma}::uuid, ${fecha(moverDia(hoy, -9), '15:00:00')})`;
+    const enUnidad = { unidadFlujo: actual };
+    await registrar(
+      tarde.id,
+      actual,
+      moverDia(hoy, 5),
+      '10:00:00',
+      3,
+      enUnidad,
+    );
+    await registrar(tarde.id, actual, moverDia(hoy, 4), '20:00:00', 4, {
+      ...enUnidad,
+      recibida: fecha(moverDia(hoy, 7), '08:00:00'),
+    });
+    await registrar(tarde.id, actual, moverDia(hoy, 5), '11:00:00', 7);
+
+    const reportes = await app.get(ConsumoRepository).obtenerReportes(tarde.id);
+    expect(
+      Object.fromEntries(reportes.map((r) => [r.valor, r.unidad_terminada])),
+    ).toEqual({ 3: true, 4: false, 7: false });
+  });
 });

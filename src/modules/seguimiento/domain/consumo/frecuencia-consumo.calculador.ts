@@ -1,4 +1,4 @@
-export const VERSION_FRECUENCIA_CONSUMO = 'RF-57_v1.2';
+export const VERSION_FRECUENCIA_CONSUMO = 'RF-57_v1.3';
 
 export type EstadoUnidadConsumo =
   'ASIGNADA' | 'SIN_CRONOGRAMA' | 'PROVISIONAL' | 'PROGRAMA_COMPLETADO';
@@ -10,6 +10,8 @@ export interface ReporteConsumo {
   id_sesion: string;
   id_interaccion: string;
   id_unidad_temporal: string | null;
+  /** Se respondió con la unidad de la pregunta ya terminada. */
+  unidad_terminada: boolean;
   estado_unidad: EstadoUnidadConsumo;
   fuera_de_rango: boolean;
 }
@@ -65,6 +67,8 @@ export function FrecuenciaConsumoCalculador(
   const excluidos: ReporteConsumo[] = [];
   for (const reporte of reportes) {
     if (reporte.fecha > hoy) continue;
+    // La frecuencia preguntada en una unidad ya terminada no cuenta.
+    if (reporte.unidad_terminada) continue;
     if (
       reporte.fuera_de_rango ||
       !Number.isInteger(reporte.valor) ||
