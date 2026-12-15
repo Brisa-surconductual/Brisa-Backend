@@ -88,11 +88,24 @@ describe('ConsolidarSesionChatUseCase', () => {
     jest.clearAllMocks();
     obtenerParaConsolidacion.mockResolvedValue(sesion);
     obtenerAperturaNodo.mockResolvedValue(null);
-    guardar.mockResolvedValue({ resultado, variablesNuevas: [variable] });
+    guardar.mockResolvedValue({ resultado });
   });
 
   it('entrega el craving con fecha corregida y notifica RF-56 dentro de la transacción', async () => {
-    await expect(caso.execute(cierre)).resolves.toEqual(resultado);
+    obtenerParaConsolidacion.mockResolvedValue({
+      ...sesion,
+      variables: [
+        { ...variable, valor: 7 },
+        variable,
+        { ...variable, valor: 5 },
+      ],
+    });
+    const cierreConVariablesPrevias = { ...resultado, variables_nuevas: 0 };
+    guardar.mockResolvedValue({ resultado: cierreConVariablesPrevias });
+    await expect(caso.execute(cierre)).resolves.toEqual(
+      cierreConVariablesPrevias,
+    );
+    expect(evaluar).toHaveBeenCalledTimes(1);
     expect(evaluar).toHaveBeenCalledWith({
       idUsuario: 'usuario',
       idRegistro: 'sesion',
@@ -105,13 +118,31 @@ describe('ConsolidarSesionChatUseCase', () => {
       'NUEVA_SESION_CHAT',
       'sesion',
     );
-    expect(registrarBitacora).toHaveBeenCalledWith(cierre, resultado);
+    expect(registrarBitacora).toHaveBeenCalledWith(
+      cierre,
+      cierreConVariablesPrevias,
+    );
+  });
+
+  it('consolida una respuesta intermedia y encola RF-56 mientras el episodio todavía no se puede fijar', async () => {
+    obtenerParaConsolidacion.mockResolvedValue({ ...sesion, estado: 'ACTIVA' });
+    await caso.execute({
+      ...identidad,
+      id_evento: 'respuesta',
+      origen: 'RESPUESTA',
+    });
+    expect(guardar).toHaveBeenCalled();
+    expect(encolar).toHaveBeenCalledWith(
+      'usuario',
+      'NUEVA_SESION_CHAT',
+      'sesion',
+    );
+    expect(evaluar).not.toHaveBeenCalled();
   });
 
   it('reconoce el reenvío sin repetir detección, recálculo ni bitácora exitosa', async () => {
     guardar.mockResolvedValue({
       resultado: { ...resultado, resultado: 'SIN_CAMBIOS' },
-      variablesNuevas: [],
     });
     await expect(caso.execute(cierre)).resolves.toMatchObject({
       resultado: 'SIN_CAMBIOS',
@@ -137,7 +168,6 @@ describe('ConsolidarSesionChatUseCase', () => {
     });
     guardar.mockResolvedValue({
       resultado: { ...resultado, tipo_sesion: 'SOS', variables_nuevas: 0 },
-      variablesNuevas: [],
     });
     await caso.execute({
       ...identidad,
@@ -150,6 +180,26 @@ describe('ConsolidarSesionChatUseCase', () => {
       expect.objectContaining({ origen: 'SOS', nivelOriginal: null }),
     );
     expect(encolar).toHaveBeenCalledWith('usuario', 'SOS_ACTIVADO', 'sesion');
+  });
+
+  it('usa el mayor valor dentro del SOS y entrega un solo origen', async () => {
+    obtenerParaConsolidacion.mockResolvedValue({
+      ...sesion,
+      modalidad: 'SOS',
+      fecha_fin_sos: new Date(timestamp),
+      variables: [variable, { ...variable, valor: 6 }],
+    });
+    await caso.execute({
+      ...identidad,
+      origen: 'SOS',
+      timestamp,
+      id_evento: 'evento-sos',
+      nivel_craving_reportado: 7,
+    });
+    expect(evaluar).toHaveBeenCalledTimes(1);
+    expect(evaluar).toHaveBeenCalledWith(
+      expect.objectContaining({ origen: 'SOS', nivelOriginal: 8 }),
+    );
   });
 
   it('realiza hasta tres reintentos y conserva un pendiente si se agotan', async () => {

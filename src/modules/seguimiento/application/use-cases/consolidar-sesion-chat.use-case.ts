@@ -6,17 +6,14 @@ import {
   PerfilClinicoVigentePort,
 } from '../../../chat/application/ports/perfil-clinico-vigente.port';
 import { VariablesEtiquetadasPort } from '../../../chat/application/ports/variables-etiquetadas.port';
-import {
-  ConsolidacionChatPort,
-  type ConsolidacionChatTransaccion,
-} from '../ports/consolidacion-chat.port';
+import { ConsolidacionChatPort } from '../ports/consolidacion-chat.port';
 import {
   estadoDeCierre,
-  instanteVariable,
   type ResultadoConsolidacion,
   type SesionConsolidable,
   type SolicitudConsolidacion,
 } from '../../domain/consolidacion-chat';
+import { DetectarCravingElevadoUseCase } from './detectar-craving-elevado.use-case';
 
 const demoras = [250, 500, 1000];
 
@@ -65,9 +62,12 @@ export class ConsolidarSesionChatUseCase {
         return null;
       }
 
-      const { resultado, variablesNuevas } = await tx.guardar(sesion);
+      const { resultado } = await tx.guardar(sesion);
       if (resultado.resultado === 'EXITOSA') {
-        await this.entregarCraving(tx, solicitud, variablesNuevas);
+        await new DetectarCravingElevadoUseCase(tx.deteccion).evaluarSesion(
+          solicitud,
+          sesion.variables,
+        );
         await tx.recalculo.encolar(
           sesion.id_usuario,
           solicitud.origen === 'SOS' ? 'SOS_ACTIVADO' : 'NUEVA_SESION_CHAT',
@@ -157,38 +157,6 @@ export class ConsolidarSesionChatUseCase {
           fecha_fin: new Date(solicitud.timestamp),
         };
       }
-    }
-  }
-
-  private async entregarCraving(
-    tx: ConsolidacionChatTransaccion,
-    solicitud: SolicitudConsolidacion,
-    variables: SesionConsolidable['variables'],
-  ): Promise<void> {
-    const sesion = {
-      idUsuario: solicitud.id_usuario,
-      idRegistro: solicitud.id_sesion,
-    };
-    if (solicitud.origen === 'SOS') {
-      await tx.deteccion.evaluar({
-        ...sesion,
-        origen: 'SOS',
-        nivelOriginal: solicitud.nivel_craving_reportado,
-        fecha: new Date(solicitud.timestamp),
-      });
-    }
-    for (const variable of variables) {
-      if (
-        variable.codigo !== 'NIVEL_CRAVING' ||
-        typeof variable.valor !== 'number'
-      )
-        continue;
-      await tx.deteccion.evaluar({
-        ...sesion,
-        origen: 'CHAT',
-        nivelOriginal: variable.valor,
-        fecha: instanteVariable(variable),
-      });
     }
   }
 }
