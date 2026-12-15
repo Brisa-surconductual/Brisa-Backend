@@ -27,10 +27,11 @@ const reporte = (
   id_unidad_temporal: 'u1',
   estado_unidad: 'ASIGNADA',
   fuera_de_rango: false,
+  unidad_terminada: false,
   ...extra,
 });
 
-describe('FrecuenciaConsumoCalculador RF-57_v1.2', () => {
+describe('FrecuenciaConsumoCalculador RF-57_v1.3', () => {
   it('cuenta un solo reporte por día, preserva el cero y usa solo los días reportados', () => {
     const datos = [
       reporte(0, '2026-12-01', '12:00:00'),
@@ -68,6 +69,30 @@ describe('FrecuenciaConsumoCalculador RF-57_v1.2', () => {
         '2026-12-05',
       ),
     ).toEqual(salida);
+  });
+
+  it('descarta la frecuencia respondida con la unidad de la pregunta ya terminada', () => {
+    const siguiente: UnidadConsumo = {
+      ...unidad,
+      id_unidad_temporal: 'u2',
+      orden_unidad: 2,
+      inicio: '2026-12-08',
+      fin: '2026-12-14',
+    };
+    const tarde = { id_unidad_temporal: 'u2', unidad_terminada: true };
+    const salida = FrecuenciaConsumoCalculador(
+      [
+        reporte(2, '2026-12-03'),
+        reporte(9, '2026-12-09', '10:00:00', tarde),
+        reporte(4, '2026-12-10', '10:00:00', { id_unidad_temporal: 'u2' }),
+      ],
+      [unidad, siguiente],
+      50,
+      '2026-12-12',
+    );
+    expect(salida.diarias.map((d) => d.valor)).toEqual([2, 4]);
+    expect(salida.frecuencias.map((f) => f.promedio)).toEqual([2, 4]);
+    expect(salida.excluidos).toEqual([]);
   });
 
   it('excluye el rango inválido y distingue NO_CALCULADA de promedio cero', () => {
@@ -122,7 +147,7 @@ describe('FrecuenciaConsumoCalculador RF-57_v1.2', () => {
   });
 });
 
-describe('TendenciaConsumoCalculador RF-58_v2.0', () => {
+describe('TendenciaConsumoCalculador RF-58_v2.1', () => {
   it.each([
     [9, 10, 'REDUCCION', -10],
     [11, 10, 'INCREMENTO', 10],

@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import {
+  diaColombia,
+  moverDia,
+} from '../../src/modules/seguimiento/domain/consumo/frecuencia-consumo.calculador';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ProcesarRespuestaDtoRequest } from '../../src/modules/chat/application/dto/procesar-respuesta.dto-request';
 import { EstadoConversacionalService } from '../../src/modules/chat/application/services/estado-conversacional.service';
 import { HabilitacionNodoService } from '../../src/modules/chat/application/services/habilitacion-nodo.service';
+import { ClasificarAtrasoRespuestasService } from '../../src/modules/chat/application/services/clasificar-atraso-respuestas.service';
 import { DescribirContenidoHistoricoService } from '../../src/modules/chat/application/services/describir-contenido-historico.service';
 import { PrepararEntradaNodoActualService } from '../../src/modules/chat/application/services/preparar-entrada-nodo-actual.service';
 import { ConsultarTrazabilidadSesionUseCase } from '../../src/modules/chat/application/use-cases/sesion/consultar-trazabilidad-sesion.use-case';
@@ -12,12 +17,14 @@ import {
   ParticipanteNoEncontradoException,
   SesionConversacionalNoEncontradaException,
 } from '../../src/modules/chat/domain/exceptions/sesion.exceptions';
-import type { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
+import { CronogramaHabilitacionNodoChatRepository } from '../../src/modules/chat/infrastructure/persistence/cronograma-habilitacion-nodo-chat.repository';
 import { PrismaArbolConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-arbol-conversacional.repository';
 import { PrismaHistorialInteraccionesRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-historial-interacciones.repository';
 import { PrismaProcesarRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-procesar-respuesta.repository';
 import { PrismaSesionConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-sesion-conversacional.repository';
 import { PrismaSeudonimoParticipanteAdapter } from '../../src/modules/chat/infrastructure/persistence/prisma-seudonimo-participante.adapter';
+import { PrismaUnidadesTemporalesChatAdapter } from '../../src/modules/cronograma/infrastructure/persistence/prisma-unidades-temporales-chat.adapter';
+import { PrismaCohorteParticipanteAdapter } from '../../src/shared/infrastructure/persistence/prisma-cohorte-participante.adapter';
 import { FormatoRespuestaAdapter } from '../../src/modules/chat/infrastructure/validation/formato-respuesta.adapter';
 import { PrismaAuditoriaAdministrativaAdapter } from '../../src/shared/infrastructure/persistence/prisma-auditoria-administrativa.adapter';
 
@@ -71,16 +78,27 @@ conPostgres('Trazabilidad de una sesión (PostgreSQL)', () => {
         new PrismaArbolConversacionalRepository(prisma),
         new PrepararEntradaNodoActualService(),
       ),
+      new ClasificarAtrasoRespuestasService(
+        new PrismaArbolConversacionalRepository(prisma),
+        new PrismaUnidadesTemporalesChatAdapter(prisma),
+      ),
+      new PrismaCohorteParticipanteAdapter(prisma),
     );
     listar = new ListarSesionesParticipanteUseCase(
       new PrismaSesionConversacionalRepository(prisma),
       new PrismaSeudonimoParticipanteAdapter(prisma),
+      new PrismaCohorteParticipanteAdapter(prisma),
     );
     responder = new ProcesarRespuestaUseCase(
       new PrismaProcesarRespuestaRepository(prisma),
       new FormatoRespuestaAdapter(),
       new EstadoConversacionalService(),
-      new HabilitacionNodoService({} as HabilitacionNodoChatRepository),
+      new HabilitacionNodoService(
+        new CronogramaHabilitacionNodoChatRepository(
+          prisma,
+          new PrismaUnidadesTemporalesChatAdapter(prisma),
+        ),
+      ),
     );
 
     // A → B → fin por avance implícito (nodos sin respuesta, RF-25).
@@ -166,6 +184,7 @@ conPostgres('Trazabilidad de una sesión (PostgreSQL)', () => {
         tipo_nodo: 'MENSAJE',
         texto_nodo: 'A',
         etiqueta_respuesta: null,
+        atraso: null,
       }),
       expect.objectContaining({
         secuencia: 2,
@@ -182,6 +201,71 @@ conPostgres('Trazabilidad de una sesión (PostgreSQL)', () => {
     expect(await huellaChat()).toBe(antes);
   });
 
+  it('marca las respuestas atrasadas según el día y la unidad de cada pregunta', async () => {
+    const atrasada = randomUUID();
+    const cronograma = randomUUID();
+    const terminada = randomUUID();
+    const vigente = randomUUID();
+    const hoy = diaColombia(new Date());
+    const comienzo = new Date(`${moverDia(hoy, -10)}T00:00:00-05:00`);
+
+    await prisma.$executeRaw`
+      INSERT INTO usuario.usuarios (id_usuario, correo_electronico, contrasena_hash, rol)
+      VALUES (${atrasada}::uuid, ${`${atrasada}@example.invalid`}, 'fixture', 'ESTUDIANTE')`;
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas (id_cronograma, nombre_cronograma, estado, fecha_activacion)
+      VALUES (${cronograma}::uuid, ${'Traz ' + cronograma.slice(0, 8)}, 'ACTIVO', ${comienzo})`;
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.unidades_temporales (id_unidad_temporal, id_cronograma, nombre_unidad, orden_unidad, fecha_inicio, fecha_fin)
+      VALUES (${terminada}::uuid, ${cronograma}::uuid, 'Unidad 1', 1, ${moverDia(hoy, -10)}::date, ${moverDia(hoy, -4)}::date),
+        (${vigente}::uuid, ${cronograma}::uuid, 'Unidad 2', 2, ${moverDia(hoy, -3)}::date, ${moverDia(hoy, 3)}::date)`;
+    await prisma.$executeRaw`
+      INSERT INTO cronograma.cronogramas_usuario (id_usuario, id_cronograma, fecha_inicio_usuario)
+      VALUES (${atrasada}::uuid, ${cronograma}::uuid, ${comienzo})`;
+
+    /** Publica un flujo de la unidad con un nodo por día y responde todos. */
+    const responderUnidad = async (unidad: string, dias: number[]) => {
+      const idFlujo = randomUUID();
+      const idSesion = randomUUID();
+      const nodos = [...dias, dias[dias.length - 1]].map(() => randomUUID());
+      await prisma.$executeRaw`
+        INSERT INTO chat.flujo_conversacion (id_flujo, nombre, modalidad, version, creado_por, id_unidad_temporal)
+        VALUES (${idFlujo}::uuid, ${'Traz ' + idFlujo.slice(0, 8)}, 'GRUPAL', 1, ${admin}::uuid, ${unidad}::uuid)`;
+      for (const [i, idNodo] of nodos.entries())
+        await prisma.$executeRaw`
+          INSERT INTO chat.nodos (id_nodo, id_flujo, id_tipo_nodo, contenido, creado_por, es_nodo_inicial, es_nodo_final, orden, dia_unidad)
+          SELECT ${idNodo}::uuid, ${idFlujo}::uuid, id_tipo_nodo, '{"texto":"P"}'::jsonb, ${admin}::uuid,
+            ${i === 0}, ${i === nodos.length - 1}, ${i + 1}::int, ${dias[Math.min(i, dias.length - 1)]}::int
+          FROM chat.tipo_nodo WHERE nombre = 'MENSAJE'`;
+      await prisma.$executeRaw`UPDATE chat.flujo_conversacion SET estado = 'PUBLICADO' WHERE id_flujo = ${idFlujo}::uuid`;
+      await prisma.$executeRaw`
+        INSERT INTO chat.sesiones (id_sesion, id_usuario, id_flujo_conversacional, version_arbol_utilizada, modalidad_activa, id_nodo_actual)
+        VALUES (${idSesion}::uuid, ${atrasada}::uuid, ${idFlujo}::uuid, 1, 'GRUPAL', ${nodos[0]}::uuid)`;
+      await prisma.$executeRaw`INSERT INTO chat.estado_sesiones (id_sesion) VALUES (${idSesion}::uuid)`;
+      for (const [i, idNodo] of nodos.slice(0, dias.length).entries())
+        await responder.execute(idSesion, atrasada, {
+          id_interaccion: randomUUID(),
+          id_nodo: idNodo,
+          secuencia: i + 1,
+          tipo_entrada: 'CONTINUAR',
+          valor: null,
+          timestamp_interaccion: new Date().toISOString(),
+          estado_conectividad: 'EN_LINEA',
+        });
+      const { registros } = await trazabilidad.execute(idSesion);
+      return registros.map((r) => r.atraso);
+    };
+
+    await expect(responderUnidad(terminada, [1])).resolves.toEqual([
+      'UNIDAD_TERMINADA',
+    ]);
+    // Hoy es el día 4 de la unidad vigente.
+    await expect(responderUnidad(vigente, [1, 4])).resolves.toEqual([
+      'ATRASADA_EN_UNIDAD',
+      'A_TIEMPO',
+    ]);
+  });
+
   it('404 para una sesión inexistente', async () => {
     await expect(trazabilidad.execute(randomUUID())).rejects.toBeInstanceOf(
       SesionConversacionalNoEncontradaException,
@@ -196,6 +280,7 @@ conPostgres('Trazabilidad de una sesión (PostgreSQL)', () => {
 
     expect(listado).toEqual({
       id_participante: codigo,
+      cohorte: null,
       items: [
         expect.objectContaining({
           id_sesion: sesion,

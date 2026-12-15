@@ -1,3 +1,4 @@
+import type { AtrasoRespuesta } from '../../domain/policies/atraso-respuesta.policy';
 import { tipoEntradaConfigurado } from '../../domain/enums/tipo-entrada-respuesta.enum';
 import { RegistroTrazabilidad } from '../../domain/repositories/historial-interacciones.repository';
 import {
@@ -36,6 +37,8 @@ export class RegistroTrazabilidadDtoResponse {
    * valor no tiene etiqueta. Nunca reemplaza `respuesta_usuario.valor`.
    */
   etiqueta_respuesta!: string | string[] | null;
+  /** null si la pregunta no tiene día asignado (SOS, chats sin unidad). */
+  atraso!: AtrasoRespuesta | null;
 }
 
 /** Trazabilidad de una sesión conversacional (solo lectura). */
@@ -53,6 +56,7 @@ export class TrazabilidadSesionDtoResponse {
     registros: RegistroTrazabilidad[],
     descripciones: Map<string, DescripcionNodoHistorico>,
     cohorte: CohorteParticipante | null,
+    atrasos: Map<string, AtrasoRespuesta>,
   ): TrazabilidadSesionDtoResponse {
     return {
       id_sesion: idSesion,
@@ -91,6 +95,7 @@ export class TrazabilidadSesionDtoResponse {
                 texto_nodo: null,
                 etiqueta_respuesta: null,
               }),
+          atraso: atrasos.get(registro.idInteraccion) ?? null,
         };
       }),
     };
