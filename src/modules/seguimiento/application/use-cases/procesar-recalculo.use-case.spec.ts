@@ -2,6 +2,7 @@ import type {
   CalculadorIndicadores,
   Indicador,
   ResultadoCalculo,
+  ResultadoIndicador,
 } from '../ports/calculador-indicadores';
 import type {
   ColaRecalculoRepository,
@@ -20,6 +21,7 @@ function preparar(
     fuentes?: TrabajoRecalculo['fuentes'];
     antiguedadMs?: number;
     fallaBitacora?: number;
+    resultadosCierre?: ResultadoIndicador[];
   } = {},
 ) {
   const eventos: string[] = [];
@@ -107,7 +109,10 @@ function preparar(
     registrarDefinitivos: (idUsuario: string) => {
       eventos.push('cierre');
       cerradas.push(idUsuario);
-      return Promise.resolve(1);
+      return Promise.resolve({
+        cerradas: 1,
+        resultados: opciones.resultadosCierre ?? [],
+      });
     },
   };
 
@@ -179,6 +184,65 @@ describe('ProcesarRecalculoUseCase (RF-56)', () => {
       .procesarSiguiente();
 
     expect(p.cerradas).toEqual(['u1']);
+  });
+
+  it('RF-82: anexa a la bitácora la evidencia del cierre y marca sus indicadores', async () => {
+    const p = preparar({
+      fuentes: ['CIERRE_UNIDAD'],
+      tabla: ['ADHERENCIA_GLOBAL'],
+      resultadosCierre: [
+        {
+          indicador: 'PUNTAJE_PROGRESO',
+          estado: 'ACTUALIZADO',
+          version: 'RF-69_v2.1',
+          evidencia: { id_unidad_temporal: 'un1', sin_participacion: true },
+        },
+      ],
+    });
+    await p.motor(p.calculador(['ADHERENCIA_GLOBAL'])).procesarSiguiente();
+
+    expect(p.eventos).toContain('ACTUALIZADO:PUNTAJE_PROGRESO');
+    expect(p.bitacora[0].indicadores).toContainEqual(
+      expect.objectContaining({
+        indicador: 'PUNTAJE_PROGRESO',
+        id_unidad_temporal: 'un1',
+        sin_participacion: true,
+      }),
+    );
+    expect(p.bitacora[0].estado).toBe('EXITOSO');
+  });
+
+  it('RF-75: si falla una etapa del cierre la ejecución queda PARCIAL, con reintento y la agenda intacta', async () => {
+    const p = preparar({
+      fuentes: ['CIERRE_UNIDAD'],
+      tabla: ['ADHERENCIA_GLOBAL'],
+      resultadosCierre: [
+        {
+          indicador: 'LOGROS',
+          estado: 'ERROR_CALCULO',
+          error: 'FALLO_CALCULO',
+        },
+      ],
+    });
+    await p
+      .motor({
+        indicadores: ['ADHERENCIA_GLOBAL'],
+        calcular: () =>
+          Promise.resolve({
+            indicadores: [
+              { indicador: 'ADHERENCIA_GLOBAL', estado: 'ACTUALIZADO' },
+            ],
+            proximoCierre: new Date('2026-12-30T00:00:00Z'),
+          }),
+      })
+      .procesarSiguiente();
+
+    expect(p.bitacora[0]).toMatchObject({
+      estado: 'PARCIAL',
+      error: 'FALLO_CALCULO',
+    });
+    expect(p.finalizados[0].reintentarEnMs).not.toBeNull();
+    expect(p.agenda).toEqual([]);
   });
 
   it('RF-75: un evento de chat no registra cierres', async () => {
