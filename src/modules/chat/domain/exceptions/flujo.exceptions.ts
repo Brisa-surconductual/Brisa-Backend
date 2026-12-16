@@ -141,7 +141,7 @@ export class FlujoSosInvalidoException extends DomainException {
 
   constructor(readonly detalles: DiagnosticoRestriccionesSos) {
     super(
-      'El flujo SOS no puede capturar perfil clínico ni ligar nodos a contenido del cronograma.',
+      'El flujo SOS debe iniciar con la pregunta del deseo de vapear (escala de 0 a 10, opcional, variable NIVEL_CRAVING) y no puede capturar perfil clínico ni ligar nodos a contenido del cronograma.',
       'FLUJO_SOS_INVALIDO',
       detalles,
     );

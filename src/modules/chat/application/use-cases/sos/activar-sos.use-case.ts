@@ -96,7 +96,10 @@ export class ActivarSosUseCase {
           fechaServidorBogota(enCurso.finMaximoServidor),
         );
       if (enCurso !== null)
-        await tx.cerrar(enCurso.idIntervencion, EstadoIntervencionSos.EXPIRADA);
+        await tx.cerrar(
+          enCurso.idIntervencion,
+          EstadoIntervencionSos.INCOMPLETA,
+        );
 
       const pendiente = await tx.buscarSesionDeTerapiaPendiente(idUsuario);
       let estadoSesionAnterior = EstadoSesionAnteriorSos.NINGUNA;

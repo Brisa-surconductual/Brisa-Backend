@@ -29,9 +29,32 @@ El worker revisa PostgreSQL cada 200 ms con Redis disponible. El objetivo de emi
 
 `chat.eventos_seguimiento` tiene ahora la columna `tipo_evento` (`CHAT_SESION_FINALIZADA` por defecto, o `CHAT_SOS_ACTIVADO`) y la columna `id_intervencion_sos`. La cola BullMQ sigue siendo `chat.sesion-finalizada`; el worker entrega cada evento en el tópico de su tipo:
 
-| Tipo | Tópico | Contrato TypeScript |
-| --- | --- | --- |
-| `CHAT_SESION_FINALIZADA` | `chat.sesion-finalizada` | `EventoSesionFinalizada` |
-| `CHAT_SOS_ACTIVADO` | `chat.sos-activado` | `EventoSosActivado` (`application/ports/evento-sos-activado.ts`) |
+| Tipo                     | Tópico                   | Contrato TypeScript                                              |
+| ------------------------ | ------------------------ | ---------------------------------------------------------------- |
+| `CHAT_SESION_FINALIZADA` | `chat.sesion-finalizada` | `EventoSesionFinalizada`                                         |
+| `CHAT_SOS_ACTIVADO`      | `chat.sos-activado`      | `EventoSosActivado` (`application/ports/evento-sos-activado.ts`) |
 
-Las sesiones `SOS` no emiten `CHAT_SESION_FINALIZADA`. El evento SOS se escribe al cerrar la intervención (origen `SOS`) y lleva `id_usuario`, `timestamp_craving`, `tipo_craving` y `duracion_intervencion`, más el estado de la intervención. M05 debe registrar un listener para `chat.sos-activado` con las mismas reglas de idempotencia por `id_evento`. Ver `CONTRATO_RF43_SOS_CRAVING.md`.
+Las sesiones `SOS` emiten su propio evento al cerrar la intervención (origen `SOS`). M05 escucha `chat.sos-activado` con las mismas reglas de idempotencia por `id_evento`.
+
+## CA-9 · CHAT_SOS_ACTIVADO v2.0 (RF-43)
+
+El cierre guarda un evento por intervención en la misma transacción que persiste el nivel reportado. El worker entrega el payload siguiente por la cola BullMQ de RF-39 y el tópico `chat.sos-activado`.
+
+```json
+{
+  "id_evento": "uuid",
+  "tipo": "CHAT_SOS_ACTIVADO",
+  "version": "2.0",
+  "id_usuario": "uuid",
+  "id_intervencion": "uuid",
+  "id_sesion": "uuid",
+  "timestamp_activacion": "2026-12-05T15:00:00.000Z",
+  "nivel_deseo_reportado": 7,
+  "tipo_craving": "POSITIVO",
+  "duracion_intervencion": 42,
+  "estado_intervencion": "COMPLETA",
+  "estado_sesion_anterior": "ACTIVA"
+}
+```
+
+`nivel_deseo_reportado` admite un entero de 0 a 10 o `null` si la pregunta quedó sin responder. `tipo_craving` usa la clasificación clínica del estudiante y admite `null`. `estado_intervencion` admite `COMPLETA` e `INCOMPLETA`. El worker vuelve a reservar desde PostgreSQL cualquier trabajo SOS anterior al contrato v2.0 que siga pendiente.

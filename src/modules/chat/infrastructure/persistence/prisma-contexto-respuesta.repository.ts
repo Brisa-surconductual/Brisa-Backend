@@ -37,6 +37,7 @@ export class PrismaContextoRespuestaRepository implements ContextoRespuestaTrans
   async bloquearSesion(idSesion: string, idUsuario: string) {
     // Una sola consulta bloquea sesión y estado y trae sus datos: antes eran
     // cuatro viajes (dos bloqueos y la lectura con `include`).
+    // El cierre SOS puede reservar la FK de sesión para escribir el outbox.
     const [fila] = await this.tx.$queryRaw<FilaSesionBloqueada[]>`
       SELECT s.id_sesion, s.id_usuario, s.id_flujo_conversacional,
              s.version_arbol_utilizada, s.modalidad_activa::text AS modalidad_activa,
@@ -47,7 +48,7 @@ export class PrismaContextoRespuestaRepository implements ContextoRespuestaTrans
       FROM chat.sesiones s
       JOIN chat.estado_sesiones e ON e.id_sesion = s.id_sesion
       WHERE s.id_sesion = ${idSesion}::uuid AND s.id_usuario = ${idUsuario}::uuid
-      FOR UPDATE OF s, e`;
+      FOR NO KEY UPDATE OF s, e`;
     if (fila === undefined) return null;
     return SesionConversacionalMapper.toDomain({
       ...fila,
