@@ -1312,6 +1312,7 @@ model catalogo_logros {
   indicador_base       indicador_enum
   rf_base              String               @db.VarChar(60)
   activo               Boolean              @default(true)
+  descripcion          String
   catalogo_indicadores catalogo_indicadores @relation(fields: [indicador_base], references: [indicador], onUpdate: NoAction, map: "fk_catalogo_logros_indicador")
   hitos_logro          hitos_logro[]
 
@@ -1327,6 +1328,7 @@ model cierres_unidad {
   fecha_cierre            DateTime                 @default(now()) @db.Timestamptz(6)
   racha_al_cierre         Int                      @default(0)
   id_ejecucion            String?                  @db.Uuid
+  sin_participacion       Boolean                  @default(false)
   ejecuciones_programadas ejecuciones_programadas? @relation(fields: [id_ejecucion], references: [id_ejecucion], onDelete: Restrict, onUpdate: NoAction, map: "fk_cierres_unidad_ejecucion")
   unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_cierres_unidad_unidad")
   usuarios                usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_cierres_unidad_usuario")
@@ -1730,6 +1732,7 @@ model plantillas_retroalimentacion {
   texto               String
   vigente             Boolean               @default(true)
   fecha_creacion      DateTime              @default(now()) @db.Timestamptz(6)
+  provisional         Boolean               @default(false)
   retroalimentaciones retroalimentaciones[]
 
   @@id([nivel, version], map: "pk_plantillas_retroalimentacion")
@@ -1753,6 +1756,7 @@ model puntajes_progreso {
   parametros_usados       Json
   referencia_datos_fuente Json
   timestamp_calculo       DateTime                 @db.Timestamptz(6)
+  observacion_calculo     String?                  @db.VarChar(500)
   niveles_progreso        niveles_progreso?
   reglas_calculo          reglas_calculo           @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_puntajes_progreso_regla")
   unidades_temporales     unidades_temporales      @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onUpdate: NoAction, map: "fk_puntajes_progreso_unidad")
@@ -1993,6 +1997,7 @@ model vista_cohorte {
   alertas_generadas             Json                 @default("{}")
   id_ultima_unidad_transcurrida String?              @db.Uuid
   tiene_datos                   Boolean              @default(false)
+  total_sin_participacion       Int                  @default(0)
   reglas_calculo                reglas_calculo       @relation(fields: [version_regla], references: [version_regla], onUpdate: NoAction, map: "fk_vista_cohorte_regla")
   unidades_temporales           unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Restrict, onUpdate: NoAction, map: "fk_vista_cohorte_unidad")
 
