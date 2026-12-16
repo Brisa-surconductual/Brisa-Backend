@@ -46,6 +46,8 @@ import {
   InteraccionesUsuarioPort,
 } from '../application/ports/interacciones-usuario.port';
 import { ProgresoRepository } from '../application/ports/progreso.repository';
+import { HistorialProgresoRepository } from '../application/ports/historial-progreso.repository';
+import { PrismaHistorialProgresoRepository } from './persistence/prisma-historial-progreso.repository';
 import { ResumenSeguimientoRepository } from '../application/ports/resumen-seguimiento.repository';
 import { RachaRepository } from '../application/ports/racha.repository';
 import { SenalesRachaPort } from '../application/ports/senales-racha.port';
@@ -58,6 +60,10 @@ import { PrismaSenalesRachaRepository } from './persistence/prisma-senales-racha
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ProgresoRepository, useClass: PrismaProgresoRepository },
+  {
+    provide: HistorialProgresoRepository,
+    useClass: PrismaHistorialProgresoRepository,
+  },
   {
     provide: ResumenSeguimientoRepository,
     useClass: PrismaResumenSeguimientoRepository,
