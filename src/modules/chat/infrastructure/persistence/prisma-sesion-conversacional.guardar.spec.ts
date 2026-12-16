@@ -66,13 +66,21 @@ describe('PrismaSesionConversacionalRepository - guardar', () => {
     );
   });
 
-  it('crea la sesión y su estado cuando el usuario no tiene otra activa', async () => {
+  it('crea la sesión, su estado y la actividad de entrada cuando no tiene otra activa', async () => {
     buscarPorId.mockResolvedValue(null);
     buscarActiva.mockResolvedValue(null);
 
     await repository.guardar(sesion);
 
-    expect(bloquear).toHaveBeenCalledTimes(1);
+    expect(bloquear).toHaveBeenCalledTimes(2);
+    expect(bloquear).toHaveBeenNthCalledWith(
+      2,
+      expect.arrayContaining([
+        expect.stringContaining('fn_registrar_entrada_chat'),
+      ]),
+      sesion.idUsuario,
+      sesion.idSesion,
+    );
     expect(crear).toHaveBeenCalledWith({
       data: {
         id_sesion: sesion.idSesion,

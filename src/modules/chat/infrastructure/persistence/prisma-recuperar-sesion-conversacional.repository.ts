@@ -9,6 +9,7 @@ import { SesionConversacional } from '../../domain/entities/sesion/sesion-conver
 import { actualizarSesionConversacional } from './prisma-actualizar-sesion-conversacional';
 import { PrismaContextoRespuestaRepository } from './prisma-contexto-respuesta.repository';
 import { PrismaHistorialInteraccionesRepository } from './prisma-historial-interacciones.repository';
+import { registrarEntradaChat } from './prisma-registrar-entrada-chat';
 
 @Injectable()
 export class PrismaRecuperarSesionConversacionalRepository implements RecuperarSesionConversacionalPort {
@@ -30,6 +31,8 @@ export class PrismaRecuperarSesionConversacionalRepository implements RecuperarS
           buscarUltimoDestino: (sesion) => this.buscarUltimoDestino(tx, sesion),
           guardarReanudacion: (sesion, anterior) =>
             actualizarSesionConversacional(tx, sesion, anterior.estadoActual),
+          registrarEntrada: (idUsuario, idSesion) =>
+            registrarEntradaChat(tx, idUsuario, idSesion),
           consultarHistorial: (consulta) =>
             this.historial.consultarEn(tx, consulta),
         });
