@@ -4,6 +4,8 @@ import {
   type CalculadorIndicadores,
 } from './ports/calculador-indicadores';
 import { UnidadesConsumoService } from './services/unidades-consumo.service';
+import { HistorialProgresoService } from './services/historial-progreso.service';
+import { ConsultarHistoricoUseCase } from './use-cases/progreso/consultar-historico.use-case';
 import { ActualizarVistaCohorteUsuarioUseCase } from './use-cases/actualizar-vista-cohorte-usuario.use-case';
 import { ActualizarParametroSeguimientoUseCase } from './use-cases/actualizar-parametro-seguimiento.use-case';
 import { BarridoSesionesChatUseCase } from './use-cases/barrido-sesiones-chat.use-case';
@@ -31,6 +33,8 @@ import { EvaluarInactividadUseCase } from './use-cases/evaluar-inactividad.use-c
 
 export const SeguimientoApplicationProviders = [
   UnidadesConsumoService,
+  HistorialProgresoService,
+  ConsultarHistoricoUseCase,
   ActualizarParametroSeguimientoUseCase,
   ActualizarVistaCohorteUsuarioUseCase,
   BarridoSesionesChatUseCase,
