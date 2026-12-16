@@ -11,6 +11,8 @@ export interface DatosConductuales extends DatosVistaAgregada {
   total_usuarios_activos: number | null;
   distribucion_niveles_progreso:
     { nivel: NivelProgreso; total_usuarios: number | null }[] | null;
+  /** Participantes que no usaron la aplicación en la unidad; no se cuentan como INICIAL. */
+  total_sin_participacion?: number | null;
   tasa_adherencia_promedio: number | null;
   alertas_inactividad_pendientes: number | null;
   alertas_craving_pendientes: number | null;
@@ -52,6 +54,7 @@ export function proyectarDatosConductuales(
     distribucion_niveles_progreso: distribucion(
       valor.distribucion_niveles_progreso,
     ),
+    total_sin_participacion: conteo(valor.total_sin_participacion),
     tasa_adherencia_promedio: tasaAgregada(valor.tasa_adherencia_promedio),
     alertas_inactividad_pendientes: conteo(
       valor.alertas_inactividad_pendientes,

@@ -53,6 +53,7 @@ export class SeguimientoAgregadoAdapter implements SeguimientoAgregadoPort {
     const datos: DatosConductuales = {
       total_usuarios_activos: fila.totalParticipantes,
       distribucion_niveles_progreso: proyectarNiveles(fila.niveles),
+      total_sin_participacion: fila.totalSinParticipacion,
       tasa_adherencia_promedio: fila.adherencia,
       alertas_inactividad_pendientes: fila.alertas.INACTIVIDAD,
       alertas_craving_pendientes: fila.alertas.CRAVING_ELEVADO,

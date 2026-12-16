@@ -1,8 +1,6 @@
 import { ColaRecalculoRepository } from '../application/ports/cola-recalculo.repository';
 import { PrismaColaRecalculoRepository } from './persistence/prisma-cola-recalculo.repository';
-import { CierresUnidadPort } from '../application/ports/cierres-unidad.port';
 import { ProcesoProgramadoRepository } from '../application/ports/proceso-programado.repository';
-import { CierresUnidadNoDisponibleAdapter } from './integration/cierres-unidad.adapter';
 import { PrismaProcesoProgramadoRepository } from './persistence/prisma-proceso-programado.repository';
 import { ConsumoRepository } from '../application/ports/consumo.repository';
 import { VistaCohortePort } from '../application/ports/vista-cohorte.port';
@@ -47,14 +45,17 @@ import {
   InteraccionesGamificacionPort,
   InteraccionesUsuarioPort,
 } from '../application/ports/interacciones-usuario.port';
+import { ProgresoRepository } from '../application/ports/progreso.repository';
 import { RachaRepository } from '../application/ports/racha.repository';
 import { SenalesRachaPort } from '../application/ports/senales-racha.port';
 import { InteraccionesGamificacionNoDisponibleAdapter } from './integration/interacciones-gamificacion.adapter';
 import { PrismaInteraccionesUsuarioRepository } from './persistence/prisma-interacciones-usuario.repository';
+import { PrismaProgresoRepository } from './persistence/prisma-progreso.repository';
 import { PrismaRachaRepository } from './persistence/prisma-racha.repository';
 import { PrismaSenalesRachaRepository } from './persistence/prisma-senales-racha.repository';
 
 export const SeguimientoInfrastructureProviders = [
+  { provide: ProgresoRepository, useClass: PrismaProgresoRepository },
   { provide: RachaRepository, useClass: PrismaRachaRepository },
   { provide: SenalesRachaPort, useClass: PrismaSenalesRachaRepository },
   {
@@ -68,7 +69,6 @@ export const SeguimientoInfrastructureProviders = [
   { provide: InactividadRepository, useClass: PrismaInactividadRepository },
   EvaluarInactividadCron,
   { provide: ColaRecalculoRepository, useClass: PrismaColaRecalculoRepository },
-  { provide: CierresUnidadPort, useClass: CierresUnidadNoDisponibleAdapter },
   {
     provide: ProcesoProgramadoRepository,
     useClass: PrismaProcesoProgramadoRepository,

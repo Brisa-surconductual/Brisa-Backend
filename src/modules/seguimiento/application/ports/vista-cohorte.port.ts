@@ -12,6 +12,8 @@ export interface SnapshotCohorte {
   idUnidad: string | null;
   ultimaUnidadTranscurrida: string | null;
   totalParticipantes: number;
+  /** Participantes cuya unidad no tuvo participación; no cuentan en `niveles`. */
+  totalSinParticipacion: number;
   niveles: DistribucionProgreso;
   adherencia: number | null;
   craving: number | null;
