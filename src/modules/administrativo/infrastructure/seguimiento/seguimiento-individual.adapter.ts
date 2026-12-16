@@ -18,8 +18,14 @@ function nivel(valor: NivelSeguimiento | null): NivelProgreso | null {
   return valor === 'CONSOLIDADO' ? NivelProgreso.COMPLETADO : valor;
 }
 
+/**
+ * Escala de `tasa_adherencia` (RF-77): fracción de 0 a 1, la que M-08 valida y
+ * filtra (`adherencia_min`/`adherencia_max`). M-05 la guarda en 0–100 con un
+ * decimal (`numeric(4,1)`), así que se divide entre 100; el redondeo a 4
+ * decimales evita ruido de coma flotante (71.9 / 100 = 0.7190000000000001).
+ */
 function fraccion(porcentaje: number | null): number | null {
-  return porcentaje === null ? null : porcentaje / 100;
+  return porcentaje === null ? null : Number((porcentaje / 100).toFixed(4));
 }
 
 function estados(valores: EstadosParticipanteSeguimiento): EstadosIndicadores {
