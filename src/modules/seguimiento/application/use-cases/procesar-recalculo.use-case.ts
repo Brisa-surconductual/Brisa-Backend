@@ -148,19 +148,25 @@ export class ProcesarRecalculoUseCase {
       }
     }
 
+    // RF-75: el cierre solo depende de RF-58 y RF-67, ya persistidos.
+    const calculoFallido = resultados.some(
+      (r) =>
+        r.estado === 'ERROR_CALCULO' &&
+        INDICADORES_DE_CIERRE.includes(r.indicador),
+    );
+    if (
+      !calculoFallido &&
+      (fuentes.includes('CIERRE_UNIDAD') ||
+        fuentes.includes('RECALCULO_PROGRAMADO'))
+    )
+      resultados.push(...(await this.cerrarUnidades(idUsuario)));
+
     const fallidos = resultados.filter((r) => r.estado === 'ERROR_CALCULO');
     // Un cierre que no se calculó entero conserva su agenda para repetirse.
     const cierreIncompleto =
       fallidos.length > 0 && fuentes.includes('CIERRE_UNIDAD');
     if (cierres.length > 0 && !cierreIncompleto)
       await this.agendar(idUsuario, cierres);
-    // RF-75: el cierre solo depende de RF-58 y RF-67, ya persistidos.
-    if (
-      !fallidos.some((r) => INDICADORES_DE_CIERRE.includes(r.indicador)) &&
-      (fuentes.includes('CIERRE_UNIDAD') ||
-        fuentes.includes('RECALCULO_PROGRAMADO'))
-    )
-      await this.cierres.registrarDefinitivos(idUsuario);
 
     const estado: EstadoEjecucion =
       fallidos.length === 0
@@ -180,6 +186,20 @@ export class ProcesarRecalculoUseCase {
       fallidos[0]?.error ?? (fallidos.length ? 'FALLO_CALCULO' : null),
       reintentar || fallidos.length > 0,
     );
+  }
+
+  /** RF-69 a RF-75: deja el estado y la evidencia de cada indicador del cierre. */
+  private async cerrarUnidades(
+    idUsuario: string,
+  ): Promise<ResultadoIndicador[]> {
+    const { resultados } = await this.cierres.registrarDefinitivos(
+      idUsuario,
+      new Date(),
+    );
+    const ultimo = new Map(resultados.map((r) => [r.indicador, r]));
+    for (const { indicador, estado, error } of ultimo.values())
+      await this.cola.marcar(idUsuario, [indicador], estado, error);
+    return resultados;
   }
 
   private async agendar(

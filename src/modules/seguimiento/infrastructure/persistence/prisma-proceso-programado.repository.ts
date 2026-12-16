@@ -87,7 +87,11 @@ export class PrismaProcesoProgramadoRepository implements ProcesoProgramadoRepos
 
   async tieneCierresPendientes(idUsuario: string): Promise<boolean> {
     const [fila] = await this.prisma.$queryRaw<{ existe: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM seguimiento.fn_unidades_pendientes_cierre(${idUsuario}::uuid)) AS existe`;
+      SELECT (
+        EXISTS (SELECT 1 FROM seguimiento.fn_unidades_pendientes_cierre(${idUsuario}::uuid))
+        -- RF-75: un cierre registrado cuya cadena RF-69 → RF-74 quedó a medias también se reintenta.
+        OR EXISTS (SELECT 1 FROM seguimiento.fn_unidades_cierre_incompleto(${idUsuario}::uuid))
+      ) AS existe`;
     return fila.existe;
   }
 
