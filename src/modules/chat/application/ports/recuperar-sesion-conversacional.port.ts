@@ -16,6 +16,7 @@ export interface RecuperarSesionTransaccion {
     sesion: SesionConversacional,
     anterior: SesionConversacional,
   ): Promise<void>;
+  registrarEntrada(idUsuario: string, idSesion: string): Promise<void>;
   consultarHistorial(
     consulta: ConsultaHistorialInteracciones,
   ): Promise<PaginaHistorialInteracciones | null>;

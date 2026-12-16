@@ -2,6 +2,7 @@ import type { Indicador } from './calculador-indicadores';
 
 export type FuenteEvento =
   | 'NUEVA_SESION_CHAT'
+  | 'ENTRADA_CHAT'
   | 'SOS_ACTIVADO'
   | 'NUEVA_ENTRADA_DIARIO'
   | 'RECALCULO_PROGRAMADO'

@@ -45,6 +45,7 @@ describe('RecuperarSesionConversacionalService (RF-32)', () => {
     buscarNodo: jest.fn(),
     buscarUltimoDestino: jest.fn(),
     guardarReanudacion: jest.fn(),
+    registrarEntrada: jest.fn(),
     consultarHistorial: jest.fn(),
   };
   const servicio = new RecuperarSesionConversacionalService({
@@ -76,6 +77,7 @@ describe('RecuperarSesionConversacionalService (RF-32)', () => {
       limite: 20,
     });
     expect(tx.guardarReanudacion).not.toHaveBeenCalled();
+    expect(tx.registrarEntrada).toHaveBeenCalledWith('usuario', 'sesion');
   });
 
   it.each([null, 'desactualizado'])(
