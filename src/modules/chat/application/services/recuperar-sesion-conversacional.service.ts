@@ -69,7 +69,10 @@ export class RecuperarSesionConversacionalService {
         historial,
         recuperadaDesdeHistorial: anterior.idNodoActual !== nodo.idNodo,
       };
-      return finalizar === undefined ? estado : finalizar(estado);
+      const respuesta =
+        finalizar === undefined ? estado : await finalizar(estado);
+      await tx.registrarEntrada(idUsuario, idSesion);
+      return respuesta;
     });
   }
 

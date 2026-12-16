@@ -115,6 +115,7 @@ model usuarios {
   consentimiento_aceptado                                                           Boolean?
   registro_consumo_aceptado                                                         Boolean?
   id_consentimiento                                                                 String?                       @db.Uuid
+  actividad_entrada_chat                                                            actividad_entrada_chat?
   auditoria_arboles                                                                 auditoria_arboles[]
   eventos_sincronizacion                                                            eventos_sincronizacion[]
   exportaciones                                                                     exportaciones[]
@@ -1609,6 +1610,14 @@ model hitos_logro {
   @@schema("seguimiento")
 }
 
+model actividad_entrada_chat {
+  id_usuario           String   @id @db.Uuid
+  fecha_ultima_entrada DateTime @db.Timestamptz(6)
+  usuarios             usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("seguimiento")
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model inactividad {
@@ -2593,6 +2602,7 @@ enum fuente_evento_enum {
   RECALCULO_PROGRAMADO
   CIERRE_UNIDAD
   DESCONOCIDA
+  ENTRADA_CHAT
 
   @@schema("seguimiento")
 }
