@@ -115,7 +115,6 @@ model usuarios {
   consentimiento_aceptado                                                           Boolean?
   registro_consumo_aceptado                                                         Boolean?
   id_consentimiento                                                                 String?                       @db.Uuid
-  actividad_entrada_chat                                                            actividad_entrada_chat?
   auditoria_arboles                                                                 auditoria_arboles[]
   eventos_sincronizacion                                                            eventos_sincronizacion[]
   exportaciones                                                                     exportaciones[]
@@ -147,6 +146,7 @@ model usuarios {
   mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
   parametros_notificacion                                                           parametros_notificacion[]
   suscripciones_push                                                                suscripciones_push[]
+  actividad_entrada_chat                                                            actividad_entrada_chat?
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
   agenda_cierres                                                                    agenda_cierres?
