@@ -9,6 +9,7 @@ import { FuenteDiarioPort } from '../../application/ports/fuentes-adherencia.por
 import { ConsolidarEntradasDiarioUseCase } from '../../application/use-cases/consolidar-entradas-diario.use-case';
 import { FuenteDiarioRf51Adapter } from '../integration/fuentes-adherencia.adapter';
 import { PrismaConsolidacionDiarioRepository } from './prisma-consolidacion-diario.repository';
+import { ProcesoDiarioCron } from '../cron/proceso-diario.cron';
 
 // RF-54: lista de pendientes y consolidación. Se prueba contra PostgreSQL.
 const url = process.env.SEGUIMIENTO_DIARIO_TEST_DATABASE_URL;
@@ -77,7 +78,10 @@ conPostgres('RF-54 consolidación del diario con PostgreSQL', () => {
         },
         { provide: FuenteDiarioPort, useClass: FuenteDiarioRf51Adapter },
       ],
-    }).compile();
+    })
+      .overrideProvider(ProcesoDiarioCron)
+      .useValue({})
+      .compile();
     await app.init();
     consolidar = app.get(ConsolidarEntradasDiarioUseCase);
   });

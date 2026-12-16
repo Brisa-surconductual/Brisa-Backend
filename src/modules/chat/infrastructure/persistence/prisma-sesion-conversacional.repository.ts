@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
+import { registrarEntradaChat } from './prisma-registrar-entrada-chat';
 import { SesionConversacional } from '../../domain/entities/sesion/sesion-conversacional.entity';
 import {
   ArbolYaCompletadoException,
@@ -292,6 +293,9 @@ export class PrismaSesionConversacionalRepository implements SesionConversaciona
           await tx.chat_sesiones.create({
             data: SesionConversacionalMapper.toCreateData(sesion),
           });
+          if (sesion.estadoActual === 'ACTIVA') {
+            await registrarEntradaChat(tx, sesion.idUsuario, sesion.idSesion);
+          }
           return;
         }
 

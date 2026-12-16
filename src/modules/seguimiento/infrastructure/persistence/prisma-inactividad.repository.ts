@@ -7,7 +7,10 @@ import {
 } from '../../application/ports/inactividad.repository';
 
 type FuenteActividad =
-  'NUEVA_SESION_CHAT' | 'SOS_ACTIVADO' | 'NUEVA_ENTRADA_DIARIO';
+  | 'NUEVA_SESION_CHAT'
+  | 'ENTRADA_CHAT'
+  | 'SOS_ACTIVADO'
+  | 'NUEVA_ENTRADA_DIARIO';
 
 interface Actividad {
   fecha: Date;
@@ -116,6 +119,9 @@ async function ultimaActividad(
     SELECT fecha, fuente FROM (
       SELECT fecha_hora_registro AS fecha, 'NUEVA_ENTRADA_DIARIO' AS fuente
       FROM seguimiento.entradas_diario WHERE id_usuario = ${id}::uuid AND fecha_hora_registro <= ${hasta}
+      UNION ALL
+      SELECT fecha_ultima_entrada, 'ENTRADA_CHAT'
+      FROM seguimiento.actividad_entrada_chat WHERE id_usuario = ${id}::uuid AND fecha_ultima_entrada <= ${hasta}
       UNION ALL
       SELECT CASE WHEN fecha_fin <= ${hasta} THEN GREATEST(fecha_inicio, fecha_fin) ELSE fecha_inicio END,
         CASE WHEN tipo_sesion = 'SOS' THEN 'SOS_ACTIVADO' ELSE 'NUEVA_SESION_CHAT' END
