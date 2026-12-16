@@ -379,12 +379,12 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
   });
 
   it.each([
-    { nivel: 8, legado: false },
-    { nivel: null, legado: false },
-    { nivel: 8, legado: true },
+    { nivel: 7, normalizado: 3.8 },
+    { nivel: null, normalizado: null },
+    { nivel: 0, normalizado: 1 },
   ])(
-    'recupera el nivel del SOS desde el outbox ($nivel, legado $legado)',
-    async ({ nivel, legado }) => {
+    'recupera y consolida el nivel del SOS v2 desde el outbox ($nivel)',
+    async ({ nivel, normalizado }) => {
       const sesion = await crearSesion('COMPLETADA', 'SOS');
       const intervencion = randomUUID();
       await owner.$executeRaw`
@@ -395,20 +395,16 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
         expect.objectContaining({ id_intervencion: intervencion }),
       );
       await prisma.$queryRaw`SELECT chat.fn_cerrar_intervencion_sos(${intervencion}::uuid, 'COMPLETA')`;
-      if (legado) {
-        await owner.$executeRaw`
-          UPDATE chat.intervenciones_sos SET nivel_craving_reportado = NULL, nivel_craving = 5
-          WHERE id_intervencion = ${intervencion}::uuid`;
-      }
       const evento = (await outbox.reservarPendientes(100)).find(
         (e) =>
           e.tipo === 'CHAT_SOS_ACTIVADO' && e.id_intervencion === intervencion,
       );
       expect(evento).toMatchObject({
-        version: '1.1',
-        id_sesion_sos: sesion.id_sesion,
-        nivel_craving_reportado: nivel,
+        version: '2.0',
+        id_sesion: sesion.id_sesion,
+        nivel_deseo_reportado: nivel,
       });
+      await eventos.emitAsync(EVENTO_SOS_ACTIVADO, evento);
       await eventos.emitAsync(EVENTO_SOS_ACTIVADO, evento);
       await expect(owner.$queryRaw`
       SELECT origen::text, nivel::float8, nivel_original::float8
@@ -416,7 +412,7 @@ conPostgres('RF-53 / RF-55 con PostgreSQL', () => {
     `).resolves.toEqual([
         {
           origen: 'SOS',
-          nivel: nivel === null ? 3 : 4.2,
+          nivel: normalizado,
           nivel_original: nivel,
         },
       ]);

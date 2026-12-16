@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
 import { isUUID } from 'class-validator';
+import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
 import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
@@ -122,6 +123,12 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
     }
 
     if (respuesta.headersSent) return;
+    if (
+      contrato === 'sos' ||
+      detalle.codigo === 'TIEMPO_AGOTADO' ||
+      detalle.codigo === 'INTERVENCION_FINALIZADA'
+    )
+      respuesta.setHeader('Cache-Control', 'no-store');
     if (detalle.codigo === 'LIMITE_REPORTES')
       respuesta.setHeader(
         'Retry-After',
@@ -141,7 +148,12 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
           : null;
     const datos =
       typeof cuerpo === 'object' && cuerpo !== null
-        ? (cuerpo as { codigo?: unknown; campo?: unknown })
+        ? (cuerpo as {
+            codigo?: unknown;
+            campo?: unknown;
+            message?: unknown;
+            detalles?: unknown;
+          })
         : {};
     let codigo = esCodigoConversacional(datos.codigo) ? datos.codigo : null;
     if (error instanceof CsrfTokenInvalidoException) codigo = 'CSRF_INVALIDO';
@@ -176,6 +188,25 @@ export class ErrorConversacionalFilter implements ExceptionFilter {
         contrato === 'respuestas')
     )
       codigo = 'CONTENIDO_NO_DISPONIBLE';
+
+    if (
+      contrato === 'sos' ||
+      (contrato === 'respuestas' &&
+        (codigo === 'TIEMPO_AGOTADO' || codigo === 'INTERVENCION_FINALIZADA'))
+    ) {
+      return {
+        statusCode,
+        error: STATUS_CODES[statusCode] ?? 'Error',
+        codigo:
+          codigo ??
+          (statusCode === 401 ? 'NO_AUTENTICADO' : `HTTP_${statusCode}`),
+        message:
+          typeof datos.message === 'string'
+            ? datos.message
+            : mensajeErrorConversacional(statusCode, codigo, false),
+        detalles: datos.detalles ?? {},
+      };
+    }
 
     const campo =
       error instanceof RespuestaUsuarioInvalida ? error.campo : datos.campo;

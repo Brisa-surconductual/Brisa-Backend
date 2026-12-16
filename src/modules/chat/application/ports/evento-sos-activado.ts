@@ -12,19 +12,17 @@ export const TIPO_EVENTO_SOS_ACTIVADO = 'CHAT_SOS_ACTIVADO';
 /**
  * RF-43: evento de craving elevado para M05. Se escribe en el outbox de RF-39
  * al cerrar la intervención, con la duración real medida en el servidor.
- * Los cuatro campos del RF (`id_usuario`, `timestamp_craving`, `tipo_craving`,
- * `duracion_intervencion`) van tal cual; el resto cubre FA-1 y las entradas
- * del RF.
+ * El nivel es el valor etiquetado en la sesión y puede estar ausente.
  */
 export interface EventoSosActivado {
   id_evento: string;
   tipo: typeof TIPO_EVENTO_SOS_ACTIVADO;
-  version: '1.1';
+  version: '2.0';
   id_usuario: string;
   id_intervencion: string;
-  id_sesion_sos: string;
+  id_sesion: string;
   /** ISO 8601 UTC: momento de activación según el servidor. */
-  timestamp_craving: string;
+  timestamp_activacion: string;
   tipo_craving: TipoCravingClinico | null;
   /** Segundos enteros, entre 0 y 60. */
   duracion_intervencion: number;
@@ -32,7 +30,7 @@ export interface EventoSosActivado {
     EstadoIntervencionSos,
     EstadoIntervencionSos.EN_CURSO
   >;
-  nivel_craving_reportado: number | null;
+  nivel_deseo_reportado: number | null;
   estado_sesion_anterior: EstadoSesionAnteriorSos;
 }
 

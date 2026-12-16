@@ -7,4 +7,6 @@ export interface DiagnosticoRestriccionesSos {
   readonly nodos_con_captura_perfil: string[];
   /** Nodos ligados a un contenido del cronograma (RF-24). */
   readonly nodos_con_contenido_cronograma: string[];
+  /** Nodos iniciales que no permiten reportar u omitir el nivel de deseo. */
+  readonly nodo_inicial_invalido: string[];
 }

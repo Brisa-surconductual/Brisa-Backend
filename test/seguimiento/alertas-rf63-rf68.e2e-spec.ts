@@ -105,7 +105,7 @@ conPostgres('RF-63 y RF-68 con PostgreSQL', () => {
       await expect(owner.$queryRaw`
         SELECT nivel::float8, umbral::float8 FROM seguimiento.episodios_craving
         WHERE id_alerta = ${sosConUmbralMayor}::uuid
-      `).resolves.toEqual([{ nivel: 3, umbral: 4 }]);
+      `).resolves.toEqual([{ nivel: 1.8, umbral: 4 }]);
     } finally {
       await cambiarUmbral(3, 4);
     }
@@ -120,9 +120,9 @@ conPostgres('RF-63 y RF-68 con PostgreSQL', () => {
       SELECT origen::text, nivel::float8, umbral::float8 FROM seguimiento.episodios_craving
       WHERE id_alerta = ANY(${[diario, sos, sosDeseo]}::uuid[]) ORDER BY nivel
     `).resolves.toEqual([
-      { origen: 'SOS', nivel: 3, umbral: 3 },
       { origen: 'DIARIO', nivel: 4, umbral: 3 },
       { origen: 'SOS', nivel: 4.2, umbral: 3 },
+      { origen: 'SOS', nivel: null, umbral: 3 },
     ]);
     await expect(owner.$executeRaw`
       UPDATE seguimiento.episodios_craving SET nivel = 5 WHERE id_alerta = ${diario}::uuid
@@ -188,6 +188,9 @@ conPostgres('RF-63 y RF-68 con PostgreSQL', () => {
     expect(await episodios()).toEqual([{ ...primera, dias_inactivo: 8 }]);
 
     await consolidarEntrada();
+    await owner.$executeRaw`
+      UPDATE seguimiento.cola_recalculo SET disponible_desde = now()
+      WHERE id_usuario = ${estudiante}::uuid AND estado = 'PENDIENTE'`;
     await expect(
       modulo.get(ProcesarRecalculoUseCase).procesarSiguiente(),
     ).resolves.toBe(true);

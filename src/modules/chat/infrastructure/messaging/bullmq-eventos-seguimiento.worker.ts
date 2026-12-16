@@ -155,9 +155,9 @@ export class BullMqEventosSeguimientoWorker
     try {
       if (
         evento.tipo === TIPO_EVENTO_SOS_ACTIVADO &&
-        evento.version !== '1.1'
+        evento.version !== '2.0'
       ) {
-        // Un trabajo previo al despliegue se vuelve a leer del outbox en 1.1.
+        // Un trabajo previo al despliegue se vuelve a leer del outbox en 2.0.
         throw new Error('El evento SOS requiere volver a publicarse.');
       }
       const topico = TOPICO_POR_TIPO[evento.tipo];

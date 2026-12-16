@@ -182,7 +182,7 @@ describe('ConsolidarSesionChatUseCase', () => {
     expect(encolar).toHaveBeenCalledWith('usuario', 'SOS_ACTIVADO', 'sesion');
   });
 
-  it('usa el mayor valor dentro del SOS y entrega un solo origen', async () => {
+  it('usa el valor reportado en el evento SOS y registra un solo episodio', async () => {
     obtenerParaConsolidacion.mockResolvedValue({
       ...sesion,
       modalidad: 'SOS',
@@ -198,7 +198,7 @@ describe('ConsolidarSesionChatUseCase', () => {
     });
     expect(evaluar).toHaveBeenCalledTimes(1);
     expect(evaluar).toHaveBeenCalledWith(
-      expect.objectContaining({ origen: 'SOS', nivelOriginal: 8 }),
+      expect.objectContaining({ origen: 'SOS', nivelOriginal: 7 }),
     );
   });
 

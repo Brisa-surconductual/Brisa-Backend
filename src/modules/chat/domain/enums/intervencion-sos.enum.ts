@@ -3,7 +3,6 @@ export enum EstadoIntervencionSos {
   EN_CURSO = 'EN_CURSO',
   COMPLETA = 'COMPLETA',
   INCOMPLETA = 'INCOMPLETA',
-  EXPIRADA = 'EXPIRADA',
 }
 
 /** RF-43: estado de la sesión de terapia al activar el SOS. */

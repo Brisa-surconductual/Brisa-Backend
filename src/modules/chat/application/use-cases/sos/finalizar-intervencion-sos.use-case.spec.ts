@@ -93,7 +93,7 @@ describe('FinalizarIntervencionSosUseCase (RF-43)', () => {
       MotivoFinalizacionSos.CERRADA_POR_USUARIO,
       EstadoIntervencionSos.INCOMPLETA,
     ],
-    [MotivoFinalizacionSos.TIEMPO_AGOTADO, EstadoIntervencionSos.EXPIRADA],
+    [MotivoFinalizacionSos.TIEMPO_AGOTADO, EstadoIntervencionSos.INCOMPLETA],
   ])('%s pide el cierre como %s', async (motivo, estado) => {
     tx.bloquear
       .mockResolvedValueOnce(intervencion(EstadoIntervencionSos.EN_CURSO, null))
@@ -166,7 +166,7 @@ describe('FinalizarIntervencionSosUseCase (RF-43)', () => {
 
   it('409 INTERVENCION_FINALIZADA si ya se cerró', async () => {
     tx.bloquear.mockResolvedValue(
-      intervencion(EstadoIntervencionSos.EXPIRADA, 60),
+      intervencion(EstadoIntervencionSos.INCOMPLETA, 60),
     );
 
     await expect(

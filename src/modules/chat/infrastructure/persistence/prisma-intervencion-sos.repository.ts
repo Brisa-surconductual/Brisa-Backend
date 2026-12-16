@@ -201,7 +201,7 @@ export class PrismaIntervencionSosRepository implements IntervencionSosPort {
         FOR UPDATE SKIP LOCKED
       )
       SELECT count(*) FILTER (
-        WHERE chat.fn_cerrar_intervencion_sos(id_intervencion, 'EXPIRADA')
+        WHERE chat.fn_cerrar_intervencion_sos(id_intervencion, 'INCOMPLETA')
       )::integer AS cerradas
       FROM vencidas`;
     return fila.cerradas;
