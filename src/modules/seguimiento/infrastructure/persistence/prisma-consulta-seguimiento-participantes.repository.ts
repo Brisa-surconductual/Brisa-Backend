@@ -69,7 +69,8 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
       SELECT h.orden_unidad, h.nombre_unidad,
         COALESCE(e.fecha_inicio_efectiva, u.fecha_inicio)::text AS inicio,
         COALESCE(e.fecha_fin_efectiva, u.fecha_fin)::text AS fin,
-        NULLIF(h.nivel, 'NO_CLASIFICABLE')::text AS nivel, h.adherencia_global::float8 AS adherencia,
+        CASE WHEN h.sin_participacion THEN NULL ELSE NULLIF(h.nivel, 'NO_CLASIFICABLE')::text END AS nivel,
+        h.sin_participacion, h.adherencia_global::float8 AS adherencia,
         h.craving_promedio::float8 AS craving, alertas.items AS alertas
       FROM administrativo.fn_participantes_seguimiento(ARRAY[${codigo}]::text[]) p
       JOIN seguimiento.v_historial_progreso h USING (id_usuario)
@@ -89,7 +90,8 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
     if (codigos.length === 0) return Promise.resolve([]);
     return this.prisma.$queryRaw<ResumenParticipanteSeguimiento[]>`
       SELECT p.codigo_participante, a.indice::float8 AS adherencia,
-        NULLIF(n.nivel, 'NO_CLASIFICABLE')::text AS nivel, t.tendencia::text,
+        CASE WHEN n.sin_participacion THEN NULL ELSE NULLIF(n.nivel, 'NO_CLASIFICABLE')::text END AS nivel,
+        COALESCE(n.sin_participacion, false) AS sin_participacion, t.tendencia::text,
         d.dias, c.total AS unidades_cerradas, alertas.items AS alertas, estados.items AS estados,
         -- Un intento fallido no rejuvenece los valores: solo cuenta si no hay ninguno.
         COALESCE(greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha),
@@ -100,8 +102,12 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
         WHERE id_usuario = p.id_usuario ORDER BY timestamp_calculo DESC, id_unidad_temporal DESC LIMIT 1
       ) a ON true
       LEFT JOIN LATERAL (
-        SELECT nivel, timestamp_calculo FROM seguimiento.niveles_progreso
-        WHERE id_usuario = p.id_usuario ORDER BY timestamp_calculo DESC, id_unidad_temporal DESC LIMIT 1
+        SELECT np.nivel, np.timestamp_calculo, COALESCE(cu.sin_participacion, false) AS sin_participacion
+        FROM seguimiento.niveles_progreso np
+        LEFT JOIN seguimiento.cierres_unidad cu
+          ON cu.id_usuario = np.id_usuario AND cu.id_unidad_temporal = np.id_unidad_temporal
+        WHERE np.id_usuario = p.id_usuario
+        ORDER BY np.timestamp_calculo DESC, np.id_unidad_temporal DESC LIMIT 1
       ) n ON true
       LEFT JOIN LATERAL (
         SELECT tendencia, timestamp_calculo FROM seguimiento.tendencias_consumo

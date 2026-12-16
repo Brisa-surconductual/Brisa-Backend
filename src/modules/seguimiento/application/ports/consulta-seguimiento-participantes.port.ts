@@ -28,7 +28,10 @@ export interface ResumenParticipanteSeguimiento {
   estados: EstadosParticipanteSeguimiento;
   codigo_participante: string;
   adherencia: number | null;
+  /** `null` si la última unidad cerrada no tuvo participación: no cuenta como INICIAL. */
   nivel: NivelSeguimiento | null;
+  /** La última unidad cerrada no tuvo participación (RF-69). */
+  sin_participacion: boolean;
   tendencia: TendenciaSeguimiento | null;
   dias: number | null;
   unidades_cerradas: number;
@@ -41,6 +44,7 @@ export interface UnidadParticipanteSeguimiento {
   inicio: string;
   fin: string;
   nivel: NivelSeguimiento | null;
+  sin_participacion: boolean;
   adherencia: number | null;
   craving: number | null;
   alertas: AlertaSeguimiento[];

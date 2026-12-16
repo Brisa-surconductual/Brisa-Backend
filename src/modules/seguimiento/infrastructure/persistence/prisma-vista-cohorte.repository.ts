@@ -17,7 +17,8 @@ export class PrismaVistaCohorteRepository implements VistaCohortePort {
   ): Promise<SnapshotCohorte[]> {
     return this.prisma.$queryRaw<SnapshotCohorte[]>`
       SELECT v.id_unidad_temporal AS "idUnidad", v.id_ultima_unidad_transcurrida AS "ultimaUnidadTranscurrida",
-        v.total_participantes AS "totalParticipantes", v.distribucion_niveles AS niveles,
+        v.total_participantes AS "totalParticipantes", v.total_sin_participacion AS "totalSinParticipacion",
+        v.distribucion_niveles AS niveles,
         v.adherencia_promedio::float8 AS adherencia, v.craving_promedio::float8 AS craving,
         v.alertas_pendientes AS alertas, v.alertas_generadas AS "alertasGeneradas",
         v.timestamp_calculo AS fecha, v.tiene_datos AS "tieneDatos"
