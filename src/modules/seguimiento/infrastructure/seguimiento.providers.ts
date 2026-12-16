@@ -46,16 +46,22 @@ import {
   InteraccionesUsuarioPort,
 } from '../application/ports/interacciones-usuario.port';
 import { ProgresoRepository } from '../application/ports/progreso.repository';
+import { ResumenSeguimientoRepository } from '../application/ports/resumen-seguimiento.repository';
 import { RachaRepository } from '../application/ports/racha.repository';
 import { SenalesRachaPort } from '../application/ports/senales-racha.port';
 import { InteraccionesGamificacionNoDisponibleAdapter } from './integration/interacciones-gamificacion.adapter';
 import { PrismaInteraccionesUsuarioRepository } from './persistence/prisma-interacciones-usuario.repository';
 import { PrismaProgresoRepository } from './persistence/prisma-progreso.repository';
+import { PrismaResumenSeguimientoRepository } from './persistence/prisma-resumen-seguimiento.repository';
 import { PrismaRachaRepository } from './persistence/prisma-racha.repository';
 import { PrismaSenalesRachaRepository } from './persistence/prisma-senales-racha.repository';
 
 export const SeguimientoInfrastructureProviders = [
   { provide: ProgresoRepository, useClass: PrismaProgresoRepository },
+  {
+    provide: ResumenSeguimientoRepository,
+    useClass: PrismaResumenSeguimientoRepository,
+  },
   { provide: RachaRepository, useClass: PrismaRachaRepository },
   { provide: SenalesRachaPort, useClass: PrismaSenalesRachaRepository },
   {
