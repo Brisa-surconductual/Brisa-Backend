@@ -21,6 +21,7 @@ import { CalcularPuntajeProgresoUseCase } from './use-cases/progreso/calcular-pu
 import { CerrarUnidadTemporalUseCase } from './use-cases/progreso/cerrar-unidad-temporal.use-case';
 import { ClasificarNivelProgresoUseCase } from './use-cases/progreso/clasificar-nivel-progreso.use-case';
 import { ConsultarLogrosUseCase } from './use-cases/progreso/consultar-logros.use-case';
+import { ConsultarResumenSeguimientoUseCase } from './use-cases/progreso/consultar-resumen-seguimiento.use-case';
 import { ConsultarUltimoCierreUseCase } from './use-cases/progreso/consultar-ultimo-cierre.use-case';
 import { EvaluarLogrosUseCase } from './use-cases/progreso/evaluar-logros.use-case';
 import { GenerarRetroalimentacionUseCase } from './use-cases/progreso/generar-retroalimentacion.use-case';
@@ -53,6 +54,7 @@ export const SeguimientoApplicationProviders = [
   CerrarUnidadTemporalUseCase,
   ConsultarLogrosUseCase,
   ConsultarUltimoCierreUseCase,
+  ConsultarResumenSeguimientoUseCase,
   // RF-75: el cierre real reemplaza al adaptador que no cerraba nada.
   { provide: CierresUnidadPort, useExisting: CerrarUnidadTemporalUseCase },
   // Cada cálculo que migre al motor se añade aquí.
