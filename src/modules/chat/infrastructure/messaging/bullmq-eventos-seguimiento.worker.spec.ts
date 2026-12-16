@@ -18,15 +18,15 @@ import {
 const sos: EventoSeguimientoChat = {
   id_evento: '00000000-0000-4000-8000-000000000001',
   tipo: 'CHAT_SOS_ACTIVADO',
-  version: '1.1',
+  version: '2.0',
   id_usuario: '00000000-0000-4000-8000-000000000002',
   id_intervencion: '00000000-0000-4000-8000-000000000003',
-  id_sesion_sos: '00000000-0000-4000-8000-000000000006',
-  timestamp_craving: '2026-11-20T09:40:00.000Z',
+  id_sesion: '00000000-0000-4000-8000-000000000006',
+  timestamp_activacion: '2026-11-20T09:40:00.000Z',
   tipo_craving: null,
   duracion_intervencion: 15,
   estado_intervencion: EstadoIntervencionSos.INCOMPLETA,
-  nivel_craving_reportado: 8,
+  nivel_deseo_reportado: 7,
   estado_sesion_anterior: EstadoSesionAnteriorSos.ACTIVA,
 };
 
@@ -96,6 +96,19 @@ describe('BullMqEventosSeguimientoWorker · ruteo por tipo (RF-39 / RF-43)', () 
     await entregar(cierre);
 
     expect(recibido).toHaveBeenCalledWith(cierre);
+  });
+
+  it('reintenta desde el outbox un trabajo SOS de una versión anterior', async () => {
+    const recibido = jest.fn();
+    eventos.on(EVENTO_SOS_ACTIVADO, recibido);
+    const anterior = { ...sos, version: '1.1' };
+
+    await expect(
+      entregar(anterior as unknown as EventoSeguimientoChat),
+    ).rejects.toThrow();
+    expect(recibido).not.toHaveBeenCalled();
+    expect(marcarError).toHaveBeenCalledWith([sos.id_evento]);
+    expect(marcarEntregado).not.toHaveBeenCalled();
   });
 
   it('sin listener de M05 para el tópico, marca error y reintenta', async () => {

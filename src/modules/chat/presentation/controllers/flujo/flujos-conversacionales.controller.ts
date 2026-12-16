@@ -108,6 +108,7 @@ export class FlujosConversacionalesController {
 
   @Post('/admin/flujos/:id_flujo/publicar')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @UseGuards(CsrfSessionGuard)
   @RespuestaHttp({ dto: FlujoPublicadoDtoResponse, envolver: true })
   publicar(

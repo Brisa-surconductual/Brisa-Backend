@@ -46,6 +46,8 @@ export class PublicarFlujoUseCase {
       }
       const ahora = new Date();
       const publicado = arbol.flujo.publicar(ahora);
+      if (publicado.modalidad === ModalidadConversacional.SOS)
+        this.validarRestriccionesSos(arbol);
 
       const diagnostico = arbol.diagnosticarEstructura();
       if (
@@ -82,7 +84,6 @@ export class PublicarFlujoUseCase {
         );
         await this.reemplazar(anterior, publicado, ahora, idActor);
       } else {
-        this.validarRestriccionesSos(arbol);
         // La versión anterior se reemplaza en la misma operación: el botón
         // SOS no puede quedar sin flujo publicado.
         const anterior = await this.repository.buscarPublicadoUnico(
@@ -124,7 +125,8 @@ export class PublicarFlujoUseCase {
     const diagnostico = arbol.diagnosticarRestriccionesSos();
     if (
       diagnostico.nodos_con_captura_perfil.length > 0 ||
-      diagnostico.nodos_con_contenido_cronograma.length > 0
+      diagnostico.nodos_con_contenido_cronograma.length > 0 ||
+      diagnostico.nodo_inicial_invalido.length > 0
     )
       throw new FlujoSosInvalidoException(diagnostico);
   }

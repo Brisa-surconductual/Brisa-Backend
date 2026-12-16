@@ -6,7 +6,7 @@ import { IntervencionSosPort } from '../../application/ports/intervencion-sos.po
 const HORAS_CONTEXTO_SOS = 24;
 
 /**
- * RF-43: cierra como EXPIRADA las intervenciones abandonadas, para que el
+ * RF-43: cierra como INCOMPLETA las intervenciones abandonadas, para que el
  * evento CHAT_SOS_ACTIVADO llegue a M05 aunque el cliente nunca finalice, y
  * borra el contexto de origen 24 h después del cierre.
  */

@@ -4,6 +4,7 @@ import {
   variablesSeed,
 } from '../../support/testing/taxonomia-variables.fixture';
 import { ArbolConversacional } from '../../../domain/entities/flujo/arbol-conversacional.entity';
+import { construirReglaPorDefecto } from '../../../domain/policies/regla-por-tipo-entrada';
 import { NodoConversacional } from '../../../domain/entities/flujo/nodo-conversacional.entity';
 import { TransicionConversacional } from '../../../domain/entities/flujo/transicion-conversacional.entity';
 import { ReglaValidacion } from '../../../domain/entities/reglas-validacion/reglas-validacion.entity';
@@ -581,11 +582,7 @@ describe('PublicarFlujoUseCase (RF-25 / RF-25C)', () => {
 
 describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
   const repository = repositorioSimulado();
-  const useCase = new PublicarFlujoUseCase(
-    repository,
-    variableNodoServicePrueba(),
-    unidadFlujoPrueba(),
-  );
+  let useCase: PublicarFlujoUseCase;
 
   function flujoSos(
     estado = EstadoFlujoConversacional.BORRADOR,
@@ -602,13 +599,37 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
     );
   }
 
-  /** A (inicial, sí/no) → B (final). Sin captura de perfil: válido para SOS. */
-  function arbolSos(nodoA = nodo(ids.nodoA)): ArbolConversacional {
+  function nodoInicialSos(): NodoConversacional {
+    const inicial = nodo(ids.nodoA);
+    inicial.contenido.entrada = {
+      tipo: 'ESCALA',
+      min: 0,
+      max: 10,
+      paso: 1,
+      obligatorio: false,
+    };
+    inicial.contenido.variable = { codigo: 'NIVEL_CRAVING' };
+    return inicial;
+  }
+
+  function salidaSos(destino = ids.nodoB): TransicionConversacional {
+    return new TransicionConversacional(
+      ids.transicion,
+      ids.flujo,
+      ids.nodoA,
+      destino,
+      1,
+      construirReglaPorDefecto(nodoInicialSos().contenido),
+      fecha,
+    );
+  }
+
+  function arbolSos(nodoA = nodoInicialSos()): ArbolConversacional {
     return conFinal(
       new ArbolConversacional(
         flujoSos(),
         [nodoA, nodo(ids.nodoB)],
-        salidas(ids.nodoA, ids.nodoB, ['si', 'no']),
+        [salidaSos()],
       ),
     );
   }
@@ -616,6 +637,11 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     repository.buscarPublicadoUnico.mockResolvedValue(null);
+    useCase = new PublicarFlujoUseCase(
+      repository,
+      variableNodoServicePrueba(),
+      unidadFlujoPrueba(),
+    );
   });
 
   it('publica un flujo SOS válido sin exigir captura de perfil', async () => {
@@ -629,6 +655,52 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
     const [[guardado]] = repository.guardarFlujos.mock.calls.at(-1)!;
     expect(guardado.modalidad).toBe(ModalidadConversacional.SOS);
     expect(respuesta.estado).toBe(EstadoFlujoConversacional.PUBLICADO);
+  });
+
+  it.each([
+    { tipo: 'NUMERICO' },
+    { min: 1 },
+    { max: 5 },
+    { paso: 2 },
+    { obligatorio: true },
+  ])(
+    'rechaza una configuración incorrecta de la pregunta inicial (%j)',
+    async (cambio) => {
+      const inicial = nodoInicialSos();
+      inicial.contenido.entrada = {
+        ...(inicial.contenido.entrada as object),
+        ...cambio,
+      };
+      repository.obtenerArbol.mockResolvedValue(arbolSos(inicial));
+
+      await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toMatchObject(
+        {
+          codigo: 'FLUJO_SOS_INVALIDO',
+          detalles: { nodo_inicial_invalido: [ids.nodoA] },
+        },
+      );
+      expect(repository.guardarFlujos.mock.calls).toHaveLength(0);
+    },
+  );
+
+  it('rechaza la pregunta sin NIVEL_CRAVING o sin una salida para la omisión', async () => {
+    const inicial = nodoInicialSos();
+    const valido = arbolSos();
+    delete inicial.contenido.variable;
+    repository.obtenerArbol
+      .mockResolvedValueOnce(arbolSos(inicial))
+      .mockResolvedValueOnce(
+        new ArbolConversacional(valido.flujo, valido.nodos, []),
+      );
+
+    for (let caso = 0; caso < 2; caso++) {
+      await expect(useCase.execute(ids.flujo, ids.actor)).rejects.toMatchObject(
+        {
+          codigo: 'FLUJO_SOS_INVALIDO',
+          detalles: { nodo_inicial_invalido: [ids.nodoA] },
+        },
+      );
+    }
   });
 
   // El botón SOS no puede quedarse sin flujo mientras se cambia de versión.
@@ -654,9 +726,9 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
       conFinal(
         new ArbolConversacional(
           flujoSos(),
-          [nodo(ids.nodoA), captura, nodo(ids.nodoB)],
+          [nodoInicialSos(), captura, nodo(ids.nodoB)],
           [
-            ...salidas(ids.nodoA, captura.idNodo, ['si', 'no']),
+            salidaSos(captura.idNodo),
             ...salidas(
               captura.idNodo,
               ids.nodoB,
@@ -675,12 +747,13 @@ describe('PublicarFlujoUseCase · flujo SOS (RF-43)', () => {
     expect((error as FlujoSosInvalidoException).detalles).toEqual({
       nodos_con_captura_perfil: [idNodoDependencia],
       nodos_con_contenido_cronograma: [],
+      nodo_inicial_invalido: [],
     });
     expect(repository.guardarFlujo).not.toHaveBeenCalled();
   });
 
   it('rechaza nodos ligados a contenido del cronograma', async () => {
-    const base = nodo(ids.nodoA);
+    const base = nodoInicialSos();
     const conContenido = new NodoConversacional(
       base.idNodo,
       base.idFlujo,

@@ -36,6 +36,7 @@ const idUsuario = '00000000-0000-4000-8000-0000000000e1';
 const idSesionTerapia = '00000000-0000-4000-8000-0000000000e2';
 const inicio = new Date('2026-11-20T09:40:00.000Z');
 const limite = new Date('2026-11-20T09:41:00.000Z');
+const pregunta = 'Del 0 al 10, ¿qué tan fuerte es tu deseo de vapear ahora?';
 
 function flujoSos(): FlujoConversacional {
   return new FlujoConversacional(
@@ -140,8 +141,14 @@ describe('ActivarSosUseCase (RF-43)', () => {
           tipoNodo: 'MENSAJE',
           esTerminal: false,
           disponibilidad: { habilitado: true, habilitaAprox: null },
-          bloques: [{ orden: 1, tipo: 'TEXTO', texto: 'Respira' }],
-          entrada: null,
+          bloques: [{ orden: 1, tipo: 'TEXTO', texto: pregunta }],
+          entrada: {
+            tipo: 'ESCALA',
+            min: 0,
+            max: 10,
+            paso: 1,
+            obligatorio: false,
+          },
         },
       }),
     };
@@ -182,7 +189,13 @@ describe('ActivarSosUseCase (RF-43)', () => {
       fin_maximo_servidor: '2026-11-20T04:41:00-05:00',
       nodo_actual: expect.objectContaining({
         id_nodo: ids.nodoA,
-        bloques: [{ orden: 1, tipo: 'TEXTO', texto: 'Respira' }],
+        bloques: [{ orden: 1, tipo: 'TEXTO', texto: pregunta }],
+        entrada: expect.objectContaining({
+          tipo: 'ESCALA',
+          min: 0,
+          max: 10,
+          obligatorio: false,
+        }) as unknown,
       }),
       recursos_apoyo: [{ nombre: 'Línea 106', telefono: '106' }],
       contexto_origen: null,
@@ -246,14 +259,14 @@ describe('ActivarSosUseCase (RF-43)', () => {
     expect(tx.crearSesionSos).not.toHaveBeenCalled();
   });
 
-  it('una intervención en curso ya vencida se cierra como EXPIRADA y se activa otra', async () => {
+  it('una intervención en curso ya vencida se cierra como INCOMPLETA y se activa otra', async () => {
     tx.buscarEnCurso.mockResolvedValue(intervencion({ vencida: true }));
 
     await useCase.execute(idUsuario);
 
     expect(tx.cerrar).toHaveBeenCalledWith(
       '00000000-0000-4000-8000-0000000000a9',
-      EstadoIntervencionSos.EXPIRADA,
+      EstadoIntervencionSos.INCOMPLETA,
     );
     expect(tx.crearSesionSos).toHaveBeenCalled();
   });

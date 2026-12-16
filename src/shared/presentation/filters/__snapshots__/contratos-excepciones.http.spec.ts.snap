@@ -1067,7 +1067,7 @@ exports[`Contratos HTTP de excepciones antes y después del refactor conserva la
 
 exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de FlujoSosInvalidoException 1`] = `
 {
-  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"FLUJO_SOS_INVALIDO","message":"El flujo SOS no puede capturar perfil clínico ni ligar nodos a contenido del cronograma."}",
+  "cuerpo": "{"statusCode":422,"error":"Unprocessable Entity","codigo":"FLUJO_SOS_INVALIDO","message":"El flujo SOS debe iniciar con la pregunta del deseo de vapear (escala de 0 a 10, opcional, variable NIVEL_CRAVING) y no puede capturar perfil clínico ni ligar nodos a contenido del cronograma."}",
   "reintento": undefined,
   "solicitud": undefined,
   "status": 422,
