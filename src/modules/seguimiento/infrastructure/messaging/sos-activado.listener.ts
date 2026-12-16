@@ -16,9 +16,9 @@ export class SosActivadoListener {
       origen: 'SOS',
       id_evento: evento.id_evento,
       id_usuario: evento.id_usuario,
-      id_sesion: evento.id_sesion_sos,
-      timestamp: evento.timestamp_craving,
-      nivel_craving_reportado: evento.nivel_craving_reportado,
+      id_sesion: evento.id_sesion,
+      timestamp: evento.timestamp_activacion,
+      nivel_craving_reportado: evento.nivel_deseo_reportado,
     });
   }
 }

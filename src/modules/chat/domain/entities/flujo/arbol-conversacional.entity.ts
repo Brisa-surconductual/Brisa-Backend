@@ -8,6 +8,7 @@ import {
 import { OperadorCondicion } from '../../enums/operador-condicional.enum';
 import { DimensionPerfilClinico } from '../../enums/perfil-clinico.enum';
 import { TipoEntradaRespuesta } from '../../enums/tipo-entrada-respuesta.enum';
+import { esObjetoRespuesta } from '../../policies/configuracion-entrada-respuesta';
 import {
   extraerCapturaPerfil,
   VALORES_DIMENSION_PERFIL,
@@ -220,6 +221,30 @@ export class ArbolConversacional {
         .map((nodo) => nodo.idNodo),
       nodos_con_contenido_cronograma: this.nodos
         .filter((nodo) => nodo.idContenido !== null)
+        .map((nodo) => nodo.idNodo),
+      nodo_inicial_invalido: this.nodos
+        .filter((nodo) => {
+          if (!nodo.esNodoInicial) return false;
+          const { entrada, variable } = nodo.contenido;
+          return (
+            nodo.esNodoFinal ||
+            !esObjetoRespuesta(entrada) ||
+            resolverTipoEntrada(nodo.contenido) !==
+              TipoEntradaRespuesta.ESCALA ||
+            entrada.min !== 0 ||
+            entrada.max !== 10 ||
+            (entrada.paso != null && entrada.paso !== 1) ||
+            entrada.obligatorio !== false ||
+            !esObjetoRespuesta(variable) ||
+            variable.codigo !== 'NIVEL_CRAVING' ||
+            !this.transiciones.some(
+              (transicion) =>
+                transicion.idNodoOrigen === nodo.idNodo &&
+                esTransicionPorDefecto(transicion) &&
+                transicion.reglaValidacion?.obligatorio === false,
+            )
+          );
+        })
         .map((nodo) => nodo.idNodo),
     };
   }

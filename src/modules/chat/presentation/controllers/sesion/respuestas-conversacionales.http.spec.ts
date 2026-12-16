@@ -683,6 +683,40 @@ describe('RF-30 POST respuestas (HTTP)', () => {
       expect(tx.registro.guardar).toHaveBeenCalledTimes(1);
     });
 
+    it('acepta null en la escala opcional del SOS y avanza sin etiquetar', async () => {
+      tx.contexto.estadoIntervencionSos.mockResolvedValue({
+        enCurso: true,
+        vencida: false,
+      });
+      const pregunta = nodoRespuesta({
+        tipo: 'ESCALA',
+        min: 0,
+        max: 10,
+        obligatorio: false,
+      });
+      pregunta.contenido.variable = { codigo: 'NIVEL_CRAVING' };
+      tx.contexto.buscarNodo.mockResolvedValueOnce(pregunta);
+      tx.contexto.buscarTransiciones.mockResolvedValue([
+        transicionRespuesta(
+          reglaRespuesta({
+            obligatorio: false,
+            operadorCondicion: Op.SIEMPRE,
+            valorEsperado: {},
+          }),
+        ),
+      ]);
+
+      const respuesta = await post({
+        ...body(),
+        tipo_entrada: 'ESCALA',
+        valor: null,
+      }).expect(201);
+
+      expect(respuesta.body as unknown).toEqual({ data: resultadoOriginal() });
+      expect(tx.registro.guardar.mock.calls).toHaveLength(1);
+      expect(tx.variables.registrar.mock.calls).toHaveLength(0);
+    });
+
     it('después de fin_maximo_servidor responde 409 TIEMPO_AGOTADO y no escribe', async () => {
       tx.contexto.estadoIntervencionSos.mockResolvedValue({
         enCurso: true,
@@ -691,7 +725,13 @@ describe('RF-30 POST respuestas (HTTP)', () => {
 
       const r = await post(body()).expect(409);
 
-      expect(r.body as unknown).toHaveProperty('codigo', 'TIEMPO_AGOTADO');
+      expect(r.body as unknown).toEqual({
+        statusCode: 409,
+        error: 'Conflict',
+        codigo: 'TIEMPO_AGOTADO',
+        message: 'Se agotó el tiempo máximo de la intervención SOS.',
+        detalles: {},
+      });
       expect(tx.registro.guardar).not.toHaveBeenCalled();
     });
 

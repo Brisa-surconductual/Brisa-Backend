@@ -44,7 +44,7 @@ export class IntervencionSos {
 
   /**
    * Estado solicitado al cerrar. La función SQL de cierre lo ajusta con el
-   * reloj del servidor (EXPIRADA) y con el estado real de la sesión SOS
+   * reloj del servidor y con el estado real de la sesión SOS
    * (COMPLETA solo si llegó al nodo final).
    */
   static estadoPorMotivo(motivo: MotivoFinalizacionSos): EstadoIntervencionSos {
@@ -54,7 +54,7 @@ export class IntervencionSos {
       case MotivoFinalizacionSos.CERRADA_POR_USUARIO:
         return EstadoIntervencionSos.INCOMPLETA;
       case MotivoFinalizacionSos.TIEMPO_AGOTADO:
-        return EstadoIntervencionSos.EXPIRADA;
+        return EstadoIntervencionSos.INCOMPLETA;
     }
   }
 }

@@ -430,7 +430,7 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
 | [`CONTRATO_RF30B_TAXONOMIA_VARIABLES.md`](CONTRATO_RF30B_TAXONOMIA_VARIABLES.md) | RF-30B (provisional) / RF-27B / RF-30 / RF-53 | APROBADA (`feat/chat-taxonomia-variables-rf30b`) | Taxonomía versionada de variables, marca `contenido.variable` en el nodo, etiquetado en la transacción de RF-30 y `VariablesEtiquetadasPort` |
-| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 (con RF-25, RF-31, RF-32, RF-39) | BORRADOR (`feat/chat-sos-craving-rf43`) | Botón SOS: flujo `SOS` propio, pausa de la sesión, intervención de 60 s con reloj del servidor y evento `CHAT_SOS_ACTIVADO` por el outbox de RF-39 |
+| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 v2.0 (con RF-25, RF-31, RF-32, RF-39 y RF-63) | IMPLEMENTADA (`fix/chat-sos-rf43-v2`, pendiente de revisión) | Pregunta inicial de deseo 0–10 opcional dentro de los 60 s del SOS. El cierre emite `CHAT_SOS_ACTIVADO` v2.0 por el outbox de RF-39 con el nivel reportado o `null`. |
 
 ### 9.4 M-3 · Chat → M-8 · Administrativo
 

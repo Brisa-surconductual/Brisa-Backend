@@ -23,7 +23,7 @@ type FilaEvento = Omit<
   duracion_segundos: number | null;
   estado_intervencion: string | null;
   estado_sesion_anterior: string | null;
-  nivel_craving_reportado: number | null;
+  nivel_deseo_reportado: number | null;
 };
 
 function aEvento(fila: FilaEvento): EventoSeguimientoChat {
@@ -41,16 +41,16 @@ function aEvento(fila: FilaEvento): EventoSeguimientoChat {
     return {
       id_evento: fila.id_evento,
       tipo: TIPO_EVENTO_SOS_ACTIVADO,
-      version: '1.1',
+      version: '2.0',
       id_usuario: fila.id_usuario,
       id_intervencion: fila.id_intervencion!,
-      id_sesion_sos: fila.id_sesion,
-      timestamp_craving: fila.timestamp.toISOString(),
+      id_sesion: fila.id_sesion,
+      timestamp_activacion: fila.timestamp.toISOString(),
       tipo_craving: fila.tipo_craving,
       duracion_intervencion: fila.duracion_segundos ?? 0,
       estado_intervencion:
         fila.estado_intervencion as EventoSosActivado['estado_intervencion'],
-      nivel_craving_reportado: fila.nivel_craving_reportado,
+      nivel_deseo_reportado: fila.nivel_deseo_reportado,
       estado_sesion_anterior:
         fila.estado_sesion_anterior as EventoSosActivado['estado_sesion_anterior'],
     };
@@ -95,18 +95,9 @@ export class PrismaEventosSeguimientoRepository {
         e.timestamp, e.id_intervencion_sos AS id_intervencion,
         s.duracion_segundos, s.estado::text AS estado_intervencion,
         s.estado_sesion_anterior::text AS estado_sesion_anterior,
-        COALESCE(s.nivel_craving_reportado, previo.nivel)::float8 AS nivel_craving_reportado
+        s.nivel_deseo_reportado
       FROM reservados e
       LEFT JOIN chat.intervenciones_sos s ON s.id_intervencion = e.id_intervencion_sos
-      LEFT JOIN LATERAL (
-        SELECT (v.valor #>> '{}')::numeric AS nivel
-        FROM chat.variables_etiquetadas v
-        WHERE s.nivel_craving_reportado IS NULL AND s.nivel_craving IS NOT NULL
-          AND v.id_sesion = s.id_sesion_sos AND v.codigo_variable = 'NIVEL_CRAVING'
-          AND CASE WHEN jsonb_typeof(v.valor) = 'number'
-                   THEN (v.valor #>> '{}')::numeric BETWEEN 0 AND 10 ELSE false END
-        ORDER BY v.secuencia DESC LIMIT 1
-      ) previo ON true
     `;
     return filas.map(aEvento);
   }

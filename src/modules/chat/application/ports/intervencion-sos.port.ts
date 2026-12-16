@@ -55,7 +55,7 @@ export abstract class IntervencionSosPort {
   /** Líneas de ayuda activas, en orden. */
   abstract listarRecursosApoyo(): Promise<RecursoApoyo[]>;
 
-  /** Cierra como EXPIRADA las intervenciones en curso vencidas. */
+  /** Cierra como INCOMPLETA las intervenciones en curso vencidas. */
   abstract expirarVencidas(limite: number): Promise<number>;
 
   /** Ley 1581: borra el contexto de origen de las cerradas hace más de `horas`. */
