@@ -18,9 +18,8 @@ export type CausaEnvioPush =
   | 'TTL_EXPIRADO_EN_INVOCACION'
   | 'TTL_EXPIRADO_EN_REINTENTO';
 
-/** Contenido que se muestra en el dispositivo. */
+/** Contenido variable de cada tipo; el título lo pone el sistema (RF-170). */
 export interface PayloadPush {
-  titulo: string;
   cuerpo: string;
   destino?: DestinoNotificacion;
 }

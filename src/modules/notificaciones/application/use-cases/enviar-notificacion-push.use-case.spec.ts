@@ -19,7 +19,7 @@ const suscripcion = (n: number): SuscripcionPush => ({
 const solicitud: SolicitudEnvioPush = {
   idNotificacion: ID,
   idUsuario: 'u1',
-  payload: { titulo: 'Brisa', cuerpo: 'Hola', destino: 'CHAT' },
+  payload: { cuerpo: 'Hola', destino: 'CHAT' },
   ttlSegundos: 14_400,
 };
 
@@ -77,7 +77,7 @@ describe('EnviarNotificacionPushUseCase (RF-94)', () => {
     const { caso, enviar } = crearCaso([]);
     const resultado = await caso.execute({
       ...solicitud,
-      payload: { titulo: 'Brisa', cuerpo: 'x'.repeat(4000) },
+      payload: { cuerpo: 'x'.repeat(4000) },
     });
     expect(resultado).toMatchObject({
       estado: 'FALLIDA',
@@ -219,6 +219,41 @@ describe('EnviarNotificacionPushUseCase (RF-94)', () => {
     expect(resultado).toMatchObject({
       estado: 'FALLIDA',
       causa: 'PUSH_NO_CONFIGURADO',
+    });
+  });
+
+  it('RF-170: quien invoca no indica el título y el envío sale firmado por Brisa', async () => {
+    const { caso, envios, enviar, envio } = crearCaso(
+      [{ tipo: 'ACEPTADA' }],
+      [suscripcion(1)],
+    );
+    const payload = { cuerpo: 'Hola' };
+    envios.crear.mockResolvedValue({
+      creado: true,
+      envio: { ...envio, payload },
+    });
+    const resultado = await caso.execute({ ...solicitud, payload });
+    expect(resultado.estado).toBe('ENTREGADA');
+    const [, mensaje] = enviar.mock.calls[0] as [unknown, { cuerpo: string }];
+    expect(JSON.parse(mensaje.cuerpo)).toEqual({
+      id_notificacion: ID,
+      titulo: 'Brisa',
+      cuerpo: 'Hola',
+    });
+  });
+
+  it('RF-170: un envío ya encolado con otro título sale firmado por Brisa', async () => {
+    const { caso, enviar, envio } = crearCaso(
+      [{ tipo: 'ACEPTADA' }],
+      [suscripcion(1)],
+    );
+    const payload = { titulo: 'Otro', cuerpo: 'Hola' };
+    await caso.intentar({ ...envio, payload });
+    const [, mensaje] = enviar.mock.calls[0] as [unknown, { cuerpo: string }];
+    expect(JSON.parse(mensaje.cuerpo)).toEqual({
+      id_notificacion: ID,
+      titulo: 'Brisa',
+      cuerpo: 'Hola',
     });
   });
 });
