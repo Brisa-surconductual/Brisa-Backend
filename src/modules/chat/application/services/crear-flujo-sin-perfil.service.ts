@@ -3,6 +3,7 @@ import {
   FlujoConversacional,
   ModalidadSinPerfil,
 } from '../../domain/entities/flujo/flujo-conversacional.entity';
+import { NodoConversacional } from '../../domain/entities/flujo/nodo-conversacional.entity';
 import { ArbolConversacionalRepository } from '../../domain/repositories/arbol-conversacional.repository';
 import { FlujoConversacionalDtoResponse } from '../dto/arbol-conversacional.dto-response';
 
@@ -21,6 +22,7 @@ export class CrearFlujoSinPerfilService {
     version: number,
     idActor: string,
     idUnidadTemporal: string | null = null,
+    nodoInicial?: (idFlujo: string) => Promise<NodoConversacional>,
   ): Promise<FlujoConversacionalDtoResponse> {
     const flujo = FlujoConversacional.crearSinPerfil(
       modalidad,
@@ -29,7 +31,14 @@ export class CrearFlujoSinPerfilService {
       idActor,
       idUnidadTemporal,
     );
-    await this.repository.guardarFlujo(flujo, idActor);
+    if (nodoInicial === undefined)
+      await this.repository.guardarFlujo(flujo, idActor);
+    else
+      await this.repository.guardarFlujo(
+        flujo,
+        idActor,
+        await nodoInicial(flujo.idFlujo),
+      );
     return FlujoConversacionalDtoResponse.crear(flujo);
   }
 }
