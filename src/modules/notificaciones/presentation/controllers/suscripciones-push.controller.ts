@@ -107,7 +107,6 @@ export class SuscripcionesPushController {
       idNotificacion: randomUUID(),
       idUsuario: request.autenticacion.sesion.id_usuario,
       payload: {
-        titulo: 'Brisa',
         cuerpo: 'Notificación de prueba.',
         destino: 'DIARIO',
       },
