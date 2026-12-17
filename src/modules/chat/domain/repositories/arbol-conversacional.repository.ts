@@ -118,10 +118,14 @@ export abstract class ArbolConversacionalRepository {
 
   // ── Persistencia ─────────────────────────────────────────────────────────
 
-  /** Crea el flujo si no existe; si existe, persiste su estado actual. */
+  /**
+   * Crea el flujo si no existe; si existe, persiste su estado actual. Con
+   * `nodoInicial`, lo crea en la misma transacción (RF-43).
+   */
   abstract guardarFlujo(
     flujo: FlujoConversacional,
     idActor: string,
+    nodoInicial?: NodoConversacional,
   ): Promise<void>;
 
   /** Guarda varios flujos en una sola transacción (p. ej. archivar y publicar). */

@@ -13,6 +13,10 @@ import {
   extraerCapturaPerfil,
   VALORES_DIMENSION_PERFIL,
 } from '../../policies/dimension-captura-perfil';
+import {
+  ESCALA_DESEO_SOS,
+  VARIABLE_DESEO_SOS,
+} from '../../policies/nodo-inicial-sos.policy';
 import { valoresPermitidosCoincidenConDominio } from '../../policies/valores-permitidos-captura-perfil';
 import {
   flujoUsaNodoFinal,
@@ -229,14 +233,13 @@ export class ArbolConversacional {
           return (
             nodo.esNodoFinal ||
             !esObjetoRespuesta(entrada) ||
-            resolverTipoEntrada(nodo.contenido) !==
-              TipoEntradaRespuesta.ESCALA ||
-            entrada.min !== 0 ||
-            entrada.max !== 10 ||
+            resolverTipoEntrada(nodo.contenido) !== ESCALA_DESEO_SOS.tipo ||
+            entrada.min !== ESCALA_DESEO_SOS.min ||
+            entrada.max !== ESCALA_DESEO_SOS.max ||
             (entrada.paso != null && entrada.paso !== 1) ||
-            entrada.obligatorio !== false ||
+            entrada.obligatorio !== ESCALA_DESEO_SOS.obligatorio ||
             !esObjetoRespuesta(variable) ||
-            variable.codigo !== 'NIVEL_CRAVING' ||
+            variable.codigo !== VARIABLE_DESEO_SOS ||
             !this.transiciones.some(
               (transicion) =>
                 transicion.idNodoOrigen === nodo.idNodo &&
