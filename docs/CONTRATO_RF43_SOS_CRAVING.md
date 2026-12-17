@@ -12,7 +12,7 @@ Estudiante (`@AccesoEstudiante()`). CSRF en las escrituras. Envoltura `{ data }`
 - Las respuestas van por `POST /chat/sesiones/{id_sesion_sos}/respuestas` (RF-30).
 - `POST /chat/sos/{id_intervencion}/finalizar`: body `{ motivo: COMPLETADA | CERRADA_POR_USUARIO | TIEMPO_AGOTADO }`.
 - Para retomar, `POST /chat/sesiones/iniciar` (RF-32) reanuda la sesión pausada en el mismo nodo.
-- Admin: `POST /chat/admin/flujos-sos` `{ nombre }` crea el borrador SOS (siguiente versión). Nodos, transiciones, publicar, clonar y archivar usan las rutas de HU-03 / HU-05. `POST /chat/admin/flujos` rechaza `modalidad=SOS` (400 `MODALIDAD_SOS_RUTA_PROPIA`).
+- Admin: `POST /chat/admin/flujos-sos` `{ nombre }` crea el borrador SOS (siguiente versión) con su nodo inicial: tipo `MENSAJE`, orden 1, «Del 0 al 10, ¿qué tan fuerte es tu deseo de vapear ahora?», `ESCALA` 0–10 con `obligatorio: false` y variable `NIVEL_CRAVING`; flujo y nodo se guardan en una sola transacción. Si falta el tipo `MENSAJE` (404 «El tipo de nodo indicado no existe.») o la variable no es válida (422), no se crea nada. Nodos, transiciones, publicar, clonar y archivar usan las rutas de HU-03 / HU-05. `POST /chat/admin/flujos` rechaza `modalidad=SOS` (400 `MODALIDAD_SOS_RUTA_PROPIA`).
 
 ## Respuestas
 
@@ -63,6 +63,7 @@ Estudiante (`@AccesoEstudiante()`). CSRF en las escrituras. Envoltura `{ data }`
 
 ## Reglas
 
+- El flujo SOS real lo crea y publica psicología desde el panel. El seed de las migraciones es solo respaldo, con contenido provisional, y solo actúa si al correr la migración ya existían un usuario `ADMINISTRATIVO` activo y el tipo de nodo `MENSAJE`; si no, el ambiente queda sin flujo SOS hasta que se cree y publique desde el panel (y este `POST` responde 404 mientras falte el tipo).
 - El flujo SOS (`modalidad = SOS`) tiene una sola versión publicada. Para publicarlo se exige una escala inicial opcional de 0 a 10 con la variable `NIVEL_CRAVING` y una transición que acepte omitirla. La validación comprueba también la ausencia de capturas de perfil clínico y enlaces al cronograma.
 - Publicar una versión SOS nueva archiva la anterior en la misma operación: nunca hay un momento sin flujo publicado.
 - Activar pausa la sesión de terapia ACTIVA (`motivo_pausa = SOS_CRAVING`, `fecha_pausa`) y crea una sesión SOS. Las sesiones SOS no cuentan como pendientes para RF-24 / RF-32.

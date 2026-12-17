@@ -3,6 +3,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { ProcesarRespuestaDtoRequest } from '../../src/modules/chat/application/dto/procesar-respuesta.dto-request';
 import type { EventoSosActivado } from '../../src/modules/chat/application/ports/evento-sos-activado';
 import type { PerfilClinicoVigentePort } from '../../src/modules/chat/application/ports/perfil-clinico-vigente.port';
+import { CrearFlujoSinPerfilService } from '../../src/modules/chat/application/services/crear-flujo-sin-perfil.service';
+import { UnidadFlujoService } from '../../src/modules/chat/application/services/unidad-flujo.service';
+import { VariableNodoService } from '../../src/modules/chat/application/services/variable-nodo.service';
+import { ActualizarNodoConversacionalUseCase } from '../../src/modules/chat/application/use-cases/arbol-conversacional/actualizar-nodo-conversacional.use-case';
+import { CrearFlujoSosUseCase } from '../../src/modules/chat/application/use-cases/arbol-conversacional/crear-flujo-sos.use-case';
+import { CrearNodoConversacionalUseCase } from '../../src/modules/chat/application/use-cases/arbol-conversacional/crear-nodo-conversacional.use-case';
+import { CrearTransicionConversacionalUseCase } from '../../src/modules/chat/application/use-cases/arbol-conversacional/crear-transicion-conversacional.use-case';
+import { PublicarFlujoUseCase } from '../../src/modules/chat/application/use-cases/arbol-conversacional/publicar-flujo.use-case';
 import { EstadoConversacionalService } from '../../src/modules/chat/application/services/estado-conversacional.service';
 import { HabilitacionNodoService } from '../../src/modules/chat/application/services/habilitacion-nodo.service';
 import { PrepararEntradaNodoActualService } from '../../src/modules/chat/application/services/preparar-entrada-nodo-actual.service';
@@ -17,10 +25,14 @@ import {
   IntervencionSosFinalizadaException,
   TiempoSosAgotadoException,
 } from '../../src/modules/chat/domain/exceptions';
+import { NodoConversacional } from '../../src/modules/chat/domain/entities/flujo/nodo-conversacional.entity';
+import { FlujoConversacional } from '../../src/modules/chat/domain/entities/flujo/flujo-conversacional.entity';
+import { ModalidadConversacional } from '../../src/modules/chat/domain/enums/modalidad-conversacional-enum';
 import type { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
 import { PrismaArbolConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-arbol-conversacional.repository';
 import { PrismaEventosSeguimientoRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-eventos-seguimiento.repository';
 import { PrismaIntervencionSosRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-intervencion-sos.repository';
+import { PrismaTaxonomiaVariablesRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-taxonomia-variables.repository';
 import { PrismaContextoRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-contexto-respuesta.repository';
 import { PrismaProcesarRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-procesar-respuesta.repository';
 import { PrismaSesionConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-sesion-conversacional.repository';
@@ -411,5 +423,114 @@ conPostgres('RF-43 protocolo SOS (PostgreSQL)', () => {
       { id_flujo: anterior, estado: 'ARCHIVADO' },
       { id_flujo: borrador.flujo.idFlujo, estado: 'PUBLICADO' },
     ]);
+  });
+
+  it('el borrador SOS nace con su nodo y se puede publicar tras completarlo', async () => {
+    const repositorio = new PrismaArbolConversacionalRepository(prisma);
+    const variables = new VariableNodoService(
+      new PrismaTaxonomiaVariablesRepository(prisma),
+    );
+    // El SOS no tiene unidad temporal: estas reglas no consultan el cronograma.
+    const unidades = new UnidadFlujoService({} as never);
+    const crear = new CrearFlujoSosUseCase(
+      repositorio,
+      new CrearFlujoSinPerfilService(repositorio),
+      variables,
+    );
+
+    const { id_flujo } = await crear.execute({ nombre: 'SOS panel' }, admin);
+    const borrador = (await repositorio.obtenerArbol(id_flujo))!;
+    expect(borrador.nodos).toHaveLength(1);
+    expect(borrador.transiciones).toHaveLength(0);
+    const [inicial] = borrador.nodos;
+    const auditoria = await repositorio.listarAuditoriaArbol(id_flujo);
+    expect(auditoria.map(({ accion, idObjeto }) => [accion, idObjeto])).toEqual(
+      [
+        ['CREAR_FLUJO', null],
+        ['CREAR_NODO', inicial.idNodo],
+      ],
+    );
+
+    // Psicología cambia el texto sin tocar la escala.
+    await new ActualizarNodoConversacionalUseCase(
+      repositorio,
+      variables,
+      unidades,
+    ).execute(
+      inicial.idNodo,
+      {
+        contenido: {
+          ...inicial.contenido,
+          bloques: [{ orden: 1, tipo: 'TEXTO', texto: '¿Cuántas ganas?' }],
+        },
+      },
+      admin,
+    );
+    const final = await new CrearNodoConversacionalUseCase(
+      repositorio,
+      variables,
+      unidades,
+    ).execute(
+      id_flujo,
+      {
+        id_tipo_nodo: inicial.idTipoNodo,
+        contenido: {
+          bloques: [{ orden: 1, tipo: 'TEXTO', texto: 'Lo lograste' }],
+        },
+        orden: 2,
+        es_nodo_inicial: false,
+        es_nodo_final: true,
+      },
+      admin,
+    );
+    await new CrearTransicionConversacionalUseCase(repositorio).execute(
+      id_flujo,
+      {
+        id_nodo_origen: inicial.idNodo,
+        id_nodo_destino: final.id_nodo,
+        regla_validacion: { operador_condicion: 'SIEMPRE' },
+      } as never,
+      admin,
+    );
+    const completo = (await repositorio.obtenerArbol(id_flujo))!;
+    expect(completo.transiciones[0].reglaValidacion?.obligatorio).toBe(false);
+
+    await new PublicarFlujoUseCase(repositorio, variables, unidades).execute(
+      id_flujo,
+      admin,
+    );
+
+    await expect(
+      prisma.$queryRaw`SELECT id_flujo FROM chat.flujo_conversacion WHERE modalidad = 'SOS' AND estado = 'PUBLICADO'`,
+    ).resolves.toEqual([{ id_flujo }]);
+  });
+
+  it('si el nodo no se puede guardar, no queda el borrador', async () => {
+    const repositorio = new PrismaArbolConversacionalRepository(prisma);
+    const version =
+      (await repositorio.obtenerUltimaVersionSinPerfil(
+        ModalidadConversacional.SOS,
+      )) + 1;
+    const flujo = FlujoConversacional.crearSinPerfil(
+      ModalidadConversacional.SOS,
+      'SOS roto',
+      version,
+      admin,
+      null,
+    );
+    const nodo = NodoConversacional.crear(
+      flujo.idFlujo,
+      { idTipoNodo: randomUUID(), nombre: 'MENSAJE' },
+      { bloques: [{ orden: 1, tipo: 'TEXTO', texto: 'x' }] },
+      true,
+      1,
+      null,
+      admin,
+    );
+
+    await expect(
+      repositorio.guardarFlujo(flujo, admin, nodo),
+    ).rejects.toThrow();
+    await expect(repositorio.obtenerFlujo(flujo.idFlujo)).resolves.toBeNull();
   });
 });
