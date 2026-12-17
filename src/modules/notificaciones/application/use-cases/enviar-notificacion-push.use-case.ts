@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { construirNotificacion } from '../../domain/policies/notificacion.policy';
 import { decidirReintento } from '../../domain/policies/politica-reintentos';
 import { WebPushPort } from '../../domain/ports/web-push.port';
 import type { ResultadoWebPush } from '../../domain/ports/web-push.port';
@@ -17,6 +18,8 @@ import { ConfiguracionPush } from '../ports/configuracion-push';
 const BYTES_MAXIMOS_PAYLOAD = 3500;
 
 /**
+ * Única entrada para enviar una notificación, de cualquier tipo.
+ *
  * RF-94 (parte técnica): intenta entregar una notificación a todos los
  * dispositivos del usuario, con TTL, reintentos con retroceso exponencial e
  * idempotencia por id_notificacion. No evalúa límites, franjas ni contenido
@@ -110,10 +113,9 @@ export class EnviarNotificacionPushUseCase {
     }
 
     const mensaje = {
-      cuerpo: JSON.stringify({
-        id_notificacion: envio.idNotificacion,
-        ...envio.payload,
-      }),
+      cuerpo: JSON.stringify(
+        construirNotificacion(envio.idNotificacion, envio.payload),
+      ),
       ttlSegundos: segundosRestantes,
       urgencia: envio.urgencia,
       topic: envio.topic ?? envio.idNotificacion.replaceAll('-', ''),
@@ -186,7 +188,7 @@ export class EnviarNotificacionPushUseCase {
 }
 
 function payloadValido({ payload }: SolicitudEnvioPush): boolean {
-  if (!payload.titulo?.trim() || !payload.cuerpo?.trim()) return false;
+  if (!payload.cuerpo?.trim()) return false;
   return Buffer.byteLength(JSON.stringify(payload)) <= BYTES_MAXIMOS_PAYLOAD;
 }
 
