@@ -430,7 +430,7 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
 | [`CONTRATO_RF30B_TAXONOMIA_VARIABLES.md`](CONTRATO_RF30B_TAXONOMIA_VARIABLES.md) | RF-30B (provisional) / RF-27B / RF-30 / RF-53 | APROBADA (`feat/chat-taxonomia-variables-rf30b`) | Taxonomía versionada de variables, marca `contenido.variable` en el nodo, etiquetado en la transacción de RF-30 y `VariablesEtiquetadasPort` |
-| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 v2.0 (con RF-25, RF-31, RF-32, RF-39 y RF-63) | IMPLEMENTADA (`fix/chat-sos-rf43-v2`, pendiente de revisión) | Pregunta inicial de deseo 0–10 opcional dentro de los 60 s del SOS. El cierre emite `CHAT_SOS_ACTIVADO` v2.0 por el outbox de RF-39 con el nivel reportado o `null`. |
+| [`CONTRATO_RF43_SOS_CRAVING.md`](CONTRATO_RF43_SOS_CRAVING.md) | RF-43 v2.0 (con RF-25, RF-31, RF-32, RF-39 y RF-63) | IMPLEMENTADA (PR #152) | Pregunta inicial de deseo 0–10 opcional dentro de los 60 s del SOS. El cierre emite `CHAT_SOS_ACTIVADO` v2.0 por el outbox de RF-39 con el nivel reportado o `null`. **HU #517** (`feat/chat-sos-admin-rf43`, pendiente de PR): el borrador de `POST /chat/admin/flujos-sos` nace con el nodo inicial; el flujo real lo publica psicología y el seed queda como respaldo donde ya había un administrativo y el tipo `MENSAJE`. |
 
 ### 9.4 M-3 · Chat → M-8 · Administrativo
 

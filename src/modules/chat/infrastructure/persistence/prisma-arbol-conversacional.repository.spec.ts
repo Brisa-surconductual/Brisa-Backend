@@ -21,7 +21,9 @@ import {
   OrdenTransicionDuplicadoException,
   TipoNodoNoEncontradoException,
   VersionPersonalizadaDuplicadaException,
+  VersionSosDuplicadaException,
 } from '../../domain/exceptions';
+import { contenidoNodoInicialSos } from '../../domain/policies/nodo-inicial-sos.policy';
 import { TransicionConversacionalMapper } from '../mappers/transicion-conversacional.mapper';
 import { PrismaArbolConversacionalRepository } from './prisma-arbol-conversacional.repository';
 
@@ -488,6 +490,60 @@ describe('PrismaArbolConversacionalRepository', () => {
       await expect(repo.guardarFlujo(flujoGrupal, ids.actor)).rejects.toBe(
         fallo,
       );
+    });
+  });
+
+  describe('guardarFlujo con nodo inicial (RF-43)', () => {
+    const flujoSos = FlujoConversacional.crearSinPerfil(
+      ModalidadConversacional.SOS,
+      'Protocolo SOS',
+      2,
+      ids.actor,
+      null,
+    );
+    const inicial = NodoConversacional.crear(
+      flujoSos.idFlujo,
+      { idTipoNodo: ids.tipo, nombre: 'MENSAJE' },
+      contenidoNodoInicialSos(),
+      true,
+      1,
+      null,
+      ids.actor,
+    );
+
+    beforeEach(() => tx.flujo_conversacion.findUnique.mockResolvedValue(null));
+
+    it('crea flujo y nodo en una sola transacción y audita ambos', async () => {
+      await repo.guardarFlujo(flujoSos, ids.actor, inicial);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.nodos.create).toHaveBeenCalledTimes(1);
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(tx.auditoria_arboles.create.mock.calls).toEqual([
+        [auditoria('CREAR_FLUJO', flujoSos.idFlujo)],
+        [auditoria('CREAR_NODO', flujoSos.idFlujo, inicial.idNodo)],
+      ]);
+    });
+
+    it('traduce la versión SOS duplicada sin crear el nodo', async () => {
+      tx.flujo_conversacion.create.mockRejectedValue(
+        errorPrisma('P2002', 'Unique constraint failed uq_flujo_version_sos'),
+      );
+
+      await expect(
+        repo.guardarFlujo(flujoSos, ids.actor, inicial),
+      ).rejects.toBeInstanceOf(VersionSosDuplicadaException);
+      expect(tx.nodos.create).not.toHaveBeenCalled();
+    });
+
+    it('reintenta flujo y nodo cuando Prisma informa P2034', async () => {
+      tx.nodos.create.mockRejectedValueOnce(errorPrisma('P2034'));
+
+      await repo.guardarFlujo(flujoSos, ids.actor, inicial);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(tx.flujo_conversacion.create).toHaveBeenCalledTimes(2);
+      expect(tx.nodos.create).toHaveBeenCalledTimes(2);
     });
   });
 

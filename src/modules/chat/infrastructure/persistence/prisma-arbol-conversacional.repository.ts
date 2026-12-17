@@ -373,23 +373,16 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
   async guardarFlujo(
     flujo: FlujoConversacional,
     idActor: string,
+    nodoInicial?: NodoConversacional,
   ): Promise<void> {
-    await this.guardarFlujos([flujo], idActor);
+    await this.persistirFlujos([flujo], idActor, nodoInicial);
   }
 
   async guardarFlujos(
     flujos: FlujoConversacional[],
     idActor: string,
   ): Promise<void> {
-    try {
-      await this.ejecutarTransaccion(async (tx) => {
-        for (const flujo of flujos) {
-          await this.persistirFlujo(tx, flujo, idActor);
-        }
-      });
-    } catch (error: unknown) {
-      this.traducirErrorFlujo(error, flujos.at(-1)?.modalidad);
-    }
+    await this.persistirFlujos(flujos, idActor);
   }
 
   async guardarArbolClonado(
@@ -403,12 +396,7 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
           data: FlujoConversacionalMapper.toCreateData(arbol.flujo),
         });
         await guardarUnidadFlujo(tx, arbol.flujo);
-        for (const nodo of arbol.nodos) {
-          await tx.nodos.create({
-            data: NodoConversacionalMapper.toCreateData(nodo),
-          });
-          await guardarExtrasNodo(tx, nodo);
-        }
+        for (const nodo of arbol.nodos) await this.crearNodo(tx, nodo);
         for (const transicion of arbol.transiciones) {
           await this.persistirRegla(tx, transicion.reglaValidacion);
           await tx.reglas_nodos.create({
@@ -448,17 +436,14 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
         if (existente !== null && !nodo.esNodoFinal)
           await guardarExtrasNodo(tx, nodo);
         if (existente === null) {
-          await tx.nodos.create({
-            data: NodoConversacionalMapper.toCreateData(nodo),
-          });
+          await this.crearNodo(tx, nodo);
         } else {
           await tx.nodos.update({
             where: { id_nodo: nodo.idNodo },
             data: NodoConversacionalMapper.toUpdateData(nodo),
           });
+          if (nodo.esNodoFinal) await guardarExtrasNodo(tx, nodo);
         }
-        if (existente === null || nodo.esNodoFinal)
-          await guardarExtrasNodo(tx, nodo);
         await this.auditar(
           tx,
           nodo.idFlujo,
@@ -499,6 +484,44 @@ export class PrismaArbolConversacionalRepository implements ArbolConversacionalR
   }
 
   // ── Soporte ──────────────────────────────────────────────────────────────
+
+  /** Con `nodoInicial` (RF-43), sin el nodo no queda el borrador. */
+  private async persistirFlujos(
+    flujos: FlujoConversacional[],
+    idActor: string,
+    nodoInicial?: NodoConversacional,
+  ): Promise<void> {
+    try {
+      await this.ejecutarTransaccion(async (tx) => {
+        for (const flujo of flujos) {
+          await this.persistirFlujo(tx, flujo, idActor);
+        }
+        if (nodoInicial === undefined) return;
+        // Sus errores van por `traducirErrorFlujo`: el tipo se acaba de leer y
+        // el flujo es nuevo, así que no se esperan errores propios del nodo.
+        await this.crearNodo(tx, nodoInicial);
+        await this.auditar(
+          tx,
+          nodoInicial.idFlujo,
+          idActor,
+          AccionAuditoriaArbol.CREAR_NODO,
+          nodoInicial.idNodo,
+        );
+      });
+    } catch (error: unknown) {
+      this.traducirErrorFlujo(error, flujos.at(-1)?.modalidad);
+    }
+  }
+
+  private async crearNodo(
+    tx: Prisma.TransactionClient,
+    nodo: NodoConversacional,
+  ): Promise<void> {
+    await tx.nodos.create({
+      data: NodoConversacionalMapper.toCreateData(nodo),
+    });
+    await guardarExtrasNodo(tx, nodo);
+  }
 
   private async persistirTransicion(
     tx: Prisma.TransactionClient,
