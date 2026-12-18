@@ -17,6 +17,20 @@ const RECURSOS_DE_PARTICIPANTE = [
 ] as const;
 
 /**
+ * Rutas de `/notificaciones` que son del propio usuario del equipo, no datos de
+ * participantes: su dispositivo (RF-94), su preferencia (RF-96) y su historial
+ * (RF-95). Escribir ahí no modifica información de participantes, así que el
+ * rol administrativo puede hacerlo. El resto de `/notificaciones` sigue en
+ * solo lectura.
+ */
+const RUTAS_PROPIAS_DEL_EQUIPO = [
+  '/notificaciones/suscripciones',
+  '/notificaciones/prueba',
+  '/notificaciones/preferencia',
+  '/notificaciones/historial',
+] as const;
+
+/**
  * Vistas individuales de solo lectura con su propio mensaje
  * para el 403 (flujo alterno "Intento de modificación desde modo solo lectura").
  */
@@ -56,6 +70,11 @@ export function identificarRecursoParticipante(
   ruta: string,
 ): RecursoParticipante | null {
   const rutaNormalizada = ruta.toLowerCase();
+  const esPropiaDelEquipo = RUTAS_PROPIAS_DEL_EQUIPO.some(
+    (propia) =>
+      rutaNormalizada === propia || rutaNormalizada.startsWith(propia + '/'),
+  );
+  if (esPropiaDelEquipo) return null;
   const vista = VISTAS_INDIVIDUALES_SOLO_LECTURA.find(({ patron }) =>
     patron.test(rutaNormalizada),
   );
