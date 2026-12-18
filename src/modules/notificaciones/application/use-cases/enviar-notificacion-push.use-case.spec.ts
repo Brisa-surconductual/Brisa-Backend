@@ -51,13 +51,24 @@ function crearCaso(
   const enviar = jest.fn();
   respuestas.forEach((r) => enviar.mockResolvedValueOnce(r));
   const webPush = { disponible: () => true, enviar };
+  const preferencias = {
+    desactivadas: jest.fn().mockResolvedValue(new Set<string>()),
+  };
   const caso = new EnviarNotificacionPushUseCase(
     envios as never,
     repositorioSuscripciones as never,
     webPush,
     new ConfiguracionPush(),
+    preferencias,
   );
-  return { caso, envios, repositorioSuscripciones, enviar, envio };
+  return {
+    caso,
+    envios,
+    repositorioSuscripciones,
+    enviar,
+    envio,
+    preferencias,
+  };
 }
 
 describe('EnviarNotificacionPushUseCase (RF-94)', () => {
@@ -207,6 +218,21 @@ describe('EnviarNotificacionPushUseCase (RF-94)', () => {
     });
   });
 
+  it('RF-96: con las notificaciones desactivadas queda CANCELADA y no se envía', async () => {
+    const { caso, envios, enviar, preferencias } = crearCaso([]);
+    preferencias.desactivadas.mockResolvedValue(new Set(['u1']));
+    const resultado = await caso.execute(solicitud);
+    expect(resultado).toMatchObject({
+      estado: 'CANCELADA',
+      causa: 'OPT_OUT_ACTIVO',
+    });
+    expect(enviar).not.toHaveBeenCalled();
+    expect(envios.guardarResultado).toHaveBeenCalledWith(
+      'e1',
+      expect.objectContaining({ estado: 'CANCELADA', causa: 'OPT_OUT_ACTIVO' }),
+    );
+  });
+
   it('sin claves VAPID es FALLIDA con PUSH_NO_CONFIGURADO', async () => {
     const { envios, repositorioSuscripciones } = crearCaso([]);
     const sinPush = new EnviarNotificacionPushUseCase(
@@ -214,6 +240,7 @@ describe('EnviarNotificacionPushUseCase (RF-94)', () => {
       repositorioSuscripciones as never,
       { disponible: () => false, enviar: jest.fn() },
       new ConfiguracionPush(),
+      { desactivadas: jest.fn().mockResolvedValue(new Set()) },
     );
     const resultado = await sinPush.execute(solicitud);
     expect(resultado).toMatchObject({

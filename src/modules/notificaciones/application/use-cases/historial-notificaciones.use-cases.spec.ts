@@ -47,6 +47,11 @@ function repositorio(): RepositorioMock {
   };
 }
 
+const sinOptOut = () =>
+  ({
+    desactivadas: jest.fn().mockResolvedValue(new Set<string>()),
+  }) as never;
+
 const codigoDe = async (p: Promise<unknown>) =>
   p.then(
     () => undefined,
@@ -64,9 +69,10 @@ describe('RegistrarNotificacionHistorialUseCase', () => {
     };
     repo.registrar.mockResolvedValue({ creada: false, notificacion: base });
 
-    const r = await new RegistrarNotificacionHistorialUseCase(repo).execute(
-      nueva,
-    );
+    const r = await new RegistrarNotificacionHistorialUseCase(
+      repo,
+      sinOptOut(),
+    ).execute(nueva);
 
     expect(r.creada).toBe(false);
     expect(repo.registrar).toHaveBeenCalledWith(
@@ -77,10 +83,46 @@ describe('RegistrarNotificacionHistorialUseCase', () => {
     );
   });
 
+  it('RF-96: con las notificaciones desactivadas registra NO_ENVIADA con OPT_OUT_ACTIVO', async () => {
+    const repo = repositorio();
+    repo.registrar.mockResolvedValue({ creada: true, notificacion: base });
+    const preferencias = {
+      desactivadas: jest.fn().mockResolvedValue(new Set([base.idUsuario])),
+    };
+    await new RegistrarNotificacionHistorialUseCase(repo, preferencias).execute(
+      { ...base, estadoEntrega: 'GENERADA', causa: null },
+    );
+    expect(repo.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        estadoEntrega: 'NO_ENVIADA',
+        causa: 'OPT_OUT_ACTIVO',
+      }),
+    );
+  });
+
+  it('RF-96: un evento que ya llega NO_ENVIADA conserva su causa aunque la preferencia esté apagada', async () => {
+    const repo = repositorio();
+    repo.registrar.mockResolvedValue({ creada: true, notificacion: base });
+    const optOut = {
+      desactivadas: jest.fn().mockResolvedValue(new Set([base.idUsuario])),
+    };
+    await new RegistrarNotificacionHistorialUseCase(repo, optOut).execute({
+      ...base,
+      estadoEntrega: 'NO_ENVIADA',
+      causa: 'FUERA_DE_FRANJA',
+    });
+    expect(repo.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        estadoEntrega: 'NO_ENVIADA',
+        causa: 'FUERA_DE_FRANJA',
+      }),
+    );
+  });
+
   it('no escribe si la notificación es inválida', async () => {
     const repo = repositorio();
     const codigo = await codigoDe(
-      new RegistrarNotificacionHistorialUseCase(repo).execute({
+      new RegistrarNotificacionHistorialUseCase(repo, sinOptOut()).execute({
         ...base,
         estadoEntrega: 'NO_ENVIADA',
         causa: null,
@@ -236,6 +278,48 @@ describe('RegistrarAvisoNuevoEstudianteUseCase', () => {
       expect(JSON.stringify(e)).not.toContain(estudianteRegistrado);
     }
     expect(enviados[0].idNotificacion).not.toBe(enviados[1].idNotificacion);
+  });
+
+  it('RF-96: el integrante con la preferencia apagada queda NO_ENVIADA con OPT_OUT_ACTIVO y el otro GENERADA', async () => {
+    const repo = repositorio();
+    repo.registrar.mockResolvedValue({ creada: true });
+    const optOut = {
+      desactivadas: jest
+        .fn<Promise<Set<string>>, [string[]]>()
+        .mockImplementation((ids) =>
+          Promise.resolve(new Set(ids.filter((id) => id === 'coord-1'))),
+        ),
+    };
+    const equipo = {
+      listarActivos: jest.fn().mockResolvedValue([
+        { idUsuario: 'admin-1', rol: 'ADMINISTRATIVO' },
+        { idUsuario: 'coord-1', rol: 'COORDINADOR_PSI' },
+      ]),
+    };
+
+    await new RegistrarAvisoNuevoEstudianteUseCase(
+      equipo,
+      new RegistrarNotificacionHistorialUseCase(repo, optOut),
+    ).execute(idEvento);
+
+    const registrados = (
+      repo.registrar.mock.calls as [NuevaNotificacionHistorial][]
+    ).map(([n]) => n);
+    expect(registrados).toHaveLength(2);
+    expect(registrados.find((r) => r.idUsuario === 'admin-1')).toMatchObject({
+      rolDestinatario: 'ADMINISTRATIVO',
+      tipoMensaje: 'NUEVO_ESTUDIANTE',
+      evento: 'REGISTRO_COMPLETADO',
+      estadoEntrega: 'GENERADA',
+      causa: null,
+    });
+    expect(registrados.find((r) => r.idUsuario === 'coord-1')).toMatchObject({
+      rolDestinatario: 'COORDINADOR_PSI',
+      tipoMensaje: 'NUEVO_ESTUDIANTE',
+      evento: 'REGISTRO_COMPLETADO',
+      estadoEntrega: 'NO_ENVIADA',
+      causa: 'OPT_OUT_ACTIVO',
+    });
   });
 
   it('un integrante con error no deja sin aviso a los demás', async () => {
