@@ -1,53 +1,54 @@
-import {Injectable} from '@nestjs/common';
-import { UsuarioRepository } from '../../domain/repositories/user.repository';
+import { Injectable } from '@nestjs/common';
 import { ActualizacionContrasenaDtoRequest } from '../dto/actualizacion-contrasena.dto-request';
 import { ActualizacionContrasenaDtoResponse } from '../dto/actualizacion-contrasena.dto-response';
-import {RecuperacionRepository} from '../../domain/repositories/recuperacion.repository';
-import {PasswordHasher} from '../ports/password-hasher';
-import { Usuario } from '../../domain/entities/usuarios.entity';
+import { RecuperacionRepository } from '../../domain/repositories/recuperacion.repository';
+import { PasswordHasher } from '../ports/password-hasher';
+import { RecoveryCodeHasher } from '../ports/recovery-code-hasher';
+import { EstadoCuenta } from '../../domain/enums/estado-cuenta';
 import { CodigoRecuperacionInvalidoException } from '../../domain/exeption/codigo-recuperacion-invaliado.exeption';
-import { UsuarioNoEncontradoException } from '../../domain/exeption/usuario-no-encontrado.exception';
 
 @Injectable()
 export class ActualizarContrasenaUseCase {
-    constructor(
-        private readonly usuarioRepository: UsuarioRepository,
-        private readonly recuperacionRepository: RecuperacionRepository,
-        private readonly passwordHasher: PasswordHasher
-    ) {}
-    
-    async execute(dto: ActualizacionContrasenaDtoRequest): Promise<ActualizacionContrasenaDtoResponse> {
+  constructor(
+    private readonly recuperacionRepository: RecuperacionRepository,
+    private readonly passwordHasher: PasswordHasher,
+    private readonly recoveryCodeHasher: RecoveryCodeHasher,
+  ) {}
 
+  async execute(
+    dto: ActualizacionContrasenaDtoRequest,
+  ): Promise<ActualizacionContrasenaDtoResponse> {
+    const restablecida =
+      await this.recuperacionRepository.ejecutarRestablecimiento(
+        dto.correoElectronico.trim().toLowerCase(),
+        async (tx) => {
+          const solicitud = tx.solicitud;
+          if (
+            tx.estadoCuenta !== EstadoCuenta.ACTIVA ||
+            !solicitud?.esValida(tx.ahora)
+          ) {
+            return false;
+          }
 
-        const solicitud = await this.recuperacionRepository.buscarPorCodigo(dto.codigo);
+          if (
+            !(await this.recoveryCodeHasher.compare(
+              dto.codigo,
+              solicitud.codigoHash,
+            ))
+          ) {
+            await tx.registrarFallo(solicitud);
+            return false;
+          }
 
-        if (!solicitud) {
-            throw new CodigoRecuperacionInvalidoException();
-        }
+          const hash = await this.passwordHasher.hash(dto.nuevaContrasena);
+          await tx.guardarRestablecimiento(solicitud, hash);
+          return true;
+        },
+      );
 
-        if (!solicitud.esValida()) {
-            throw new CodigoRecuperacionInvalidoException();
-        }
+    // El rechazo se lanza después del commit para conservar el intento fallido.
+    if (!restablecida) throw new CodigoRecuperacionInvalidoException();
 
-        const usuario = await this.usuarioRepository.buscarPorId(
-            solicitud.idUsuario,
-        );
-
-        if (!usuario) {
-            throw new UsuarioNoEncontradoException();
-        }
-
-        const hash = await this.passwordHasher.hash(dto.nuevaContrasena);
-
-        const usuarioActualizado = Usuario.actualizarContrasena(usuario, hash);
-
-        await this.usuarioRepository.actualizar(usuarioActualizado);
-
-        await this.recuperacionRepository.actualizar(
-            solicitud.marcarComoUsada(),
-        );
-
-        return ActualizacionContrasenaDtoResponse.crear();
-
-    }
+    return ActualizacionContrasenaDtoResponse.crear();
+  }
 }
