@@ -1,17 +1,29 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, Res, UseGuards, } from '@nestjs/common';
-import type { Request, Response } from "express";
-import { CreacionUsuarioUseCase } from "../../application/use-cases/creacion-usuario.use-case";
-import { CreacionUsuarioDtoRequest } from "../../application/dto/creacion-usuario.dto-request";
-import { CreacionUsuarioDtoResponse } from "../../application/dto/creacion-usuario.dto-response";
-import { SolicitarRecuperacionDtoRequest } from "../../application/dto/solicitar-recuperacion.dto-request";
-import { SolicitarRecuperacionDtoResponse } from "../../application/dto/solicitar-recuperacion.dto-response";
-import { RecuperacionUseCase } from "../../application/use-cases/recuperacion-contrasena.use-case";
-import { ActualizarContrasenaUseCase } from "../../application/use-cases/actualizar-contraseña.use-case";
-import { ActualizacionContrasenaDtoRequest } from "../../application/dto/actualizacion-contrasena.dto-request";
-import { ActualizacionContrasenaDtoResponse } from "../../application/dto/actualizacion-contrasena.dto-response";
-import { CreacionUsuarioAdminDtoResponse } from "../../application/dto/crear-administrativo.dto-response";
-import { CreacionUsuarioAdminDtoRequest } from "../../application/dto/crear-administrativo.dto-request";
-import { CreacionAdministradorUseCase } from "../../application/use-cases/creacion-adimistrador.use-case";
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { CreacionUsuarioUseCase } from '../../application/use-cases/creacion-usuario.use-case';
+import { CreacionUsuarioDtoRequest } from '../../application/dto/creacion-usuario.dto-request';
+import { CreacionUsuarioDtoResponse } from '../../application/dto/creacion-usuario.dto-response';
+import { SolicitarRecuperacionDtoRequest } from '../../application/dto/solicitar-recuperacion.dto-request';
+import { SolicitarRecuperacionDtoResponse } from '../../application/dto/solicitar-recuperacion.dto-response';
+import { RecuperacionUseCase } from '../../application/use-cases/recuperacion-contrasena.use-case';
+import { ActualizarContrasenaUseCase } from '../../application/use-cases/actualizar-contraseña.use-case';
+import { ActualizacionContrasenaDtoRequest } from '../../application/dto/actualizacion-contrasena.dto-request';
+import { ActualizacionContrasenaDtoResponse } from '../../application/dto/actualizacion-contrasena.dto-response';
+import { CreacionUsuarioAdminDtoResponse } from '../../application/dto/crear-administrativo.dto-response';
+import { CreacionUsuarioAdminDtoRequest } from '../../application/dto/crear-administrativo.dto-request';
+import { CreacionAdministradorUseCase } from '../../application/use-cases/creacion-adimistrador.use-case';
 import { SessionCookieConfig } from '../../application/ports/session-cookie-config';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
 import { Rol } from '../../domain/enums/rol.enum';
@@ -22,9 +34,9 @@ import { SessionScopeGuard } from '../guards/session-scope.guard';
 import { Roles } from '../../../../shared/presentation/decorators/roles.decorator';
 import { RolesGuard } from '../../../../shared/presentation/guards/role-guard';
 import { BuscarUsuariosUseCase } from '../../application/use-cases/buscar-usuario.use-case';
-import {BuscarUsuariosQueryDto} from "../../application/dto/utils/buscador-usuario.dto-request";
-import {ObtenerContenidoVigenteUseCase} from "../../application/use-cases/obtener-contenido-vigente.use-case";
-import {InformacionConsentimientoVigenteDtoResponse} from "../../application/dto/informacion-consentimiento-vigente.dto-response"
+import { BuscarUsuariosQueryDto } from '../../application/dto/utils/buscador-usuario.dto-request';
+import { ObtenerContenidoVigenteUseCase } from '../../application/use-cases/obtener-contenido-vigente.use-case';
+import { InformacionConsentimientoVigenteDtoResponse } from '../../application/dto/informacion-consentimiento-vigente.dto-response';
 
 @Controller('/usuarios')
 export class UsuariosController {
@@ -76,7 +88,8 @@ export class UsuariosController {
   }
 
   @Post('/envio-codigo-recuperacion')
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header('Cache-Control', 'no-store')
   async solicitarRecuperacion(
     @Body() dto: SolicitarRecuperacionDtoRequest,
     @Req() req: Request,
