@@ -1,7 +1,7 @@
-export enum EstadoCuenta{
+export enum EstadoCuenta {
+  ACTIVA = 'ACTIVA',
 
-    ACTIVA="ACTIVA",
-
-    BLOQUEADA="BLOQUEADA"
-
+  BLOQUEADA = 'BLOQUEADA',
+  INACTIVA = 'INACTIVA',
+  PENDIENTE_ACTIVACION = 'PENDIENTE_ACTIVACION',
 }

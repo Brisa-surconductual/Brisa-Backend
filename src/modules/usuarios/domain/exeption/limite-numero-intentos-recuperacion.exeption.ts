@@ -1,6 +1,12 @@
-export class LimiteNumeroIntentosRecuperacionException extends Error{
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
-    constructor(){
-        super("Numero máximo de intentos de recuperación alcanzado. Por favor, intente nuevamente más tarde.");
-    }
+export class LimiteNumeroIntentosRecuperacionException extends ExcepcionDominio {
+  readonly tipo = 'LIMITE_EXCEDIDO' as const;
+
+  constructor() {
+    super(
+      'Número máximo de solicitudes de recuperación alcanzado. Intenta nuevamente más tarde.',
+      'LIMITE_SOLICITUDES_RECUPERACION',
+    );
+  }
 }
