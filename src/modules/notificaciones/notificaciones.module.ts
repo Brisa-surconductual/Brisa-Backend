@@ -10,6 +10,15 @@ import {
   VerificarSuscripcionPushUseCase,
 } from './application/use-cases/gestionar-suscripciones-push.use-case';
 import { ProcesarEnviosPendientesUseCase } from './application/use-cases/procesar-envios-pendientes.use-case';
+import { ActualizarEstadoNotificacionUseCase } from './application/use-cases/actualizar-estado-notificacion.use-case';
+import { ConsultarHistorialPropioUseCase } from './application/use-cases/consultar-historial-propio.use-case';
+import { MarcarNotificacionLeidaUseCase } from './application/use-cases/marcar-notificacion-leida.use-case';
+import { RegistrarAvisoNuevoEstudianteUseCase } from './application/use-cases/registrar-aviso-nuevo-estudiante.use-case';
+import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/registrar-notificacion-historial.use-case';
+import { HistorialNotificacionesRepository } from './domain/repositories/historial-notificaciones.repository';
+import { AvisoNuevoEstudianteListener } from './infrastructure/messaging/aviso-nuevo-estudiante.listener';
+import { PrismaHistorialNotificacionesRepository } from './infrastructure/persistence/prisma-historial-notificaciones.repository';
+import { HistorialNotificacionesController } from './presentation/controllers/historial-notificaciones.controller';
 import { WebPushPort } from './domain/ports/web-push.port';
 import { EnviosPushRepository } from './domain/repositories/envios-push.repository';
 import { SuscripcionesPushRepository } from './domain/repositories/suscripciones-push.repository';
@@ -21,7 +30,7 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
 
 @Module({
   imports: [PrismaModule, UsersModule],
-  controllers: [SuscripcionesPushController],
+  controllers: [SuscripcionesPushController, HistorialNotificacionesController],
   providers: [
     RolesGuard,
     ConfiguracionPush,
@@ -30,6 +39,16 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     VerificarSuscripcionPushUseCase,
     EnviarNotificacionPushUseCase,
     ProcesarEnviosPendientesUseCase,
+    RegistrarNotificacionHistorialUseCase,
+    ActualizarEstadoNotificacionUseCase,
+    MarcarNotificacionLeidaUseCase,
+    ConsultarHistorialPropioUseCase,
+    RegistrarAvisoNuevoEstudianteUseCase,
+    AvisoNuevoEstudianteListener,
+    {
+      provide: HistorialNotificacionesRepository,
+      useClass: PrismaHistorialNotificacionesRepository,
+    },
     ProcesarEnviosPushCron,
     { provide: WebPushPort, useClass: WebPushAdapter },
     {
@@ -39,6 +58,10 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     { provide: EnviosPushRepository, useClass: PrismaEnviosPushRepository },
   ],
   // Los módulos de generación (RF-91 a RF-93, RF-158...) invocarán este caso de uso.
-  exports: [EnviarNotificacionPushUseCase],
+  exports: [
+    EnviarNotificacionPushUseCase,
+    RegistrarNotificacionHistorialUseCase,
+    ActualizarEstadoNotificacionUseCase,
+  ],
 })
 export class NotificacionesModule {}
