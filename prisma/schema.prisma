@@ -143,6 +143,7 @@ model usuarios {
   sugerencias_registro                                                              sugerencias_registro?
   configuracion_terminos                                                            configuracion_terminos[]
   envios_push                                                                       envios_push[]
+  historial                                                                         historial[]
   mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
   mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
   parametros_notificacion                                                           parametros_notificacion[]
@@ -2065,6 +2066,7 @@ model mensajes_notificacion {
   creado_por                                               String                 @db.Uuid
   actualizado_en                                           DateTime               @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
   actualizado_por                                          String                 @db.Uuid
+  historial                                                historial[]
   usuarios_mensajes_notificacion_actualizado_porTousuarios usuarios               @relation("mensajes_notificacion_actualizado_porTousuarios", fields: [actualizado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_actualizado_por")
   usuarios_mensajes_notificacion_creado_porTousuarios      usuarios               @relation("mensajes_notificacion_creado_porTousuarios", fields: [creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_creado_por")
 
@@ -2130,6 +2132,47 @@ model evaluaciones_craving {
   id_registro_origen String @id @db.Uuid
 
   @@schema("seguimiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model catalogo_evento {
+  evento       String                   @id @db.VarChar(40)
+  tipo         tipo_notificacion_enum
+  destinatario destinatario_evento_enum
+  descripcion  String
+  historial    historial[]
+
+  @@unique([evento, tipo], map: "uq_catalogo_evento_evento_tipo")
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model historial {
+  id_notificacion       String                  @id @db.Uuid
+  id_usuario            String                  @db.Uuid
+  rol_destinatario      rol_enum
+  tipo_mensaje          tipo_notificacion_enum
+  id_mensaje            String?                 @db.Uuid
+  texto                 String
+  evento                String                  @db.VarChar(40)
+  id_evento             String                  @db.VarChar(64)
+  destino               String?                 @db.VarChar(20)
+  canal                 canal_notificacion_enum @default(WEB_PUSH)
+  estado_entrega        estado_entrega_enum     @default(GENERADA)
+  causa                 String?                 @db.VarChar(60)
+  creado_en             DateTime                @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  entregado_en          DateTime?               @db.Timestamptz(6)
+  tipo_interaccion      String?                 @db.VarChar(30)
+  interaccion_en        DateTime?               @db.Timestamptz(6)
+  leida_en              DateTime?               @db.Timestamptz(6)
+  catalogo_evento       catalogo_evento         @relation(fields: [evento, tipo_mensaje], references: [evento, tipo], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_evento_tipo")
+  mensajes_notificacion mensajes_notificacion?  @relation(fields: [id_mensaje], references: [id_mensaje], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_mensaje")
+  usuarios              usuarios                @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_historial_usuario")
+
+  @@unique([id_usuario, evento, id_evento], map: "uq_historial_usuario_evento")
+  @@index([creado_en], map: "ix_historial_fecha")
+  @@index([id_usuario, creado_en(sort: Desc)], map: "ix_historial_usuario_fecha")
+  @@schema("notificaciones")
 }
 
 enum estado_aplicacion_enum {
@@ -2786,6 +2829,43 @@ enum tipo_mensaje_enum {
   ACOMPANAMIENTO_EMOCIONAL
   RACHA_EN_PAUSA
   CELEBRACION_LOGRO
+
+  @@schema("notificaciones")
+}
+
+enum canal_notificacion_enum {
+  WEB_PUSH
+
+  @@schema("notificaciones")
+}
+
+enum destinatario_evento_enum {
+  ESTUDIANTE
+  EQUIPO_PSICOLOGIA
+
+  @@schema("notificaciones")
+}
+
+enum estado_entrega_enum {
+  GENERADA
+  PENDIENTE
+  ENTREGADA
+  FALLIDA
+  EXPIRADA
+  NO_ENVIADA
+  CANCELADA
+
+  @@schema("notificaciones")
+}
+
+enum tipo_notificacion_enum {
+  RECORDATORIO_USO
+  PREVENCION_RECAIDA
+  MOTIVACIONAL
+  ACOMPANAMIENTO_EMOCIONAL
+  RACHA_EN_PAUSA
+  CELEBRACION_LOGRO
+  NUEVO_ESTUDIANTE
 
   @@schema("notificaciones")
 }
