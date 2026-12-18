@@ -7,7 +7,7 @@ import { SessionTokenHasher } from '../../../src/modules/usuarios/application/po
 export async function crearActorConSesion(
   app: INestApplication,
   prisma: PrismaService,
-  rol: 'ADMINISTRATIVO' | 'ESTUDIANTE',
+  rol: 'ADMINISTRATIVO' | 'COORDINADOR_PSI' | 'ESTUDIANTE',
   referencia: string,
 ) {
   const id = randomUUID();
