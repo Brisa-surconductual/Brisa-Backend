@@ -100,6 +100,7 @@ export class UsuariosController {
 
   @Post('/actualizar-contrasena')
   @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   async actualizarContrasena(
     @Body() dto: ActualizacionContrasenaDtoRequest,
   ): Promise<ActualizacionContrasenaDtoResponse> {

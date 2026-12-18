@@ -1,7 +1,7 @@
 import { SolicitudRecuperacion } from '../../domain/entities/solicitud-recuperacion.entity';
 import { EstadoCodigo } from '../../domain/enums/estado-codigo-enum';
 import { CorreoElectronico } from '../../domain/value-objects/correo_electronico.vo';
-import type { $Enums, Prisma } from '@prisma/client';
+import type { $Enums } from '@prisma/client';
 
 export class SolicitudRecuperacionMapper {
   static toDomain(solicitud: {
@@ -13,6 +13,7 @@ export class SolicitudRecuperacionMapper {
     fecha_solicitud: Date;
     fecha_expiracion: Date | null;
     estado_codigo: $Enums.estado_codigo_enum | null;
+    intentos_fallidos: number;
   }): SolicitudRecuperacion {
     if (
       !solicitud.id_usuario ||
@@ -34,21 +35,7 @@ export class SolicitudRecuperacionMapper {
       solicitud.fecha_solicitud,
       solicitud.fecha_expiracion,
       solicitud.estado_codigo as unknown as EstadoCodigo,
+      solicitud.intentos_fallidos,
     );
-  }
-
-  static toPrisma(
-    solicitudRecuperacion: SolicitudRecuperacion,
-  ): Prisma.solicitudes_recuperacionUncheckedCreateInput {
-    return {
-      id_solicitud: solicitudRecuperacion.idSolicitudRecuperacion,
-      correo_electronico: solicitudRecuperacion.correoElectronico.getValue(),
-      id_usuario: solicitudRecuperacion.idUsuario,
-      direccion_ip: solicitudRecuperacion.direccionIp,
-      codigo_hash: solicitudRecuperacion.codigoHash,
-      fecha_solicitud: solicitudRecuperacion.fechaSolicitud,
-      fecha_expiracion: solicitudRecuperacion.fechaExpiracion,
-      estado_codigo: solicitudRecuperacion.estadoCodigo,
-    };
   }
 }

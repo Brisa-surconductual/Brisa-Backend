@@ -1,45 +1,101 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'prisma/prisma.service';
-import { SolicitudRecuperacion } from '../../domain/entities/solicitud-recuperacion.entity';
+import { MAX_INTENTOS_FALLIDOS_RECUPERACION } from '../../domain/entities/solicitud-recuperacion.entity';
 import { SolicitudRecuperacionMapper } from '../mappers/solicitud-recuperacion.mapper';
 import { EstadoCodigo } from '../../domain/enums/estado-codigo-enum';
 import { RecuperacionRepository } from '../../domain/repositories/recuperacion.repository';
 import type { SolicitudRecuperacionTransaccion } from '../../domain/repositories/solicitud-recuperacion-transaccion';
+import type { RestablecimientoRecuperacionTransaccion } from '../../domain/repositories/restablecimiento-recuperacion-transaccion';
 import type { EstadoCuenta } from '../../domain/enums/estado-cuenta';
 import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 import { FalloOperacionUsuarioException } from '../../application/ports/errores-operacion-usuarios';
-import { RecoveryCodeHasher } from '../../application/ports/recovery-code-hasher';
+
+// Las solicitudes concurrentes esperan el candado por correo y, al restablecer,
+// la transacción incluye el cálculo del hash de la nueva contraseña.
+const OPCIONES_TRANSACCION_RECUPERACION = {
+  maxWait: 10_000,
+  timeout: 20_000,
+};
 
 @Injectable()
 export class PrismaSolicitudRecuperacionRepository implements RecuperacionRepository {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly recoveryCodeHasher: RecoveryCodeHasher,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async actualizar(solicitud: SolicitudRecuperacion): Promise<void> {
-    await this.prisma.solicitudes_recuperacion.update({
-      where: {
-        id_solicitud: solicitud.idSolicitudRecuperacion,
-      },
-      data: SolicitudRecuperacionMapper.toPrisma(solicitud),
-    });
-  }
+  async ejecutarRestablecimiento(
+    correo: string,
+    ejecutar: (tx: RestablecimientoRecuperacionTransaccion) => Promise<boolean>,
+  ): Promise<boolean> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // El mismo candado que la emisión impide consumir un código reemplazado.
+        await tx.$queryRaw`SELECT true AS bloqueado FROM pg_advisory_xact_lock(hashtextextended('rf07:' || ${correo}, 0))`;
+        const [cuenta] = await tx.$queryRaw<
+          { idUsuario: string; estado: EstadoCuenta }[]
+        >`
+          SELECT id_usuario AS "idUsuario", estado_cuenta::text AS estado
+          FROM usuario.usuarios WHERE lower(btrim(correo_electronico)) = ${correo}
+          ORDER BY fecha_registro, id_usuario LIMIT 1 FOR UPDATE`;
+        if (!cuenta) return false;
 
-  async buscarPorCodigo(codigo: string): Promise<SolicitudRecuperacion | null> {
-    const codigoHash = await this.recoveryCodeHasher.hash(codigo.toString());
+        const [fila] = await tx.$queryRaw<
+          Parameters<typeof SolicitudRecuperacionMapper.toDomain>[0][]
+        >`
+          SELECT id_solicitud, correo_electronico, id_usuario, direccion_ip,
+                 codigo_hash, fecha_solicitud, fecha_expiracion,
+                 estado_codigo::text AS estado_codigo, intentos_fallidos
+          FROM usuario.solicitudes_recuperacion
+          WHERE lower(btrim(correo_electronico)) = ${correo}
+            AND id_usuario = ${cuenta.idUsuario}::uuid
+            AND estado_codigo = 'ACTIVO' AND codigo_hash IS NOT NULL
+            AND fecha_expiracion IS NOT NULL
+          FOR UPDATE`;
+        const [reloj] = await tx.$queryRaw<{ ahora: Date }[]>`
+          SELECT clock_timestamp() AS ahora`;
 
-    const solicitud = await this.prisma.solicitudes_recuperacion.findFirst({
-      where: {
-        codigo_hash: codigoHash,
-        estado_codigo: EstadoCodigo.ACTIVO,
-        fecha_expiracion: {
-          gt: new Date(),
-        },
-      },
-    });
-
-    return solicitud ? SolicitudRecuperacionMapper.toDomain(solicitud) : null;
+        return ejecutar({
+          ahora: reloj.ahora,
+          estadoCuenta: cuenta.estado,
+          solicitud: fila ? SolicitudRecuperacionMapper.toDomain(fila) : null,
+          registrarFallo: async (solicitud) => {
+            const actualizadas = await tx.$executeRaw`
+              UPDATE usuario.solicitudes_recuperacion
+              SET intentos_fallidos = intentos_fallidos + 1,
+                  estado_codigo = CASE
+                    WHEN intentos_fallidos + 1 >= ${MAX_INTENTOS_FALLIDOS_RECUPERACION}
+                    THEN 'EXPIRADO'::usuario.estado_codigo_enum
+                    ELSE estado_codigo END
+              WHERE id_solicitud = ${solicitud.idSolicitudRecuperacion}::uuid
+                AND estado_codigo = 'ACTIVO'
+                AND intentos_fallidos < ${MAX_INTENTOS_FALLIDOS_RECUPERACION}`;
+            if (actualizadas !== 1)
+              throw new Error('No se pudo registrar el fallo de recuperación.');
+          },
+          guardarRestablecimiento: async (solicitud, contrasenaHash) => {
+            const usuarios = await tx.$executeRaw`
+              UPDATE usuario.usuarios
+              SET contrasena_hash = ${contrasenaHash}, fecha_actualizacion = clock_timestamp()
+              WHERE id_usuario = ${solicitud.idUsuario}::uuid AND estado_cuenta = 'ACTIVA'`;
+            if (usuarios !== 1)
+              throw new Error('No se pudo actualizar la credencial.');
+            const codigos = await tx.$executeRaw`
+              UPDATE usuario.solicitudes_recuperacion
+              SET estado_codigo = 'USADO'
+              WHERE id_solicitud = ${solicitud.idSolicitudRecuperacion}::uuid
+                AND estado_codigo = 'ACTIVO'`;
+            if (codigos !== 1)
+              throw new Error('No se pudo consumir el código de recuperación.');
+          },
+        });
+      }, OPCIONES_TRANSACCION_RECUPERACION);
+    } catch (cause) {
+      if (cause instanceof ExcepcionDominio) throw cause;
+      throw new FalloOperacionUsuarioException(
+        'FALLO_INTERNO',
+        'No fue posible actualizar la contraseña en este momento. Intente nuevamente más tarde.',
+        'RESTABLECIMIENTO_NO_DISPONIBLE',
+        cause,
+      );
+    }
   }
 
   async ejecutarSolicitud<T>(
@@ -94,7 +150,7 @@ export class PrismaSolicitudRecuperacionRepository implements RecuperacionReposi
             return insertadas === 1;
           },
         });
-      });
+      }, OPCIONES_TRANSACCION_RECUPERACION);
     } catch (cause) {
       if (cause instanceof ExcepcionDominio) throw cause;
       throw new FalloOperacionUsuarioException(
