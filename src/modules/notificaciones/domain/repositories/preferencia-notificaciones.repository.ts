@@ -29,7 +29,4 @@ export abstract class PreferenciaNotificacionesRepository {
     idUsuario: string,
     activas: boolean,
   ): Promise<ResultadoCambioPreferencia>;
-
-  /** De los usuarios dados, los que tienen las notificaciones desactivadas. */
-  abstract desactivadas(idsUsuario: string[]): Promise<Set<string>>;
 }

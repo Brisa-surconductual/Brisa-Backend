@@ -59,7 +59,7 @@ function crearCaso(
     repositorioSuscripciones as never,
     webPush,
     new ConfiguracionPush(),
-    preferencias as never,
+    preferencias,
   );
   return {
     caso,
@@ -240,7 +240,7 @@ describe('EnviarNotificacionPushUseCase (RF-94)', () => {
       repositorioSuscripciones as never,
       { disponible: () => false, enviar: jest.fn() },
       new ConfiguracionPush(),
-      { desactivadas: jest.fn().mockResolvedValue(new Set()) } as never,
+      { desactivadas: jest.fn().mockResolvedValue(new Set()) },
     );
     const resultado = await sinPush.execute(solicitud);
     expect(resultado).toMatchObject({

@@ -5,6 +5,7 @@ import type {
   ResultadoCambioPreferencia,
 } from '../../domain/entities/preferencia-notificaciones.entity';
 import { CAUSA_OPT_OUT_ACTIVO } from '../../domain/enums/causa-notificacion.enum';
+import { OptOutNotificacionesRepository } from '../../domain/repositories/opt-out-notificaciones.repository';
 import {
   PersistenciaPreferenciaNoDisponibleException,
   PreferenciaNotificacionesRepository,
@@ -16,7 +17,9 @@ interface FilaPreferencia {
 }
 
 @Injectable()
-export class PrismaPreferenciaNotificacionesRepository implements PreferenciaNotificacionesRepository {
+export class PrismaPreferenciaNotificacionesRepository
+  implements PreferenciaNotificacionesRepository, OptOutNotificacionesRepository
+{
   constructor(private readonly prisma: PrismaService) {}
 
   async obtener(idUsuario: string): Promise<PreferenciaNotificaciones> {

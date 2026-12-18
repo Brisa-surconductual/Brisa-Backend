@@ -17,6 +17,7 @@ import { ConsultarHistorialPropioUseCase } from './application/use-cases/consult
 import { MarcarNotificacionLeidaUseCase } from './application/use-cases/marcar-notificacion-leida.use-case';
 import { RegistrarAvisoNuevoEstudianteUseCase } from './application/use-cases/registrar-aviso-nuevo-estudiante.use-case';
 import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/registrar-notificacion-historial.use-case';
+import { OptOutNotificacionesRepository } from './domain/repositories/opt-out-notificaciones.repository';
 import { PreferenciaNotificacionesRepository } from './domain/repositories/preferencia-notificaciones.repository';
 import { PrismaPreferenciaNotificacionesRepository } from './infrastructure/persistence/prisma-preferencia-notificaciones.repository';
 import { PreferenciaNotificacionesController } from './presentation/controllers/preferencia-notificaciones.controller';
@@ -59,6 +60,10 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     {
       provide: PreferenciaNotificacionesRepository,
       useClass: PrismaPreferenciaNotificacionesRepository,
+    },
+    {
+      provide: OptOutNotificacionesRepository,
+      useExisting: PreferenciaNotificacionesRepository,
     },
     {
       provide: HistorialNotificacionesRepository,

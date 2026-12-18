@@ -6,7 +6,7 @@ import type {
 import { CAUSA_OPT_OUT_ACTIVO } from '../../domain/enums/causa-notificacion.enum';
 import { validarNuevaNotificacion } from '../../domain/policies/historial-notificacion.policy';
 import { HistorialNotificacionesRepository } from '../../domain/repositories/historial-notificaciones.repository';
-import { PreferenciaNotificacionesRepository } from '../../domain/repositories/preferencia-notificaciones.repository';
+import { OptOutNotificacionesRepository } from '../../domain/repositories/opt-out-notificaciones.repository';
 
 /**
  * RF-95: deja constancia de una notificación generada, enviada o descartada
@@ -20,14 +20,14 @@ import { PreferenciaNotificacionesRepository } from '../../domain/repositories/p
 export class RegistrarNotificacionHistorialUseCase {
   constructor(
     private readonly historial: HistorialNotificacionesRepository,
-    private readonly preferencias: PreferenciaNotificacionesRepository,
+    private readonly optOut: OptOutNotificacionesRepository,
   ) {}
 
   async execute(
     nueva: NuevaNotificacionHistorial,
   ): Promise<{ creada: boolean; notificacion: NotificacionHistorial }> {
     validarNuevaNotificacion(nueva);
-    const apagadas = await this.preferencias.desactivadas([nueva.idUsuario]);
+    const apagadas = await this.optOut.desactivadas([nueva.idUsuario]);
     const descartada = apagadas.has(nueva.idUsuario);
     return this.historial.registrar({
       ...nueva,
