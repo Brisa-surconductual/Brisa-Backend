@@ -1,10 +1,14 @@
-import {SolicitudRecuperacion} from "../entities/solicitud-recuperacion.entity";
+import { SolicitudRecuperacion } from '../entities/solicitud-recuperacion.entity';
+import type { SolicitudRecuperacionTransaccion } from './solicitud-recuperacion-transaccion';
 
-export abstract class RecuperacionRepository{
-    
-    abstract actualizar(solicitud: SolicitudRecuperacion): Promise<void>;
-    abstract buscarPorCodigo(codigo: string): Promise<SolicitudRecuperacion | null>;
-    abstract buscarIdUsuarioPorCorreo(correo: string): Promise<string | null>;
-    abstract crear(solicitud: SolicitudRecuperacion): Promise<void>;
-    abstract expirarCodigosVencidos(): Promise<number>;
+export abstract class RecuperacionRepository {
+  abstract actualizar(solicitud: SolicitudRecuperacion): Promise<void>;
+  abstract buscarPorCodigo(
+    codigo: string,
+  ): Promise<SolicitudRecuperacion | null>;
+  abstract ejecutarSolicitud<T>(
+    correo: string,
+    ejecutar: (tx: SolicitudRecuperacionTransaccion) => Promise<T>,
+  ): Promise<T>;
+  abstract expirarCodigosVencidos(): Promise<number>;
 }

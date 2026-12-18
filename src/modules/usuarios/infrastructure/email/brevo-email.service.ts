@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { EmailService } from '../../application/ports/email';
+import {
+  EmailService,
+  type MotivoRecuperacionNoDisponible,
+} from '../../application/ports/email';
 import { TemplateEngine } from './templete-engine';
 
 @Injectable()
@@ -29,6 +32,20 @@ export class BrevoEmailService implements EmailService {
       minutos: '15',
     });
 
+    await this.enviarHtml(correo, html);
+  }
+
+  async enviarRecuperacionNoDisponible(
+    correo: string,
+    estado: MotivoRecuperacionNoDisponible,
+  ): Promise<void> {
+    await this.enviarHtml(
+      correo,
+      await TemplateEngine.renderRecuperacionNoDisponible(estado),
+    );
+  }
+
+  private async enviarHtml(correo: string, html: string): Promise<void> {
     let response: Response;
     try {
       response = await fetch('https://api.brevo.com/v3/smtp/email', {
