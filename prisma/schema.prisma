@@ -94,6 +94,7 @@ model solicitudes_recuperacion {
   fecha_solicitud    DateTime            @default(now()) @db.Timestamptz(6)
   fecha_expiracion   DateTime?           @db.Timestamptz(6)
   estado_codigo      estado_codigo_enum? @default(ACTIVO)
+  intentos_fallidos  Int                 @default(0)
   usuarios           usuarios?           @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction, map: "fk_recuperacion_usuario")
 
   @@index([estado_codigo], map: "ix_recuperacion_estado")
