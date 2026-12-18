@@ -12,7 +12,7 @@ import type {
   SolicitudEnvioPush,
 } from '../../domain/push.types';
 import { EnviosPushRepository } from '../../domain/repositories/envios-push.repository';
-import { PreferenciaNotificacionesRepository } from '../../domain/repositories/preferencia-notificaciones.repository';
+import { OptOutNotificacionesRepository } from '../../domain/repositories/opt-out-notificaciones.repository';
 import { SuscripcionesPushRepository } from '../../domain/repositories/suscripciones-push.repository';
 import { ConfiguracionPush } from '../ports/configuracion-push';
 
@@ -36,7 +36,7 @@ export class EnviarNotificacionPushUseCase {
     private readonly suscripciones: SuscripcionesPushRepository,
     private readonly webPush: WebPushPort,
     private readonly configuracion: ConfiguracionPush,
-    private readonly preferencias: PreferenciaNotificacionesRepository,
+    private readonly optOut: OptOutNotificacionesRepository,
   ) {}
 
   async execute(solicitud: SolicitudEnvioPush): Promise<ResultadoEnvioPush> {
@@ -106,7 +106,7 @@ export class EnviarNotificacionPushUseCase {
       return final('EXPIRADA', 'TTL_EXPIRADO_EN_REINTENTO');
     }
     // RF-96: con las notificaciones desactivadas no sale nada, tampoco en reintentos.
-    const apagadas = await this.preferencias.desactivadas([envio.idUsuario]);
+    const apagadas = await this.optOut.desactivadas([envio.idUsuario]);
     if (apagadas.has(envio.idUsuario)) {
       return final('CANCELADA', CAUSA_OPT_OUT_ACTIVO);
     }

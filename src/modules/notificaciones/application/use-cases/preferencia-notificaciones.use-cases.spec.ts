@@ -8,7 +8,6 @@ function repositorio() {
   return {
     obtener: jest.fn(),
     cambiar: jest.fn(),
-    desactivadas: jest.fn(),
   } satisfies Record<keyof PreferenciaNotificacionesRepository, jest.Mock>;
 }
 
