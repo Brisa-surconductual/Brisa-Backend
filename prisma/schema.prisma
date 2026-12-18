@@ -147,6 +147,8 @@ model usuarios {
   mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
   mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
   parametros_notificacion                                                           parametros_notificacion[]
+  preferencias_historial                                                            preferencias_historial[]
+  preferencias_usuario                                                              preferencias_usuario?
   suscripciones_push                                                                suscripciones_push[]
   actividad_entrada_chat                                                            actividad_entrada_chat?
   adherencia_global                                                                 adherencia_global[]
@@ -2175,6 +2177,28 @@ model historial {
   @@schema("notificaciones")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model preferencias_historial {
+  id_cambio   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario  String   @db.Uuid
+  activas     Boolean
+  canceladas  Int      @default(0)
+  cambiado_en DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  usuarios    usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_preferencias_historial_usuario")
+
+  @@index([id_usuario, cambiado_en(sort: Desc)], map: "ix_preferencias_historial_usuario_fecha")
+  @@schema("notificaciones")
+}
+
+model preferencias_usuario {
+  id_usuario     String   @id @db.Uuid
+  activas        Boolean
+  actualizado_en DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  usuarios       usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_preferencias_usuario_usuario")
+
+  @@schema("notificaciones")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
@@ -2802,6 +2826,7 @@ enum estado_envio_push_enum {
   ENTREGADA
   FALLIDA
   EXPIRADA
+  CANCELADA
 
   @@schema("notificaciones")
 }
