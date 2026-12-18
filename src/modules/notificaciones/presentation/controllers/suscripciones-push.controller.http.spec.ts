@@ -40,6 +40,7 @@ describe('Suscripciones push (RF-94)', () => {
   const verificar = jest.fn();
   const enviar = jest.fn();
   let rutaPrueba = false;
+  let rolSesion: Rol = Rol.ESTUDIANTE;
 
   const post = (sufijo: string, rol = 'estudiante') =>
     request(app.getHttpServer())
@@ -83,7 +84,7 @@ describe('Suscripciones push (RF-94)', () => {
           provide: UsuarioRepository,
           useValue: {
             buscarPorId: () => ({
-              rol: Rol.ESTUDIANTE,
+              rol: rolSesion,
               estadoCuenta: EstadoCuenta.ACTIVA,
             }),
           },
@@ -123,6 +124,7 @@ describe('Suscripciones push (RF-94)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     rutaPrueba = false;
+    rolSesion = Rol.ESTUDIANTE;
     guardar.mockResolvedValue(undefined);
     eliminarDeUsuario.mockResolvedValue(undefined);
     verificar.mockResolvedValue(true);
@@ -213,5 +215,41 @@ describe('Suscripciones push (RF-94)', () => {
     expect(enviar).toHaveBeenCalledWith(
       expect.objectContaining({ idUsuario: estudiante, ttlSegundos: 300 }),
     );
+  });
+
+  it.each([Rol.ESTUDIANTE, Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI])(
+    'RF-94: %s registra, verifica y da de baja su dispositivo',
+    async (rol) => {
+      rolSesion = rol;
+      await post('/suscripciones').send(cuerpoValido).expect(200);
+      await post('/suscripciones/verificar').send({ endpoint }).expect(200);
+      await post('/suscripciones/baja').send({ endpoint }).expect(204);
+      expect(guardar).toHaveBeenCalledWith(
+        expect.objectContaining({ idUsuario: estudiante, endpoint }),
+      );
+      expect(verificar).toHaveBeenCalledWith(estudiante, endpoint);
+      expect(eliminarDeUsuario).toHaveBeenCalledWith(estudiante, endpoint);
+    },
+  );
+
+  it.each([Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI])(
+    'RF-94: la ruta de prueba envía al propio %s cuando está habilitada',
+    async (rol) => {
+      rolSesion = rol;
+      rutaPrueba = true;
+      enviar.mockResolvedValue({ estado: 'ENTREGADA', intentos: 1 });
+      await post('/prueba').expect(200);
+      expect(enviar).toHaveBeenCalledWith(
+        expect.objectContaining({ idUsuario: estudiante }),
+      );
+    },
+  );
+
+  it('RF-94: el cuerpo no puede traer un id_usuario ajeno', async () => {
+    rolSesion = Rol.ADMINISTRATIVO;
+    await post('/suscripciones')
+      .send({ ...cuerpoValido, id_usuario: 'otro-usuario' })
+      .expect(400);
+    expect(guardar).not.toHaveBeenCalled();
   });
 });

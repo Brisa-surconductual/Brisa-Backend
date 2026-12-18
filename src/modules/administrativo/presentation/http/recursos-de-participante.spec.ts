@@ -101,4 +101,25 @@ describe('Recursos de participante RF-148', () => {
       ),
     ).toEqual({ recurso: 'SEGUIMIENTO', idRecurso: null });
   });
+
+  it.each([
+    '/notificaciones/suscripciones',
+    '/notificaciones/suscripciones/verificar',
+    '/notificaciones/suscripciones/baja',
+    '/notificaciones/prueba',
+    '/notificaciones/preferencia',
+    '/notificaciones/historial/1c9e7a2b-3d4f-4a5b-8c6d-7e8f9a0b1c2d/leida',
+  ])('RF-94/95/96: %s es del propio equipo y no se bloquea', (ruta) => {
+    expect(identificarRecursoParticipante(ruta)).toBeNull();
+  });
+
+  it('el resto de /notificaciones sigue protegido', () => {
+    expect(
+      identificarRecursoParticipante('/notificaciones/preferencias'),
+    ).toEqual({ recurso: 'NOTIFICACIONES', idRecurso: null });
+    expect(identificarRecursoParticipante('/notificaciones/otra')).toEqual({
+      recurso: 'NOTIFICACIONES',
+      idRecurso: null,
+    });
+  });
 });
