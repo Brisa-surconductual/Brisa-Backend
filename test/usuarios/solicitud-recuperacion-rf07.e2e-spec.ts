@@ -5,6 +5,7 @@ import { randomUUID, randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
+import { compare } from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersModule } from '../../src/modules/usuarios/users.module';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
@@ -140,11 +141,47 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
         direccion_ip: string;
         fecha_expiracion: Date | null;
         fecha_solicitud: Date;
+        intentos_fallidos: number;
       }[]
     >`
-      SELECT codigo_hash, estado_codigo::text, direccion_ip, fecha_expiracion, fecha_solicitud
+      SELECT codigo_hash, estado_codigo::text, direccion_ip, fecha_expiracion, fecha_solicitud, intentos_fallidos
       FROM usuario.solicitudes_recuperacion WHERE correo_electronico = ${correo}
       ORDER BY fecha_solicitud, id_solicitud`;
+  }
+
+  async function restablecer(
+    correo: unknown,
+    codigo: unknown,
+    nuevaContrasena = 'Segura123!',
+  ) {
+    const response = await fetch(base + '/usuarios/actualizar-contrasena', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        correoElectronico: correo,
+        codigo,
+        nuevaContrasena,
+      }),
+    });
+    return {
+      status: response.status,
+      body: (await response.json()) as unknown,
+    };
+  }
+
+  async function emitir(correo: string) {
+    expect((await solicitar(correo)).status).toBe(202);
+    return correoCodigo.mock.calls.at(-1)![1];
+  }
+
+  async function hashDeCuenta(correo: string) {
+    const [usuario] = await owner.$queryRaw<{ contrasena_hash: string }[]>`
+      SELECT contrasena_hash FROM usuario.usuarios WHERE correo_electronico = ${correo}`;
+    return usuario.contrasena_hash;
+  }
+
+  function codigoIncorrecto(codigo: string) {
+    return codigo === '000000' ? '000001' : '000000';
   }
 
   async function sembrarIntentos(
@@ -272,7 +309,7 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
     const codigo = correoCodigo.mock.calls[0][1];
     await owner.$executeRaw`UPDATE usuario.usuarios SET estado_cuenta = 'INACTIVA' WHERE correo_electronico = ${correo}`;
     expect((await solicitar(correo)).status).toBe(202);
-    expect(await repo.buscarPorCodigo(codigo)).toBeNull();
+    expect((await restablecer(correo, codigo)).status).toBe(400);
     expect(correoRazon).toHaveBeenCalledWith(correo, EstadoCuenta.INACTIVA);
     expect(generar).toHaveBeenCalledTimes(1);
   });
@@ -290,13 +327,11 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
     const primero = correoCodigo.mock.calls[0][1];
     await solicitar(correo);
     const segundo = correoCodigo.mock.calls[1][1];
-    expect(await repo.buscarPorCodigo(primero)).toBeNull();
-    expect(await repo.buscarPorCodigo(segundo)).toMatchObject({
-      correoElectronico: { value: correo },
-    });
+    expect((await restablecer(correo, primero)).status).toBe(400);
+    expect((await restablecer(correo, segundo)).status).toBe(200);
     expect((await filas(correo)).map((f) => f.estado_codigo)).toEqual([
       'EXPIRADO',
-      'ACTIVO',
+      'USADO',
     ]);
   });
 
@@ -317,7 +352,6 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
   it('revierte la invalidación si falla la escritura del código nuevo', async () => {
     const correo = await cuenta();
     await solicitar(correo);
-    const primero = correoCodigo.mock.calls[0][1];
     await expect(
       repo.ejecutarSolicitud(correo, async (tx) => {
         await tx.invalidarCodigos();
@@ -327,7 +361,7 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
       codigo: 'RECUPERACION_NO_DISPONIBLE',
       cause: expect.any(Error) as unknown,
     });
-    expect(await repo.buscarPorCodigo(primero)).not.toBeNull();
+    expect((await filas(correo))[0].estado_codigo).toBe('ACTIVO');
     expect(await filas(correo)).toHaveLength(1);
   });
 
@@ -342,8 +376,179 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
       .mockReturnValueOnce(primero)
       .mockReturnValueOnce(primero);
     expect((await solicitar(correo)).status).toBe(503);
-    expect(await repo.buscarPorCodigo(primero)).not.toBeNull();
+    expect((await filas(correo))[0].estado_codigo).toBe('ACTIVO');
     expect(await filas(correo)).toHaveLength(1);
+  });
+
+  it('restablece solo la cuenta del correo normalizado, con hash y uso único', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    const respuesta = await restablecer(
+      ' ' + correo.toUpperCase() + ' ',
+      codigo,
+    );
+    expect(respuesta).toEqual({
+      status: 200,
+      body: { mensaje: 'Contraseña actualizada correctamente.' },
+    });
+    expect(await compare('Segura123!', await hashDeCuenta(correo))).toBe(true);
+    expect((await filas(correo))[0]).toMatchObject({
+      estado_codigo: 'USADO',
+      intentos_fallidos: 0,
+    });
+    expect((await restablecer(correo, codigo, 'Otra1234!')).status).toBe(400);
+    expect(await compare('Segura123!', await hashDeCuenta(correo))).toBe(true);
+  });
+
+  it('rechaza código ajeno y solo contabiliza el intento de la cuenta indicada', async () => {
+    const titular = await cuenta();
+    const otra = await cuenta();
+    const codigoTitular = await emitir(titular);
+    const codigoOtra = await emitir(otra);
+    const ajeno = await restablecer(otra, codigoTitular);
+    const desconocido = await restablecer(nuevoCorreo(), codigoTitular);
+    expect(ajeno).toEqual(desconocido);
+    expect(ajeno.status).toBe(400);
+    expect(JSON.stringify(ajeno.body)).toContain(
+      'El código de recuperación no es válido',
+    );
+    expect((await filas(titular))[0].intentos_fallidos).toBe(0);
+    expect((await filas(otra))[0].intentos_fallidos).toBe(1);
+    expect(await hashDeCuenta(titular)).toBe('hash-de-prueba');
+    expect(await hashDeCuenta(otra)).toBe('hash-de-prueba');
+    expect((await restablecer(otra, codigoOtra)).status).toBe(200);
+    expect((await restablecer(titular, codigoTitular)).status).toBe(200);
+  });
+
+  it('persiste los cuatro fallos y todavía acepta el código correcto', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    for (let intento = 1; intento <= 4; intento++) {
+      expect((await restablecer(correo, codigoIncorrecto(codigo))).status).toBe(
+        400,
+      );
+      expect((await filas(correo))[0]).toMatchObject({
+        estado_codigo: 'ACTIVO',
+        intentos_fallidos: intento,
+      });
+    }
+    expect((await restablecer(correo, codigo)).status).toBe(200);
+    expect((await filas(correo))[0]).toMatchObject({
+      estado_codigo: 'USADO',
+      intentos_fallidos: 4,
+    });
+  });
+
+  it('al quinto fallo concurrente expira el código y no permite superar el límite', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    const respuestas = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        restablecer(correo, codigoIncorrecto(codigo)),
+      ),
+    );
+    expect(respuestas.every((respuesta) => respuesta.status === 400)).toBe(
+      true,
+    );
+    expect((await filas(correo))[0]).toMatchObject({
+      estado_codigo: 'EXPIRADO',
+      intentos_fallidos: 5,
+    });
+    expect(await restablecer(correo, codigo)).toEqual(respuestas[0]);
+    expect(await hashDeCuenta(correo)).toBe('hash-de-prueba');
+    const nuevo = await emitir(correo);
+    expect((await filas(correo))[1]).toMatchObject({
+      estado_codigo: 'ACTIVO',
+      intentos_fallidos: 0,
+    });
+    expect((await restablecer(correo, nuevo)).status).toBe(200);
+  });
+
+  it('permite un solo restablecimiento simultáneo con el código correcto', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    const respuestas = await Promise.all(
+      Array.from({ length: 4 }, () => restablecer(correo, codigo)),
+    );
+    expect(respuestas.map(({ status }) => status).sort()).toEqual([
+      200, 400, 400, 400,
+    ]);
+    expect((await filas(correo))[0]).toMatchObject({
+      estado_codigo: 'USADO',
+      intentos_fallidos: 0,
+    });
+  });
+
+  it('serializa el restablecimiento concurrente con la emisión de otro código', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    const [solicitud, respuesta] = await Promise.all([
+      solicitar(correo),
+      restablecer(correo, codigo),
+    ]);
+    expect(solicitud.status).toBe(202);
+    expect([200, 400]).toContain(respuesta.status);
+    const registros = await filas(correo);
+    expect(registros[0].estado_codigo).toBe(
+      respuesta.status === 200 ? 'USADO' : 'EXPIRADO',
+    );
+    expect(registros[1].estado_codigo).toBe('ACTIVO');
+    expect(
+      (await restablecer(correo, correoCodigo.mock.calls.at(-1)![1])).status,
+    ).toBe(200);
+  });
+
+  it.each([
+    EstadoCuenta.BLOQUEADA,
+    EstadoCuenta.INACTIVA,
+    EstadoCuenta.PENDIENTE_ACTIVACION,
+  ])(
+    'rechaza con mensaje genérico si la cuenta cambió a %s después de emitir el código',
+    async (estado) => {
+      const correo = await cuenta();
+      const codigo = await emitir(correo);
+      await owner.$executeRaw`
+        UPDATE usuario.usuarios SET estado_cuenta = ${estado}::usuario.estado_cuenta_enum WHERE correo_electronico = ${correo}`;
+      const respuesta = await restablecer(correo, codigo);
+      expect(respuesta).toEqual(await restablecer(nuevoCorreo(), codigo));
+      expect(respuesta.status).toBe(400);
+      expect(await hashDeCuenta(correo)).toBe('hash-de-prueba');
+      expect((await filas(correo))[0].intentos_fallidos).toBe(0);
+    },
+  );
+
+  it('rechaza código vencido por tiempo, correo ausente y contraseña débil', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    for (const invalido of [undefined, null, '', 'sin-correo', 99]) {
+      expect((await restablecer(invalido, codigo)).status).toBe(400);
+    }
+    expect((await restablecer(correo, codigo, 'debil')).status).toBe(400);
+    await owner.$executeRaw`
+      UPDATE usuario.solicitudes_recuperacion SET fecha_expiracion = clock_timestamp() - interval '1 second'
+      WHERE correo_electronico = ${correo}`;
+    expect(await restablecer(correo, codigo)).toEqual(
+      await restablecer(nuevoCorreo(), codigo),
+    );
+    expect(await hashDeCuenta(correo)).toBe('hash-de-prueba');
+    expect((await filas(correo))[0].intentos_fallidos).toBe(0);
+  });
+
+  it('revierte contraseña y consumo del código cuando falla la transacción', async () => {
+    const correo = await cuenta();
+    const codigo = await emitir(correo);
+    await expect(
+      repo.ejecutarRestablecimiento(correo, async (tx) => {
+        await tx.guardarRestablecimiento(
+          tx.solicitud!,
+          'hash-que-debe-revertirse',
+        );
+        throw new Error('fallo simulado');
+      }),
+    ).rejects.toMatchObject({ codigo: 'RESTABLECIMIENTO_NO_DISPONIBLE' });
+    expect(await hashDeCuenta(correo)).toBe('hash-de-prueba');
+    expect((await filas(correo))[0].estado_codigo).toBe('ACTIVO');
+    expect((await restablecer(correo, codigo)).status).toBe(200);
   });
 
   it('rechaza entradas inválidas y campos extra sin persistir ni enviar', async () => {
