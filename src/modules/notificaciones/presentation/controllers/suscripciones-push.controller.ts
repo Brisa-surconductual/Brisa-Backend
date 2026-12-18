@@ -32,7 +32,8 @@ import { NotificacionesFilter } from '../filters/notificaciones.filter';
 const TTL_PRUEBA_SEGUNDOS = 300;
 
 @Controller('notificaciones')
-@Roles(Rol.ESTUDIANTE)
+/** RF-94: el equipo (ADMINISTRATIVO y COORDINADOR_PSI) también registra sus dispositivos. */
+@Roles(Rol.ESTUDIANTE, Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
 @UseGuards(SessionAuthGuard, RolesGuard, CsrfSessionGuard)
 @UseFilters(NotificacionesFilter)
 export class SuscripcionesPushController {
