@@ -1,8 +1,6 @@
 name: Backend CI and Render
 
 on:
-  pull_request:
-    branches: [master]
   push:
     branches: [master, feat/despliegue-render]
   workflow_dispatch:

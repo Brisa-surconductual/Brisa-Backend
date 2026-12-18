@@ -10,6 +10,18 @@ Formalizar cómo se especifica, discute y aprueba una funcionalidad **antes** de
 - Exista un único lugar (este documento) donde consultar la arquitectura, convenciones y proceso vigentes, sin depender de memoria, chats o el propio código como única referencia para **eso**.
 - Los contratos ya existentes en `docs/` (`CONTRATO_HUxx`, `CONTRATO_RFxx`) se mantienen como están, sin tocarlos ni consolidarlos. **No se crean `CONTRATO_*.md` nuevos ni otros `.md` de spec/decisión técnica salvo que el usuario lo pida explícitamente para un caso puntual** (ver sección 7). El valor de este documento está en el proceso y la arquitectura, no en multiplicar archivos.
 
+### 1.1 Autoridad y consistencia de este documento
+
+- **Solo se edita con autorización de Samuel Perdomo.** Ninguna persona ni agente de IA modifica este documento sin su autorización previa y explícita para ese cambio. Aplica a todas las secciones, incluida la tabla índice de la sección 9. Quien necesite un cambio lo propone y espera la autorización.
+- **Toda inconsistencia se informa y se corrige.** No se ignora, ni se elige en silencio una de las versiones. Aplica a:
+  1. **Inconsistencias con el SDD:** el código, un PR, un contrato o la práctica diaria no cumplen lo que dice este documento.
+  2. **Contradicciones dentro del SDD:** dos secciones de este documento dicen cosas distintas.
+  3. **Contradicciones entre el SDD del backend y el del frontend** (`Brisa-Frontend/docs/SDD_contrato_especificacion.md`).
+- **Cómo se procede:**
+  1. Se informa a Samuel Perdomo, citando el archivo y la sección de cada parte, en qué se contradicen y la corrección propuesta.
+  2. Samuel Perdomo decide qué versión prevalece. Hasta entonces no se avanza en lo que dependa de ese punto.
+  3. Se corrige donde corresponda: el código o el documento. Si la contradicción es entre los dos SDD, se dejan alineados ambos. Las desviaciones ya registradas en 2.3.6 se corrigen en una tarea aparte, como indica esa sección.
+
 ## 2. Contexto del proyecto
 
 **Brisa** es una PWA (Progressive Web App) que ofrece terapia cognitivo-conductual para promover la cesación del vapeo (cigarrillo electrónico), desarrollada como proyecto de grado en el Semillero Surconductual (USCO).
@@ -23,7 +35,7 @@ Este repositorio es el **backend**. Stack completo del proyecto:
 | ORM | Prisma |
 | Frontend | React + Tailwind CSS |
 | Despliegue backend | Render (desde la rama `master`) |
-| Despliegue de base de datos | Supabase (instancia compartida) |
+| Despliegue de base de datos | Neon (instancia compartida) durante el desarrollo; después, un servicio de pago en la nube (ver 2.2) |
 
 ### 2.1 Flujo de ramas y despliegue
 
@@ -32,26 +44,30 @@ Se manejan 3 ramas principales:
 | Rama | Rol |
 | --- | --- |
 | `develop` | Integración de funcionalidades en desarrollo. |
-| `test` | Rama de evaluación/QA antes de promover a `develop`. |
+| `test` | Rama de evaluación/QA de lo integrado en `develop`, antes de promover a `master`. |
 | `master` | Producción. Al hacer merge aquí, Render despliega el backend automáticamente. |
 
 Flujo estándar de un desarrollador:
 
 1. Crea su propia rama `feat/...` desde `develop`.
 2. Envía el PR apuntando a `develop`.
-3. Se mergea a `test`, cuando se vaya a integrar o probar.
-4. De `test` pasa a `develop`.
-5. De `develop` pasa finalmente a `master` (dispara el despliegue en Render).
+3. Tras la revisión, el PR se mergea a `develop`.
+4. Cuando se vaya a probar, `develop` se lleva a `test` y se evalúa ahí. Lo que haya que corregir vuelve a entrar por un PR a `develop`.
+5. Lo ya evaluado pasa de `develop` a `master` (dispara el despliegue en Render).
+
+Los PR de funcionalidades y correcciones se envían **siempre a `develop`**, nunca a `test` ni a `master`.
 
 ### 2.2 Gestión de la base de datos (migraciones)
 
-La base de datos PostgreSQL vive en neon (instancia compartida) y el backend se conecta con el usuario `brisa_app`, que tiene permisos CRUD sobre registros (no DDL directo).
+La base de datos PostgreSQL vive en Neon (instancia compartida) y el backend se conecta con el usuario `brisa_app`, que tiene permisos CRUD sobre registros (no DDL directo).
+
+> **Neon es solo para la etapa de desarrollo.** Cuando termine el desarrollo, la base de datos se migrará a un servicio de pago en la nube: Azure, AWS o DigitalOcean (proveedor por definir).
 
 Regla operativa: **la base de datos se gestiona siempre por migraciones, nunca editando `schema.prisma` a mano para luego aplicarlo directo.**
 
 1. Si se necesita un cambio en la base de datos, se crea una migración Prisma.
 2. Se envía un PR con esa migración.
-3. Al mergear el PR, un GitHub Action aplica la migración sobre la base de datos compartida en neon.
+3. Al mergear el PR, un GitHub Action aplica la migración sobre la base de datos compartida en Neon.
 4. Cada desarrollador debe hacer `pull` y regenerar el cliente de Prisma localmente para quedar sincronizado.
 
 ### 2.3 Arquitectura
@@ -66,7 +82,7 @@ Las subsecciones siguientes documentan la anatomía real del repositorio (releva
 
 | Carpeta/archivo | Contenido |
 | --- | --- |
-| `.github/workflows/` | CI: build/test del backend (`backend.yml`), generación y despliegue de migraciones Prisma (`prisma-generate-schema.yml`, `prisma-migrate-deploy.yml`, `prisma-migrate-test-dev.yml`, `prisma-pr-check.yml`), `release.yml`. Implementa el flujo descrito en 2.2. |
+| `.github/workflows/` | CI: build/test del backend (`backend.yml`), generación y despliegue de migraciones Prisma (`prisma-generate-schema.yml`, `prisma-migrate-deploy.yml`, `prisma-migrate-test-dev.yml`, `prisma-pr-check.yml`), `release.yml`. Implementa el flujo descrito en 2.2. Los PR no ejecutan CI, salvo Sonar y `prisma-pr-check.yml`, que se conserva para revisar las migraciones antes de fusionar. |
 | `config/` | Variables de entorno (`.env`, plantilla `env.txt`). No contiene código. |
 | `dist/` | Salida de build de Nest. Generado, no se edita a mano. |
 | `docs/` | Especificaciones (`CONTRATO_*`) y este documento de metodología. |
@@ -147,7 +163,9 @@ Reglas de capa (lo que ya se viene cumpliendo en el módulo `chat`, el más madu
 - **Un único `<modulo>.module.ts` por módulo.** Cada módulo de negocio de `src/modules/` expone exactamente un módulo Nest en su raíz, nombrado `<modulo>.module.ts`. No se crean módulos Nest por feature o por capa (`<modulo>-<feature>.module.ts`); las features se separan por carpeta, no por módulo. Lo que otro módulo necesite se publica en el `exports` de ese único módulo, y solo como puertos (`application/ports`) o casos de uso, nunca clases de infraestructura.
 - **El wiring de DI vive en `<modulo>.providers.ts` de cada capa, no en el módulo.** `application/<modulo>.providers.ts` exporta el arreglo `<Modulo>ApplicationProviders` (casos de uso, servicios y alias de puertos con `useExisting`); `infrastructure/<modulo>.providers.ts` exporta `<Modulo>InfrastructureProviders` (cada puerto ligado a su adaptador con `{ provide: Puerto, useClass: Adaptador }`, más workers, listeners y crons); `presentation/<modulo>.providers.ts` exporta `<Modulo>PresentationProviders` (los controladores). El `<modulo>.module.ts` solo declara `imports`, `exports` y esparce esos tres arreglos (`controllers: [...<Modulo>PresentationProviders]`, `providers: [...<Modulo>ApplicationProviders, ...<Modulo>InfrastructureProviders]`); las únicas piezas que puede declarar directamente son las transversales de `shared/` (p. ej. `RolesGuard`). Un archivo nuevo (caso de uso, repositorio, adaptador, controlador) se registra en el `providers.ts` de su capa, nunca en el módulo.
 - **Los tests de integración/e2e importan el módulo único** (`<Modulo>Module`), no versiones parciales del módulo; si necesitan aislar una pieza usan `overrideProvider`/`overrideGuard`.
-- La comunicación **entre módulos** (coherente con las dependencias de la sección 4: p. ej. Chat y Cronograma dependiendo de Usuarios) se hace a través de `infrastructure/messaging` (`*.listener.ts` / `*.publisher.ts` sobre `@nestjs/event-emitter`), no importando directamente clases internas de otro módulo.
+- La comunicación **entre módulos** (coherente con las dependencias de la sección 4: p. ej. Chat y Cronograma dependiendo de Usuarios) admite dos mecanismos. En ninguno se importan directamente clases internas de otro módulo:
+  - **Eventos**, para notificar que algo ocurrió sin esperar respuesta: `infrastructure/messaging` (`*.listener.ts` / `*.publisher.ts` sobre `@nestjs/event-emitter`).
+  - **Puertos exportados**, para consultar o pedir algo y recibir la respuesta en el mismo proceso: el módulo dueño publica un puerto (`application/ports`) o un caso de uso en el `exports` de su `<modulo>.module.ts`, y el consumidor lo inyecta (p. ej. `DatosDiarioSeguimientoPort`, que exporta `DiarioModule` y consume M-05).
 
 #### 2.3.4 Convención de sufijos por tipo de archivo
 
@@ -458,6 +476,13 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Sin documento propio (contrato en el PR) | HU «Ver la cohorte del participante» (con RF-124 y RF-125) | Backend implementado en `feat/cohorte-del-participante`, pendiente de PR; frontend pendiente | Campo aditivo `cohorte` (`null` sin membresía vigente; solo cohortes `ACTIVA`) en `GET /usuarios/buscar` y en el listado global de pausas (`{ idCohorte, nombreCohorte }`); y como `{ id_cohorte, nombre_cohorte }` en el listado de pausas por usuario, `cronograma-asignado`, `ubicaciones-temporales`, `informacion-temporal`, las dos consultas de trazabilidad del chat y el listado de permisos individuales. `contenidos-vigentes` no cambia: la pantalla toma la cohorte de `ubicaciones-temporales`. Puerto compartido `CohorteParticipantePort`, sin migración. |
 | [`M08_DOMINIO_DECISIONES_TECNICAS.md`](M08_DOMINIO_DECISIONES_TECNICAS.md) | RF-123 a RF-148 (sin cambio de contrato) | N/A (decisión técnica) | Reorganización del dominio en `entities/enums/exceptions/results/value-objects` (`fix/RefactorizarModuloAdministrativo`); pendientes de la capa de aplicación listados en el documento |
 
+### 9.6 Módulo por confirmar
+
+| Documento | HU/RF | Estado | Notas |
+| --- | --- | --- | --- |
+| [`CONTRATO_HU05_RF25C.md`](CONTRATO_HU05_RF25C.md) | HU-05 / RF-25C | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
+| [`RF25B_DECISIONES_TECNICAS.md`](RF25B_DECISIONES_TECNICAS.md) | RF-25B | N/A (decisión técnica) | No es contrato de comportamiento |
+
 ### 9.7 M-2 · Diario
 
 | Documento | HU/RF | Estado | Notas |
@@ -474,19 +499,12 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | --- | --- | --- | --- |
 | Sin documento propio (contrato en el PR) | RF-53 a RF-83 v2 (revisión 2026-11-30 y respuestas de psicología 2026-12-01; RF-83 fusionado en RF-56) | Esquema de BD en `feat/m05-esquema-seguimiento-rf53-rf83`, pendiente de PR; código TS pendiente | Migración `20261206120000_seguimiento_modulo_rf53_rf83`: esquema `seguimiento` (agregado a la lista de esquemas de `prisma-generate-schema.yml` y `prisma-pr-check.yml`). La BD garantiza la integridad (CHECK, inmutabilidad, idempotencia, máquinas de estado) y las fórmulas de RF-57..70 viven en TS, versionadas en `reglas_calculo` (RF-80). Repositorio consolidado (`sesiones_chat`, `variables_sesion` con PK `(id_interaccion, indice_elemento)` porque una multiselección aporta varios elementos, `entradas_diario` sin texto), una tabla tipada por indicador con trazabilidad (`version_regla`, `parametros_usados`, `referencia_datos_fuente`, `timestamp_calculo`), `parametros` (RF-79, 13 valores por defecto, control de concurrencia por valor esperado + historial), `dependencias_recalculo` (Anexo v2.1), `cola_recalculo`, `bitacora_recalculo` y funciones `fn_*` de consolidación, alertas (RF-63/68), recálculo, proceso programado (RF-75) y lectura por lote sin PII (RF-71/73/76/77/78). SQLSTATE: SG400, SG403, SG404, SG409, SG422. **Cambio 2026-12-15 (HU racha, RF-59 v2.3, `feat/seguimiento-racha-rf59`, pendiente de PR):** `GET /seguimiento/me/racha` (lee lo persistido), `RachaCalculador` puro, `InteraccionesUsuarioPort` (chat + diario; M-06 vacío) y `SenalesRachaPort.listarPendientes()` para M-07 (RF-159); la señal `RACHA_EN_PAUSA` solo se registra para la serie vigente con racha > 0 y no se duplica por datos tardíos; `EN_PAUSA` solo tras una ausencia. Migración de datos `20261216010000_seguimiento_regla_racha_rf59_v2_3` (regla vigente `RF-59_v2.3`), sin cambios de esquema. `CONSOLIDADO` sigue siendo provisional. **Cambio 2026-12-15 (HU progreso al cierre, RF-69/70/72/74, `feat/seguimiento-progreso-cierre-rf69-rf74`, pendiente de PR):** `CerrarUnidadTemporalUseCase` reemplaza al adaptador que no cerraba nada (`CierresUnidadPort.registrarDefinitivos(idUsuario, ahora)` ahora devuelve `{ cerradas, resultados }`; el motor anexa el detalle por unidad a `indicadores_procesados` de la bitácora RF-82). Por unidad terminada y en orden: marca `sin_participacion` (ninguna interacción de chat ni diario entre las fechas efectivas; `InteraccionesUsuarioPort`) → transacción cierre + puntaje (RF-69 v2.1) + nivel (RF-70 v1.3) → logros de cierre (RF-72 v1.3) → retroalimentación (RF-74 v1.2). Solo cierra con tendencia (RF-58) y adherencia (RF-67) DEFINITIVAS y se detiene en la primera unidad que no lo cumple. Cada paso es idempotente (`ON CONFLICT DO NOTHING`); la marca es inmutable. Una unidad sin participación conserva su adherencia definitiva 0.0, queda con puntaje 0.0 e `INICIAL` con la marca y no otorga logros al cierre. Dominio puro en `domain/progreso/` (`PuntajeProgresoCalculador`, `NivelProgresoClasificador`, `LogrosEvaluador`, `unidadSinParticipacion`). `EvaluarLogrosUseCase` es además calculador de `LOGROS` del motor: LOG-01 y LOG-04 se evalúan por evento y al cierre; LOG-02/03/05/06 solo al cierre; un logro se guarda una sola vez por estudiante. Endpoints (estudiante, `no-store`): `GET /seguimiento/me/logros` (`total_catalogo`, `total_alcanzados`, `logros[{codigo, nombre, descripcion, alcanzado, fecha_cumplimiento (día Colombia), condicion}]`; `condicion` solo si alcanzado) y `GET /seguimiento/me/cierres/ultimo` (404 `CIERRE_NO_ENCONTRADO` sin cierres). Migración `20261217000000_seguimiento_progreso_cierre_rf69_rf74`: `catalogo_logros.descripcion`, `puntajes_progreso.observacion_calculo`, `cierres_unidad.sin_participacion` y `fn_registrar_cierre_unidad(..., p_sin_participacion)`, `plantillas_retroalimentacion.provisional` con 5 textos provisionales (incluye `NO_CLASIFICABLE`, se retira su CHECK), versiones de reglas, `v_historial_progreso` (+`causa_nivel`, `sin_participacion`), `fn_unidades_cierre_incompleto` (el proceso diario también reintenta cierres con la cadena a medias) y `vista_cohorte.total_sin_participacion` (los no participantes no cuentan como `INICIAL` en la cohorte; en la consulta individual `nivel` es `null` con `sin_participacion: true`). Cambios aditivos: `DatosConductuales.total_sin_participacion` (M-08). Resumen «Mi progreso» (RF-73, RF-81): `GET /seguimiento/me/resumen` solo lee lo persistido (sin migración); consolida racha, tendencia, adherencia, estado emocional (etiquetas del catálogo `diario.catalogo_estado_emocional`, nunca el código), último puntaje/nivel y retroalimentación, con `disponible`, `estado_indicador` y `fecha_ultimo_calculo` por indicador; tendencia, adherencia y emoción son los de la unidad más reciente con dato; el usuario sale de la sesión y `Cache-Control: no-store`. Pendiente de psicología: textos definitivos de retroalimentación, pesos 0.4/0.4/0.2, tabla emocional y nombre de `CONSOLIDADO`. Único objeto en otro esquema: `trg_entradas_seguimiento_anonimizar` sobre `diario.entradas`. **Cambio 2026-12-15 (HU 505, exposición a M-08, RF-77/RF-128/RF-142/RF-145/RF-146/RF-147, `feat/seguimiento-exposicion-m08-rf77`, pendiente de PR):** `SeguimientoIndividualAdapter` (M-08) implementa las 6 operaciones de `SeguimientoIndividualPort` sobre `ConsultaSeguimientoParticipantesPort` (M-05, solo lectura de lo persistido, sin recalcular); el provider ya no usa el mock, que se elimina. Participantes por `codigo_participante`, sin `id_usuario`. Lotes (`indicadoresLote`, `alertasActivasLote`) en una sola consulta, omiten a quien no tiene datos. Sin datos: perfil e historial `null` (204 en M-08), listas `[]`, alerta inexistente o id no UUID `null`. `CONSOLIDADO` → `COMPLETADO`; `NO_CLASIFICABLE` y unidad sin participación → `null`; tendencia sin calcular → `NO_CALCULADA`; alerta sin `estado_senal` → `PENDIENTE`. **Escala de `tasa_adherencia` (hallazgo 5): fracción 0–1** (M-05 guarda 0–100 con un decimal; se divide entre 100 y se redondea a 4 decimales: 71.9 → `0.719`), la misma que valida M-08 en `adherencia_min`/`adherencia_max`; `craving_promedio` queda en la escala 1–5 de RF-103. Aditivo: `estados_indicadores` (RF-56). Sin migración. Pruebas: `seguimiento-individual.adapter.spec.ts` y `prisma-consulta-seguimiento-participantes.repository.spec.ts` (conteo de consultas por lote); el e2e `vista-cohorte-rf77-rf78` requiere `RF78_TEST_DATABASE_URL`. **Cambio 2026-12-16 (HU 501, histórico del estudiante, RF-71/RF-76, `feat/seguimiento-historico-rf71-rf76`, pendiente de PR):** `GET /seguimiento/me/historico?indicador=&ultimas=` (estudiante, `no-store`; `indicador` ∈ `CONSUMO`, `ADHERENCIA`, `ESTADO_EMOCIONAL`, `CRAVING`, `PROGRESO`; `ultimas` 1–52, cuenta la unidad en curso). `HistorialProgresoService` (RF-71) lee en una consulta lo persistido de las unidades cerradas y de las abiertas ya iniciadas (puntaje, nivel, tendencia y adherencia DEFINITIVAS, craving, racha al cierre y alertas), reutilizable. Las cerradas de un cronograma anterior se conservan y van primero. Respuesta `{indicador, unidades[{id_unidad_temporal, orden_unidad, nombre_unidad, fecha_inicio_unidad, fecha_fin_unidad, valor, tipo_valor, estado, causa, mensaje}], mensaje}`. `valor`: adherencia y progreso 0–100 (M-08 usa 0–1 en adherencia), consumo = promedio de frecuencia (+`tendencia`), craving 1–5; `ESTADO_EMOCIONAL` no usa número (`valor: null`, `estados_predominantes` y `distribucion` con etiqueta y porcentaje); `PROGRESO` agrega `nivel` (null sin participación) y `sin_participacion`. La unidad en curso va `PROVISIONAL` con su mensaje; el progreso no tiene provisional (`NO_CALCULADA`, `UNIDAD_EN_CURSO`); una terminada sin cierre usa `CIERRE_PENDIENTE`. Sin histórico: `unidades: []` y mensaje de RF-76. Errores: 400 `INDICADOR_NO_VALIDO`/`PARAMETRO_INVALIDO`, 401, 403, 500 `ERROR_CONSULTA_HISTORICO`. Sin migración. El estado emocional por unidad requiere `SEGUIMIENTO_PERIODO_AGRUPACION_EMOCIONAL=POR_UNIDAD_CRONOGRAMA` (valor por defecto). E2E: `historico-rf71-rf76` requiere `RF71_TEST_DATABASE_URL`. |
 
-### 9.6 Módulo por confirmar
-
-| Documento | HU/RF | Estado | Notas |
-| --- | --- | --- | --- |
-| [`CONTRATO_HU05_RF25C.md`](CONTRATO_HU05_RF25C.md) | HU-05 / RF-25C | IMPLEMENTADA (asumido, por confirmar) | Pendiente de revisar contra este formato |
-| [`RF25B_DECISIONES_TECNICAS.md`](RF25B_DECISIONES_TECNICAS.md) | RF-25B | N/A (decisión técnica) | No es contrato de comportamiento |
-
 > Esta tabla se mantiene al día en esta misma sesión y en las siguientes: cada spec nueva o cambio de estado se refleja aquí.
 
 ## 10. Relación con código y pruebas
 
 - Las pruebas e2e (`test/jest-*-e2e.json`) son la verificación ejecutable de una spec `APROBADA`/`IMPLEMENTADA`. Una spec sin prueba e2e asociada queda marcada como pendiente en su sección de Trazabilidad.
-- Un PR que implementa una spec debe referenciarla explícitamente en su descripción, y debe seguir el flujo de ramas de la sección 2.1 (`feat/...` → `test` → `develop` → `master`).
+- Un PR que implementa una spec debe referenciarla explícitamente en su descripción, y debe seguir el flujo de ramas de la sección 2.1 (`feat/...` → PR a `develop` → evaluación en `test` → `master`).
 - Si la spec implica cambios de base de datos, el PR correspondiente debe incluir la migración Prisma (sección 2.2), nunca una edición directa de `schema.prisma`.
 
 ## 11. Pendientes de esta sesión
