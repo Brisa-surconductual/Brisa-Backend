@@ -19,6 +19,7 @@ import { SessionScopeGuard } from './presentation/guards/session-scope.guard';
 import { EstadisticasProgramaController } from './presentation/controllers/estadisticas-programa.controller';
 import { ConsultarEstadisticasProgramaUseCase } from './application/use-cases/consultar-estadisticas-programa.use-case';
 import { EstadisticasProgramaRepository } from './domain/repositories/estadisticas-programa.repository';
+import { EquipoPsicologiaPort } from './application/ports/equipo-psicologia.port';
 import { PrismaEstadisticasProgramaRepository } from './infrastructure/persistence/prisma-estadisticas-programa.repository';
 
 @Module({
@@ -45,6 +46,7 @@ import { PrismaEstadisticasProgramaRepository } from './infrastructure/persisten
 
   exports: [
     LineaBaseConsumoPort,
+    EquipoPsicologiaPort,
     UsuarioRepository,
     SesionRepository,
     SessionAuthGuard,

@@ -19,6 +19,8 @@ import { ConsentimientosRepository } from '../domain/repositories/consetimientos
 
 import { RegistroEstudiantePublisher } from '../application/ports/registro-estudiante.publisher';
 import { NestRegistroEstudiantePublisher } from './messaging/nest-registro-estudiante.publisher';
+import { EquipoPsicologiaPort } from '../application/ports/equipo-psicologia.port';
+import { PrismaEquipoPsicologiaAdapter } from './persistence/prisma-equipo-psicologia.adapter';
 
 export const UsuarioInfraestructureProviders = [
   { provide: LineaBaseConsumoPort, useClass: PrismaLineaBaseConsumoAdapter },
@@ -30,6 +32,8 @@ export const UsuarioInfraestructureProviders = [
     provide: RegistroEstudiantePublisher,
     useClass: NestRegistroEstudiantePublisher,
   },
+
+  { provide: EquipoPsicologiaPort, useClass: PrismaEquipoPsicologiaAdapter },
 
   {
     provide: UsuarioRepository,
