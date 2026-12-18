@@ -11,10 +11,15 @@ import {
 } from './application/use-cases/gestionar-suscripciones-push.use-case';
 import { ProcesarEnviosPendientesUseCase } from './application/use-cases/procesar-envios-pendientes.use-case';
 import { ActualizarEstadoNotificacionUseCase } from './application/use-cases/actualizar-estado-notificacion.use-case';
+import { ActualizarPreferenciaNotificacionesUseCase } from './application/use-cases/actualizar-preferencia-notificaciones.use-case';
+import { ConsultarPreferenciaNotificacionesUseCase } from './application/use-cases/consultar-preferencia-notificaciones.use-case';
 import { ConsultarHistorialPropioUseCase } from './application/use-cases/consultar-historial-propio.use-case';
 import { MarcarNotificacionLeidaUseCase } from './application/use-cases/marcar-notificacion-leida.use-case';
 import { RegistrarAvisoNuevoEstudianteUseCase } from './application/use-cases/registrar-aviso-nuevo-estudiante.use-case';
 import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/registrar-notificacion-historial.use-case';
+import { PreferenciaNotificacionesRepository } from './domain/repositories/preferencia-notificaciones.repository';
+import { PrismaPreferenciaNotificacionesRepository } from './infrastructure/persistence/prisma-preferencia-notificaciones.repository';
+import { PreferenciaNotificacionesController } from './presentation/controllers/preferencia-notificaciones.controller';
 import { HistorialNotificacionesRepository } from './domain/repositories/historial-notificaciones.repository';
 import { AvisoNuevoEstudianteListener } from './infrastructure/messaging/aviso-nuevo-estudiante.listener';
 import { PrismaHistorialNotificacionesRepository } from './infrastructure/persistence/prisma-historial-notificaciones.repository';
@@ -30,7 +35,11 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
 
 @Module({
   imports: [PrismaModule, UsersModule],
-  controllers: [SuscripcionesPushController, HistorialNotificacionesController],
+  controllers: [
+    SuscripcionesPushController,
+    HistorialNotificacionesController,
+    PreferenciaNotificacionesController,
+  ],
   providers: [
     RolesGuard,
     ConfiguracionPush,
@@ -43,8 +52,14 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     ActualizarEstadoNotificacionUseCase,
     MarcarNotificacionLeidaUseCase,
     ConsultarHistorialPropioUseCase,
+    ConsultarPreferenciaNotificacionesUseCase,
+    ActualizarPreferenciaNotificacionesUseCase,
     RegistrarAvisoNuevoEstudianteUseCase,
     AvisoNuevoEstudianteListener,
+    {
+      provide: PreferenciaNotificacionesRepository,
+      useClass: PrismaPreferenciaNotificacionesRepository,
+    },
     {
       provide: HistorialNotificacionesRepository,
       useClass: PrismaHistorialNotificacionesRepository,

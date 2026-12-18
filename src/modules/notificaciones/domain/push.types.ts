@@ -1,7 +1,12 @@
 import { ExcepcionDominio } from '../../../shared/domain/exceptions';
 
 export type EstadoEnvioPush =
-  'PENDIENTE' | 'EN_PROCESO' | 'ENTREGADA' | 'FALLIDA' | 'EXPIRADA';
+  | 'PENDIENTE'
+  | 'EN_PROCESO'
+  | 'ENTREGADA'
+  | 'FALLIDA'
+  | 'EXPIRADA'
+  | 'CANCELADA';
 
 export type UrgenciaPush = 'very-low' | 'low' | 'normal' | 'high';
 
@@ -16,7 +21,8 @@ export type CausaEnvioPush =
   | 'PUSH_NO_CONFIGURADO'
   | 'PUSH_RECHAZADO'
   | 'TTL_EXPIRADO_EN_INVOCACION'
-  | 'TTL_EXPIRADO_EN_REINTENTO';
+  | 'TTL_EXPIRADO_EN_REINTENTO'
+  | 'OPT_OUT_ACTIVO';
 
 /** Contenido variable de cada tipo; el título lo pone el sistema (RF-170). */
 export interface PayloadPush {

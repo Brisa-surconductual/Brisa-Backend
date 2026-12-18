@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CAUSA_OPT_OUT_ACTIVO } from '../../domain/enums/causa-notificacion.enum';
 import { construirNotificacion } from '../../domain/policies/notificacion.policy';
 import { decidirReintento } from '../../domain/policies/politica-reintentos';
 import { WebPushPort } from '../../domain/ports/web-push.port';
@@ -11,6 +12,7 @@ import type {
   SolicitudEnvioPush,
 } from '../../domain/push.types';
 import { EnviosPushRepository } from '../../domain/repositories/envios-push.repository';
+import { PreferenciaNotificacionesRepository } from '../../domain/repositories/preferencia-notificaciones.repository';
 import { SuscripcionesPushRepository } from '../../domain/repositories/suscripciones-push.repository';
 import { ConfiguracionPush } from '../ports/configuracion-push';
 
@@ -34,6 +36,7 @@ export class EnviarNotificacionPushUseCase {
     private readonly suscripciones: SuscripcionesPushRepository,
     private readonly webPush: WebPushPort,
     private readonly configuracion: ConfiguracionPush,
+    private readonly preferencias: PreferenciaNotificacionesRepository,
   ) {}
 
   async execute(solicitud: SolicitudEnvioPush): Promise<ResultadoEnvioPush> {
@@ -101,6 +104,11 @@ export class EnviarNotificacionPushUseCase {
 
     if (segundosRestantes <= 0) {
       return final('EXPIRADA', 'TTL_EXPIRADO_EN_REINTENTO');
+    }
+    // RF-96: con las notificaciones desactivadas no sale nada, tampoco en reintentos.
+    const apagadas = await this.preferencias.desactivadas([envio.idUsuario]);
+    if (apagadas.has(envio.idUsuario)) {
+      return final('CANCELADA', CAUSA_OPT_OUT_ACTIVO);
     }
     if (!this.webPush.disponible()) {
       return final('FALLIDA', 'PUSH_NO_CONFIGURADO');

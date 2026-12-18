@@ -47,6 +47,11 @@ function repositorio(): RepositorioMock {
   };
 }
 
+const sinOptOut = () =>
+  ({
+    desactivadas: jest.fn().mockResolvedValue(new Set<string>()),
+  }) as never;
+
 const codigoDe = async (p: Promise<unknown>) =>
   p.then(
     () => undefined,
@@ -64,9 +69,10 @@ describe('RegistrarNotificacionHistorialUseCase', () => {
     };
     repo.registrar.mockResolvedValue({ creada: false, notificacion: base });
 
-    const r = await new RegistrarNotificacionHistorialUseCase(repo).execute(
-      nueva,
-    );
+    const r = await new RegistrarNotificacionHistorialUseCase(
+      repo,
+      sinOptOut(),
+    ).execute(nueva);
 
     expect(r.creada).toBe(false);
     expect(repo.registrar).toHaveBeenCalledWith(
@@ -77,10 +83,28 @@ describe('RegistrarNotificacionHistorialUseCase', () => {
     );
   });
 
+  it('RF-96: con las notificaciones desactivadas registra NO_ENVIADA con OPT_OUT_ACTIVO', async () => {
+    const repo = repositorio();
+    repo.registrar.mockResolvedValue({ creada: true, notificacion: base });
+    const preferencias = {
+      desactivadas: jest.fn().mockResolvedValue(new Set([base.idUsuario])),
+    };
+    await new RegistrarNotificacionHistorialUseCase(
+      repo,
+      preferencias as never,
+    ).execute({ ...base, estadoEntrega: 'GENERADA', causa: null });
+    expect(repo.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        estadoEntrega: 'NO_ENVIADA',
+        causa: 'OPT_OUT_ACTIVO',
+      }),
+    );
+  });
+
   it('no escribe si la notificación es inválida', async () => {
     const repo = repositorio();
     const codigo = await codigoDe(
-      new RegistrarNotificacionHistorialUseCase(repo).execute({
+      new RegistrarNotificacionHistorialUseCase(repo, sinOptOut()).execute({
         ...base,
         estadoEntrega: 'NO_ENVIADA',
         causa: null,
