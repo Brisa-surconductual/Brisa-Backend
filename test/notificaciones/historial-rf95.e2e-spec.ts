@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
-import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import * as dotenv from 'dotenv';
@@ -10,10 +10,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RegistrarNotificacionHistorialUseCase } from '../../src/modules/notificaciones/application/use-cases/registrar-notificacion-historial.use-case';
 import { NotificacionesModule } from '../../src/modules/notificaciones/notificaciones.module';
 import { EquipoPsicologiaPort } from '../../src/modules/usuarios/application/ports/equipo-psicologia.port';
-import {
-  ESTUDIANTE_REGISTRADO,
-  type EstudianteRegistradoPayload,
-} from '../../src/modules/usuarios/application/ports/registro-estudiante.publisher';
+import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
+import { idEventoRegistro } from '../../src/modules/usuarios/application/services/id-evento-registro';
 import { crearActorConSesion } from '../administrativo/fixtures/actor-con-sesion';
 
 // web-push 4 es ESM puro y jest no lo carga; aquí no se envía nada.
@@ -23,7 +21,7 @@ jest.mock('web-push', () => ({
 }));
 
 /**
- * RF-95, integración con la BD de desarrollo (brisa_dev) de config/.env.
+ * RF-95, integración con la BD de desarrollo (brisa_dev) o brisa_rf95_scratch local.
  * Solo corre con RF95_E2E_REAL_DB=1. Crea usuarios con correo @example.invalid
  * y al terminar los borra (el historial se va con ellos por ON DELETE CASCADE).
  * El equipo se simula con usuarios de prueba: nunca se avisa al equipo real.
@@ -45,6 +43,7 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
   jest.setTimeout(120_000);
   let app: INestApplication;
   let prisma: PrismaService;
+  let prismaPermisos: PrismaService;
   let a: Actor;
   let b: Actor;
   const equipo: { actor: Actor; rol: 'ADMINISTRATIVO' | 'COORDINADOR_PSI' }[] =
@@ -96,10 +95,29 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
 
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL ?? 'postgres://invalida');
-    if (url.pathname !== '/brisa_dev') {
-      throw new Error('Esta prueba solo corre contra la BD brisa_dev.');
+    const local =
+      url.hostname === '127.0.0.1' && url.pathname === '/brisa_rf95_scratch';
+    if (url.pathname !== '/brisa_dev' && !local) {
+      throw new Error(
+        'Esta prueba requiere brisa_dev o brisa_rf95_scratch local.',
+      );
     }
     prisma = new PrismaService();
+    prismaPermisos = prisma;
+    if (local) {
+      // El propietario local prepara y limpia fixtures, pero la prohibición
+      // de DELETE debe comprobarse con el rol de aplicación.
+      const original = process.env.DATABASE_URL;
+      try {
+        url.username = 'brisa_app';
+        url.password = '';
+        process.env.DATABASE_URL = url.toString();
+        prismaPermisos = new PrismaService();
+      } finally {
+        if (original === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = original;
+      }
+    }
     const modulo = await Test.createTestingModule({
       imports: [
         EventEmitterModule.forRoot({ global: true }),
@@ -160,6 +178,7 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
       await prisma.$executeRaw`DELETE FROM usuario.consentimientos WHERE motivo_invalidacion = 'Prueba RF-95'`;
     }
     await app?.close();
+    if (prismaPermisos !== prisma) await prismaPermisos?.$disconnect();
   });
 
   describe('el usuario A no obtiene datos del B', () => {
@@ -208,12 +227,11 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
     });
 
     it('el equipo solo ve sus propios avisos', async () => {
-      const idEvento = randomUUID();
-      const payload: EstudianteRegistradoPayload = {
-        idUsuario: a.id,
-        idEvento,
-      };
-      await app.get(EventEmitter2).emitAsync(ESTUDIANTE_REGISTRADO, payload);
+      await app.get(RegistroCompletadoPort).avisarRegistroCompletado({
+        id_evento_registro: idEventoRegistro(a.id),
+        id_usuario_estudiante: a.id,
+        fecha_registro_completo: new Date().toISOString(),
+      });
 
       const [uno, dos] = equipo;
       const r1 = await listar(uno.actor);
@@ -272,16 +290,18 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
       ).toHaveLength(1);
     });
 
-    it('reenviar ESTUDIANTE_REGISTRADO con el mismo idEvento no duplica los avisos del equipo', async () => {
-      const idEvento = randomUUID();
-      const estudiante = randomUUID();
+    it('reenviar REGISTRO_COMPLETADO con el mismo idEvento no duplica los avisos del equipo', async () => {
+      const estudiante = b.id;
+      const idEvento = idEventoRegistro(estudiante);
+      const evento = {
+        id_evento_registro: idEvento,
+        id_usuario_estudiante: estudiante,
+        fecha_registro_completo: new Date().toISOString(),
+      };
       const emitir = () =>
-        app.get(EventEmitter2).emitAsync(ESTUDIANTE_REGISTRADO, {
-          idUsuario: estudiante,
-          idEvento,
-        });
-      await emitir();
-      await emitir();
+        app.get(RegistroCompletadoPort).avisarRegistroCompletado(evento);
+      await expect(emitir()).resolves.toEqual({ recibido: true });
+      await expect(emitir()).resolves.toEqual({ recibido: true });
       for (const { actor } of equipo) {
         const propios = (await filas(actor.id, 'REGISTRO_COMPLETADO')).filter(
           (f) => f.id_evento === idEvento,
@@ -290,7 +310,7 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
         // id_evento es el del evento de registro, nunca el del estudiante.
         expect(propios[0].id_evento).not.toBe(estudiante);
       }
-      expect(await filas(estudiante)).toHaveLength(0);
+      expect(await filas(estudiante, 'REGISTRO_COMPLETADO')).toHaveLength(0);
     });
 
     it('la BD rechaza un INSERT repetido', async () => {
@@ -355,7 +375,7 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
                   'texto', 'REGISTRO_COMPLETADO', ${randomUUID()})`,
       ).rejects.toThrow();
       await expect(
-        prisma.$executeRaw`DELETE FROM notificaciones.historial WHERE id_usuario = ${a.id}::uuid`,
+        prismaPermisos.$executeRaw`DELETE FROM notificaciones.historial WHERE id_usuario = ${a.id}::uuid`,
       ).rejects.toThrow();
     });
   });

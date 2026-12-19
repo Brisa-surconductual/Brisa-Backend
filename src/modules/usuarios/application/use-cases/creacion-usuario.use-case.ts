@@ -15,6 +15,9 @@ import { ConsentimientosRepository } from '../../domain/repositories/consetimien
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
 import { SessionService } from '../services/sesion.service';
 import { FechaNacimiento } from '../../domain/value-objects/fecha-nacimiento.vo';
+import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
+import { RegistroCompletadoPort } from '../ports/registro-completado.port';
+import { idEventoRegistro } from '../services/id-evento-registro';
 
 export interface ResultadoCreacionUsuario {
   tokenSesion: string;
@@ -31,6 +34,7 @@ export class CreacionUsuarioUseCase {
     private readonly consentimientosRepository: ConsentimientosRepository,
     private readonly sessionService: SessionService,
     private readonly registroPublisher: RegistroEstudiantePublisher,
+    private readonly registroCompletado: RegistroCompletadoPort,
   ) {}
 
   async execute(
@@ -85,6 +89,25 @@ export class CreacionUsuarioUseCase {
     );
 
     await this.usuarioRepository.crear(usuario, lineaBase, session.sesion);
+
+    // La PWA invoca este caso al confirmar la revisión final (RF-06).
+    // La cuenta, la línea base y la sesión ya quedaron persistidas.
+    if (usuario.estadoRegistro === EstadoRegistro.REGISTRO_COMPLETO) {
+      const idEvento = idEventoRegistro(usuario.id_usuario);
+      try {
+        await this.registroCompletado.avisarRegistroCompletado({
+          id_evento_registro: idEvento,
+          id_usuario_estudiante: usuario.id_usuario,
+          fecha_registro_completo: usuario.fechaRegistro.toISOString(),
+        });
+      } catch (error: unknown) {
+        this.logger.warn({
+          mensaje: 'No fue posible avisar a M07 del registro completado.',
+          id_evento_registro: idEvento,
+          error: error instanceof Error ? error.name : 'desconocido',
+        });
+      }
+    }
 
     try {
       await this.registroPublisher.publicar(usuario.id_usuario);

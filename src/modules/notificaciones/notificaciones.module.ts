@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
 import { UsersModule } from '../usuarios/users.module';
@@ -22,7 +22,9 @@ import { PreferenciaNotificacionesRepository } from './domain/repositories/prefe
 import { PrismaPreferenciaNotificacionesRepository } from './infrastructure/persistence/prisma-preferencia-notificaciones.repository';
 import { PreferenciaNotificacionesController } from './presentation/controllers/preferencia-notificaciones.controller';
 import { HistorialNotificacionesRepository } from './domain/repositories/historial-notificaciones.repository';
-import { AvisoNuevoEstudianteListener } from './infrastructure/messaging/aviso-nuevo-estudiante.listener';
+import { AvisarNuevoEstudianteUseCase } from './application/use-cases/avisar-nuevo-estudiante.use-case';
+import { RecepcionRegistroCompletadoRepository } from './domain/repositories/recepcion-registro-completado.repository';
+import { PrismaRecepcionRegistroCompletadoRepository } from './infrastructure/persistence/prisma-recepcion-registro-completado.repository';
 import { PrismaHistorialNotificacionesRepository } from './infrastructure/persistence/prisma-historial-notificaciones.repository';
 import { HistorialNotificacionesController } from './presentation/controllers/historial-notificaciones.controller';
 import { WebPushPort } from './domain/ports/web-push.port';
@@ -35,7 +37,7 @@ import { WebPushAdapter } from './infrastructure/web-push.adapter';
 import { SuscripcionesPushController } from './presentation/controllers/suscripciones-push.controller';
 
 @Module({
-  imports: [PrismaModule, UsersModule],
+  imports: [PrismaModule, forwardRef(() => UsersModule)],
   controllers: [
     SuscripcionesPushController,
     HistorialNotificacionesController,
@@ -56,7 +58,11 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     ConsultarPreferenciaNotificacionesUseCase,
     ActualizarPreferenciaNotificacionesUseCase,
     RegistrarAvisoNuevoEstudianteUseCase,
-    AvisoNuevoEstudianteListener,
+    AvisarNuevoEstudianteUseCase,
+    {
+      provide: RecepcionRegistroCompletadoRepository,
+      useClass: PrismaRecepcionRegistroCompletadoRepository,
+    },
     {
       provide: PreferenciaNotificacionesRepository,
       useClass: PrismaPreferenciaNotificacionesRepository,
@@ -82,6 +88,7 @@ import { SuscripcionesPushController } from './presentation/controllers/suscripc
     EnviarNotificacionPushUseCase,
     RegistrarNotificacionHistorialUseCase,
     ActualizarEstadoNotificacionUseCase,
+    AvisarNuevoEstudianteUseCase,
   ],
 })
 export class NotificacionesModule {}

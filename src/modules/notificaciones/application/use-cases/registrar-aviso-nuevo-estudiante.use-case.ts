@@ -24,6 +24,12 @@ export class RegistrarAvisoNuevoEstudianteUseCase {
 
   async execute(idEvento: string): Promise<void> {
     const integrantes = await this.equipo.listarActivos();
+    if (integrantes.length === 0) {
+      this.logger.warn(
+        'No hay integrantes activos del equipo para el aviso de registro.',
+      );
+      return;
+    }
     // Un integrante con error no debe dejar sin aviso a los demás.
     const resultados = await Promise.allSettled(
       integrantes.map((i) =>
@@ -53,6 +59,11 @@ export class RegistrarAvisoNuevoEstudianteUseCase {
         .join('; ');
       this.logger.warn(
         `No se registró el aviso de nuevo estudiante para ${fallidos.length} integrante(s) del equipo: ${motivo}`,
+      );
+      // Los registros exitosos quedan guardados; el siguiente intento se deduplica en RF-95.
+      throw new AggregateError(
+        fallidos.map((r): unknown => r.reason),
+        'No se registraron todos los avisos de nuevo estudiante.',
       );
     }
   }

@@ -14,6 +14,12 @@ import { RecuperacionRepository } from '../../src/modules/usuarios/domain/reposi
 import { EstadoCuenta } from '../../src/modules/usuarios/domain/enums/estado-cuenta';
 import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 
+// UsersModule importa M07 por el contrato RF-06; esta suite no usa Web Push.
+jest.mock('web-push', () => ({
+  setVapidDetails: jest.fn(),
+  sendNotification: jest.fn(),
+}));
+
 const url = process.env.RF07_TEST_DATABASE_URL;
 const conPostgres = url ? describe : describe.skip;
 jest.setTimeout(30_000);
