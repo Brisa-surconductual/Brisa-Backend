@@ -9,6 +9,11 @@ import type { RestablecimientoRecuperacionTransaccion } from '../../domain/repos
 import type { EstadoCuenta } from '../../domain/enums/estado-cuenta';
 import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 import { FalloOperacionUsuarioException } from '../../application/ports/errores-operacion-usuarios';
+import {
+  bloquearClaveAutenticacion,
+  reiniciarIntentosCorreo,
+} from './prisma-intentos-autenticacion.repository';
+import { claveIntentosAutenticacion } from '../security/clave-intentos-autenticacion';
 
 // Las solicitudes concurrentes esperan el candado por correo y, al restablecer,
 // la transacción incluye el cálculo del hash de la nueva contraseña.
@@ -29,6 +34,8 @@ export class PrismaSolicitudRecuperacionRepository implements RecuperacionReposi
       return await this.prisma.$transaction(async (tx) => {
         // El mismo candado que la emisión impide consumir un código reemplazado.
         await tx.$queryRaw`SELECT true AS bloqueado FROM pg_advisory_xact_lock(hashtextextended('rf07:' || ${correo}, 0))`;
+        const claveCorreo = claveIntentosAutenticacion('CORREO', correo);
+        await bloquearClaveAutenticacion(tx, claveCorreo);
         const [cuenta] = await tx.$queryRaw<
           { idUsuario: string; estado: EstadoCuenta }[]
         >`
@@ -84,6 +91,7 @@ export class PrismaSolicitudRecuperacionRepository implements RecuperacionReposi
                 AND estado_codigo = 'ACTIVO'`;
             if (codigos !== 1)
               throw new Error('No se pudo consumir el código de recuperación.');
+            await reiniciarIntentosCorreo(tx, claveCorreo);
           },
         });
       }, OPCIONES_TRANSACCION_RECUPERACION);
