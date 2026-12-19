@@ -1,10 +1,43 @@
 import type { ExcepcionDominio } from '../../../../shared/domain/exceptions';
-import { estadoErrorHttp } from '../../../../shared/presentation/filters/estado-error-http';
+import {
+  HTTP_POR_TIPO,
+  estadoErrorHttp,
+} from '../../../../shared/presentation/filters/estado-error-http';
 import { ConsentimientoVigenteNoConfiguradoException } from '../../application/ports/consentimiento-vigente-no-configurado.exception';
+import { CredencialesInvalidasException } from '../../domain/exeption/credenciales-invalidas.exception';
+import {
+  CaptchaInvalidoException,
+  CaptchaNoDisponibleException,
+  CaptchaRequeridoException,
+  DemasiadosIntentosException,
+} from '../../domain/exeption/control-intentos-autenticacion.exception';
 
 export function serializarExcepcionUsuarios(
   error: ExcepcionDominio,
 ): object | undefined {
+  const cuerpo = { ...HTTP_POR_TIPO[error.tipo], message: error.message };
+  if (error instanceof CredencialesInvalidasException) {
+    return {
+      message: cuerpo.message,
+      error: cuerpo.error,
+      statusCode: cuerpo.statusCode,
+      captcha_requerido: error.captchaRequerido,
+    };
+  }
+  if (error instanceof DemasiadosIntentosException) {
+    return {
+      ...cuerpo,
+      codigo: error.codigo,
+      reintentar_en_segundos: error.reintentarEnSegundos,
+    };
+  }
+  if (
+    error instanceof CaptchaRequeridoException ||
+    error instanceof CaptchaInvalidoException ||
+    error instanceof CaptchaNoDisponibleException
+  ) {
+    return { ...cuerpo, codigo: error.codigo };
+  }
   if (!(error instanceof ConsentimientoVigenteNoConfiguradoException))
     return undefined;
   return {

@@ -1,4 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class IniciarSesionDtoRequest {
   @IsEmail()
@@ -7,4 +13,9 @@ export class IniciarSesionDtoRequest {
   @IsString()
   @IsNotEmpty()
   contrasena!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
 }
