@@ -2215,6 +2215,18 @@ model registros_completados_recibidos {
   @@schema("notificaciones")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model intentos_autenticacion {
+  clave_hash     String    @id
+  tipo           String
+  fallos         Int
+  inicio_ventana DateTime  @db.Timestamptz(6)
+  pausa_hasta    DateTime? @db.Timestamptz(6)
+
+  @@index([inicio_ventana], map: "idx_intentos_autenticacion_inicio_ventana")
+  @@schema("usuario")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
