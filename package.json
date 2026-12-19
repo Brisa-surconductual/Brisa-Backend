@@ -85,6 +85,9 @@
     "modulePaths": [
       "<rootDir>/.."
     ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/../test/support/web-push.mock.ts"
+    ],
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
