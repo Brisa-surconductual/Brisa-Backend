@@ -8,7 +8,10 @@ import { ConsentimientosRepository } from '../../domain/repositories/consetimien
 export class EstadoRegistroSesionService {
   constructor(private readonly consentimientos: ConsentimientosRepository) {}
 
-  async resolver(usuario: Usuario): Promise<EstadoRegistro> {
+  async resolver(
+    usuario: Usuario,
+    obtenerVigente = () => this.consentimientos.obtenerIdConsitimientoVigente(),
+  ): Promise<EstadoRegistro> {
     if (
       usuario.rol !== Rol.ESTUDIANTE ||
       usuario.estadoRegistro === EstadoRegistro.PENDIENTE_CONSENTIMIENTO
@@ -20,8 +23,7 @@ export class EstadoRegistroSesionService {
       !usuario.consentimeintoAceptado ||
       !usuario.registroConsumoAceptado ||
       !usuario.idConsentimiento ||
-      usuario.idConsentimiento !==
-        (await this.consentimientos.obtenerIdConsitimientoVigente())
+      usuario.idConsentimiento !== (await obtenerVigente())
     ) {
       return EstadoRegistro.PENDIENTE_CONSENTIMIENTO;
     }

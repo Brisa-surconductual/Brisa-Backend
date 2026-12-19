@@ -8,8 +8,25 @@ import { EnvironmentSessionConfig } from './config/environment-session.config';
 import { ExpirarSesionesCron } from './cron/expirar-sesiones.cron';
 import { CryptoSessionTokenGenerator } from './security/crypto-session-token-generator';
 import { Sha256SessionTokenHasher } from './security/sha256-session-token-hasher';
+import { IntentosAutenticacionRepository } from '../domain/repositories/intentos-autenticacion.repository';
+import { PrismaIntentosAutenticacionRepository } from './persistence/prisma-intentos-autenticacion.repository';
+import { PoliticaIntentosAutenticacion } from '../domain/policies/intentos-autenticacion.policy';
+import { crearPoliticaIntentosAutenticacion } from './config/environment-intentos-autenticacion.config';
+import { CaptchaPort } from '../application/ports/captcha.port';
+import { CaptchaNoDisponibleAdapter } from './security/captcha-no-disponible.adapter';
+import { LimpiarIntentosAutenticacionCron } from './cron/limpiar-intentos-autenticacion.cron';
 
 export const SesionInfrastructureProviders = [
+  {
+    provide: IntentosAutenticacionRepository,
+    useClass: PrismaIntentosAutenticacionRepository,
+  },
+  {
+    provide: PoliticaIntentosAutenticacion,
+    useFactory: crearPoliticaIntentosAutenticacion,
+  },
+  { provide: CaptchaPort, useClass: CaptchaNoDisponibleAdapter },
+  LimpiarIntentosAutenticacionCron,
   {
     provide: SesionRepository,
     useClass: PrismaSesionRepository,

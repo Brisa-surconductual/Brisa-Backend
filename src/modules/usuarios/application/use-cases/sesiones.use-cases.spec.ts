@@ -20,59 +20,112 @@ import { RegistrarActividadSesionUseCase } from './registrar-actividad-sesion.us
 import { ExpirarSesionesUseCase } from './expirar-sesiones.use-case';
 import { RenovarCsrfSesionUseCase } from './renovar-csrf-sesion.use-case';
 import { EstadoRegistroSesionService } from '../services/estado-registro-sesion.service';
+import { IntentoAutenticacionTransaccion } from '../../domain/repositories/intentos-autenticacion.repository';
+import {
+  LIMITES_INTENTOS_AUTENTICACION,
+  PoliticaIntentosAutenticacion,
+} from '../../domain/policies/intentos-autenticacion.policy';
+
+type MockDe<T> = {
+  [K in keyof T]: T[K] extends (...args: infer P) => infer R
+    ? jest.Mock<R, P>
+    : T[K];
+};
+
+function mockFuncion<T extends (...args: never[]) => unknown>() {
+  return jest.fn<ReturnType<T>, Parameters<T>>();
+}
 
 describe('Casos de uso de sesiones PWA', () => {
-  let usuarioRepository: jest.Mocked<UsuarioRepository>;
-  let sesionRepository: jest.Mocked<SesionRepository>;
-  let passwordHasher: jest.Mocked<PasswordHasher>;
-  let sessionConfig: jest.Mocked<SessionConfig>;
-  let tokenGenerator: jest.Mocked<SessionTokenGenerator>;
-  let tokenHasher: jest.Mocked<SessionTokenHasher>;
-  let consentimientos: jest.Mocked<ConsentimientosRepository>;
+  let usuarioRepository: MockDe<UsuarioRepository>;
+  let sesionRepository: MockDe<SesionRepository>;
+  let passwordHasher: MockDe<PasswordHasher>;
+  let sessionConfig: MockDe<SessionConfig>;
+  let tokenGenerator: MockDe<SessionTokenGenerator>;
+  let tokenHasher: MockDe<SessionTokenHasher>;
+  let consentimientos: MockDe<ConsentimientosRepository>;
+  const ahoraIntento = new Date('2026-12-19T00:00:00Z');
+  let intento: MockDe<IntentoAutenticacionTransaccion>;
+  const verificarCaptcha = jest.fn<
+    Promise<boolean>,
+    [string, string, AbortSignal]
+  >();
+  const ip = '192.0.2.1';
 
   beforeEach(() => {
     usuarioRepository = {
-      crear: jest.fn(),
-      buscarPorCorreo: jest.fn(),
-      buscarPorId: jest.fn(),
-      actualizar: jest.fn(),
-      crearAdministrador: jest.fn(),
-      buscarPorTermino: jest.fn(),
-      actualizarConsentimientoYEstado: jest.fn(),
+      crear: mockFuncion<UsuarioRepository['crear']>(),
+      buscarPorCorreo: mockFuncion<UsuarioRepository['buscarPorCorreo']>(),
+      buscarPorId: mockFuncion<UsuarioRepository['buscarPorId']>(),
+      actualizar: mockFuncion<UsuarioRepository['actualizar']>(),
+      crearAdministrador:
+        mockFuncion<UsuarioRepository['crearAdministrador']>(),
+      buscarPorTermino: mockFuncion<UsuarioRepository['buscarPorTermino']>(),
+      actualizarConsentimientoYEstado:
+        mockFuncion<UsuarioRepository['actualizarConsentimientoYEstado']>(),
     };
     sesionRepository = {
-      crear: jest.fn(),
-      buscarActivaPorTokenHash: jest.fn(),
-      cerrarActiva: jest.fn(),
-      registrarActividad: jest.fn(),
-      actualizarCsrfToken: jest.fn(),
-      expirarPorInactividad: jest.fn(),
-      expirarPorSegundoPlano: jest.fn(),
+      crear: mockFuncion<SesionRepository['crear']>(),
+      buscarActivaPorTokenHash:
+        mockFuncion<SesionRepository['buscarActivaPorTokenHash']>(),
+      cerrarActiva: mockFuncion<SesionRepository['cerrarActiva']>(),
+      registrarActividad: mockFuncion<SesionRepository['registrarActividad']>(),
+      actualizarCsrfToken:
+        mockFuncion<SesionRepository['actualizarCsrfToken']>(),
+      expirarPorInactividad:
+        mockFuncion<SesionRepository['expirarPorInactividad']>(),
+      expirarPorSegundoPlano:
+        mockFuncion<SesionRepository['expirarPorSegundoPlano']>(),
     };
     passwordHasher = {
-      hash: jest.fn(),
-      compare: jest.fn(),
+      hash: mockFuncion<PasswordHasher['hash']>(),
+      compare: mockFuncion<PasswordHasher['compare']>(),
     };
     sessionConfig = {
-      obtenerLimiteInactividadMinutos: jest.fn().mockReturnValue(15),
-      obtenerLimiteSegundoPlanoMinutos: jest.fn().mockReturnValue(10),
+      obtenerLimiteInactividadMinutos:
+        mockFuncion<
+          SessionConfig['obtenerLimiteInactividadMinutos']
+        >().mockReturnValue(15),
+      obtenerLimiteSegundoPlanoMinutos:
+        mockFuncion<
+          SessionConfig['obtenerLimiteSegundoPlanoMinutos']
+        >().mockReturnValue(10),
     };
     tokenGenerator = {
-      generarToken: jest
-        .fn()
+      generarToken: mockFuncion<SessionTokenGenerator['generarToken']>()
         .mockReturnValueOnce('token-sesion')
         .mockReturnValueOnce('token-csrf'),
     };
     tokenHasher = {
-      hash: jest.fn(async (token: string) => `hash-${token}`),
-      compare: jest.fn(),
+      hash: jest.fn((token: string) => Promise.resolve(`hash-${token}`)),
+      compare: mockFuncion<SessionTokenHasher['compare']>(),
     };
     consentimientos = {
-      buscarPorId: jest.fn(),
-      findVigentes: jest.fn(),
-      obtenerIdConsitimientoVigente: jest.fn().mockResolvedValue(
-        '00000000-0000-4000-8000-000000000002',
-      ),
+      buscarPorId: mockFuncion<ConsentimientosRepository['buscarPorId']>(),
+      findVigentes: mockFuncion<ConsentimientosRepository['findVigentes']>(),
+      obtenerIdConsitimientoVigente: mockFuncion<
+        ConsentimientosRepository['obtenerIdConsitimientoVigente']
+      >().mockResolvedValue('00000000-0000-4000-8000-000000000002'),
+    };
+    verificarCaptcha.mockReset();
+    verificarCaptcha.mockResolvedValue(true);
+    intento = {
+      ahora: ahoraIntento,
+      correo: null,
+      ip: null,
+      obtenerAhora:
+        mockFuncion<
+          IntentoAutenticacionTransaccion['obtenerAhora']
+        >().mockResolvedValue(ahoraIntento),
+      buscarUsuario:
+        mockFuncion<IntentoAutenticacionTransaccion['buscarUsuario']>(),
+      obtenerConsentimientoVigente:
+        consentimientos.obtenerIdConsitimientoVigente,
+      crearSesion: sesionRepository.crear,
+      registrarFallos:
+        mockFuncion<IntentoAutenticacionTransaccion['registrarFallos']>(),
+      reiniciarCorreo:
+        mockFuncion<IntentoAutenticacionTransaccion['reiniciarCorreo']>(),
     };
   });
 
@@ -84,10 +137,13 @@ describe('Casos de uso de sesiones PWA', () => {
       passwordHasher.compare.mockResolvedValue(true);
       const useCase = crearCasoInicio();
 
-      const resultado = await useCase.execute({
-        correoElectronico: '  USUARIO@EXAMPLE.COM ',
-        contrasena: 'Segura1!',
-      });
+      const resultado = await useCase.execute(
+        {
+          correoElectronico: '  USUARIO@EXAMPLE.COM ',
+          contrasena: 'Segura1!',
+        },
+        ip,
+      );
 
       expect(resultado.tokenSesion).toBe('token-sesion');
       expect(resultado.respuesta.alcance).toBe(AlcanceSesion.LIMITADA);
@@ -109,13 +165,17 @@ describe('Casos de uso de sesiones PWA', () => {
       );
       passwordHasher.compare.mockResolvedValue(true);
 
-      const resultado = await crearCasoInicio().execute({
-        correoElectronico: 'usuario@example.com',
-        contrasena: 'Segura1!',
-      });
+      const resultado = await crearCasoInicio().execute(
+        {
+          correoElectronico: 'usuario@example.com',
+          contrasena: 'Segura1!',
+        },
+        ip,
+      );
 
       expect(resultado.respuesta.alcance).toBe(AlcanceSesion.COMPLETA);
       expect(resultado.respuesta.siguienteAccion).toBe('INGRESAR');
+      expect(intento.reiniciarCorreo).toHaveBeenCalledTimes(1);
     });
 
     it('no crea sesión cuando la contraseña es incorrecta', async () => {
@@ -126,10 +186,13 @@ describe('Casos de uso de sesiones PWA', () => {
 
       await expect(
         rechazoHttp(
-          crearCasoInicio().execute({
-            correoElectronico: 'usuario@example.com',
-            contrasena: 'incorrecta',
-          }),
+          crearCasoInicio().execute(
+            {
+              correoElectronico: 'usuario@example.com',
+              contrasena: 'incorrecta',
+            },
+            ip,
+          ),
         ),
       ).rejects.toMatchObject({ status: 401 });
       expect(sesionRepository.crear).not.toHaveBeenCalled();
@@ -141,16 +204,140 @@ describe('Casos de uso de sesiones PWA', () => {
 
       await expect(
         rechazoHttp(
-          crearCasoInicio().execute({
-            correoElectronico: 'inexistente@example.com',
-            contrasena: 'Segura1!',
-          }),
+          crearCasoInicio().execute(
+            {
+              correoElectronico: 'inexistente@example.com',
+              contrasena: 'Segura1!',
+            },
+            ip,
+          ),
         ),
       ).rejects.toMatchObject({ status: 401 });
       expect(passwordHasher.compare).toHaveBeenCalledWith(
         'Segura1!',
         expect.stringMatching(/^\$2b\$12\$/),
       );
+    });
+
+    it('devuelve captcha_requerido al alcanzar el tercer fallo', async () => {
+      intento.correo = {
+        fallos: 2,
+        inicioVentana: ahoraIntento,
+        pausaHasta: null,
+      };
+      usuarioRepository.buscarPorCorreo.mockResolvedValue(null);
+      passwordHasher.compare.mockResolvedValue(false);
+      await expect(
+        crearCasoInicio().execute(
+          {
+            correoElectronico: 'usuario@example.com',
+            contrasena: 'incorrecta',
+          },
+          ip,
+        ),
+      ).rejects.toMatchObject({ captchaRequerido: true });
+      expect(intento.registrarFallos).toHaveBeenCalledWith(
+        { fallos: 3, inicioVentana: ahoraIntento, pausaHasta: null },
+        { fallos: 1, inicioVentana: ahoraIntento, pausaHasta: null },
+      );
+    });
+
+    it.each(['correo', 'ip'] as const)(
+      'exige captcha por %s antes de consultar la cuenta',
+      async (tipo) => {
+        intento[tipo] = {
+          fallos: tipo === 'correo' ? 3 : 10,
+          inicioVentana: ahoraIntento,
+          pausaHasta: null,
+        };
+        await expect(
+          crearCasoInicio().execute(
+            {
+              correoElectronico: 'usuario@example.com',
+              contrasena: 'incorrecta',
+            },
+            ip,
+          ),
+        ).rejects.toMatchObject({ codigo: 'CAPTCHA_REQUERIDO' });
+        expect(usuarioRepository.buscarPorCorreo).not.toHaveBeenCalled();
+        expect(passwordHasher.compare).not.toHaveBeenCalled();
+        expect(intento.registrarFallos).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rechaza captcha inválido sin autenticar ni aumentar los fallos', async () => {
+      intento.correo = {
+        fallos: 3,
+        inicioVentana: ahoraIntento,
+        pausaHasta: null,
+      };
+      verificarCaptcha.mockResolvedValue(false);
+      await expect(
+        crearCasoInicio().execute(
+          {
+            correoElectronico: 'usuario@example.com',
+            contrasena: 'incorrecta',
+            captchaToken: 'token',
+          },
+          ip,
+        ),
+      ).rejects.toMatchObject({ codigo: 'CAPTCHA_INVALIDO' });
+      expect(passwordHasher.compare).not.toHaveBeenCalled();
+      expect(intento.registrarFallos).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un proveedor que no responde en tres segundos', async () => {
+      jest.useFakeTimers();
+      try {
+        intento.correo = {
+          fallos: 3,
+          inicioVentana: ahoraIntento,
+          pausaHasta: null,
+        };
+        verificarCaptcha.mockImplementation(() => new Promise(() => undefined));
+        const operacion = crearCasoInicio().execute(
+          {
+            correoElectronico: 'usuario@example.com',
+            contrasena: 'incorrecta',
+            captchaToken: 'token',
+          },
+          ip,
+        );
+        const afirmacion = expect(operacion).rejects.toMatchObject({
+          codigo: 'CAPTCHA_NO_DISPONIBLE',
+        });
+        await jest.advanceTimersByTimeAsync(3000);
+        await afirmacion;
+        expect(verificarCaptcha.mock.calls[0][2].aborted).toBe(true);
+        expect(passwordHasher.compare).not.toHaveBeenCalled();
+        expect(intento.registrarFallos).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('durante la pausa no valida captcha, contraseña ni prolonga la pausa', async () => {
+      intento.correo = {
+        fallos: 8,
+        inicioVentana: ahoraIntento,
+        pausaHasta: new Date(ahoraIntento.getTime() + 33_000),
+      };
+      await expect(
+        crearCasoInicio().execute(
+          {
+            correoElectronico: 'usuario@example.com',
+            contrasena: 'Segura1!',
+            captchaToken: 'token',
+          },
+          ip,
+        ),
+      ).rejects.toMatchObject({
+        codigo: 'DEMASIADOS_INTENTOS',
+        reintentarEnSegundos: 33,
+      });
+      expect(verificarCaptcha).not.toHaveBeenCalled();
+      expect(passwordHasher.compare).not.toHaveBeenCalled();
+      expect(intento.registrarFallos).not.toHaveBeenCalled();
     });
   });
 
@@ -232,8 +419,16 @@ describe('Casos de uso de sesiones PWA', () => {
 
   function crearCasoInicio(): IniciarSesionUseCase {
     return new IniciarSesionUseCase(
-      usuarioRepository,
-      sesionRepository,
+      {
+        ejecutar: (correo, _ip, accion) =>
+          accion({
+            ...intento,
+            buscarUsuario: () => usuarioRepository.buscarPorCorreo(correo),
+          }),
+        limpiarVencidos: jest.fn(),
+      },
+      new PoliticaIntentosAutenticacion(LIMITES_INTENTOS_AUTENTICACION),
+      { verificar: verificarCaptcha },
       passwordHasher,
       sessionConfig,
       tokenGenerator,
