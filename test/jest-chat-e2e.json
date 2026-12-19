@@ -2,6 +2,7 @@
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": "..",
   "modulePaths": ["<rootDir>"],
+  "setupFilesAfterEnv": ["<rootDir>/test/support/web-push.mock.ts"],
   "testEnvironment": "node",
   "testRegex": "test/chat/.*\\.e2e-spec\\.ts$",
   "transform": {

@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
+import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { UsuarioInfraestructureProviders } from './infrastructure/usuario.providers';
 import { UsuarioAplicationProviders } from './application/usuario.providers';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -23,6 +24,7 @@ import { EquipoPsicologiaPort } from './application/ports/equipo-psicologia.port
 import { PrismaEstadisticasProgramaRepository } from './infrastructure/persistence/prisma-estadisticas-programa.repository';
 
 @Module({
+  imports: [forwardRef(() => NotificacionesModule)],
   controllers: [
     UsuariosController,
     SesionesController,

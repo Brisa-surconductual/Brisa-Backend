@@ -1,4 +1,5 @@
 import { rechazoHttp } from '../../../../../test/support/excepciones-http';
+import { Logger } from '@nestjs/common';
 import { RegistroEstudiantePublisher } from '../ports/registro-estudiante.publisher';
 import { Sesion } from '../../domain/entities/sesiones.entity';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
@@ -9,6 +10,9 @@ import { UsuarioRepository } from '../../domain/repositories/user.repository';
 import { PasswordHasher } from '../ports/password-hasher';
 import { SessionService } from '../services/sesion.service';
 import { CreacionUsuarioUseCase } from './creacion-usuario.use-case';
+import { RegistroCompletadoPort } from '../ports/registro-completado.port';
+import { idEventoRegistro } from '../services/id-evento-registro';
+import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
 
 type BoundMock<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => infer R
@@ -24,6 +28,10 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
   const registroPublisher: BoundMock<RegistroEstudiantePublisher> = {
     publicar: mockMethod<RegistroEstudiantePublisher['publicar']>(),
   };
+  const registroCompletado: BoundMock<RegistroCompletadoPort> = {
+    avisarRegistroCompletado:
+      mockMethod<RegistroCompletadoPort['avisarRegistroCompletado']>(),
+  };
   let usuarioRepository: BoundMock<UsuarioRepository>;
   let passwordHasher: BoundMock<PasswordHasher>;
   let consentimientosRepository: BoundMock<ConsentimientosRepository>;
@@ -31,6 +39,10 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
 
   beforeEach(() => {
     registroPublisher.publicar.mockReset();
+    registroCompletado.avisarRegistroCompletado.mockReset();
+    registroCompletado.avisarRegistroCompletado.mockResolvedValue({
+      recibido: true,
+    });
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-08-28T12:00:00.000Z'));
 
@@ -72,6 +84,7 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
       consentimientosRepository,
       sessionService as unknown as SessionService,
       registroPublisher,
+      registroCompletado,
     );
 
     await expect(
@@ -88,11 +101,113 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
     expect(sessionService.crearSesion).not.toHaveBeenCalled();
     expect(usuarioRepository.crear).not.toHaveBeenCalled();
     expect(registroPublisher.publicar).not.toHaveBeenCalled();
+    expect(registroCompletado.avisarRegistroCompletado).not.toHaveBeenCalled();
   });
 
   it('persiste el flujo completo de un adulto con la fecha normalizada', async () => {
+    prepararRegistroValido();
+
+    const casoUso = new CreacionUsuarioUseCase(
+      usuarioRepository,
+      passwordHasher,
+      consentimientosRepository,
+      sessionService as unknown as SessionService,
+      registroPublisher,
+      registroCompletado,
+    );
+
+    await casoUso.execute(crearDto(new Date('2008-08-28T18:45:00.000Z')));
+
+    expect(sessionService.crearSesion).toHaveBeenCalledWith(
+      expect.any(String),
+      AlcanceSesion.COMPLETA,
+    );
+    expect(usuarioRepository.crear).toHaveBeenCalledTimes(1);
+
+    expect(registroPublisher.publicar).toHaveBeenCalledTimes(1);
+    expect(usuarioRepository.crear.mock.invocationCallOrder[0]).toBeLessThan(
+      registroPublisher.publicar.mock.invocationCallOrder[0],
+    );
+    const [usuario, lineaBase, sesion] = usuarioRepository.crear.mock.calls[0];
+    expect(usuario.estadoRegistro).toBe(EstadoRegistro.REGISTRO_COMPLETO);
+    expect(registroCompletado.avisarRegistroCompletado).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(registroCompletado.avisarRegistroCompletado).toHaveBeenCalledWith({
+      id_evento_registro: idEventoRegistro(usuario.id_usuario),
+      id_usuario_estudiante: usuario.id_usuario,
+      fecha_registro_completo: usuario.fechaRegistro.toISOString(),
+    });
+    expect(usuarioRepository.crear.mock.invocationCallOrder[0]).toBeLessThan(
+      registroCompletado.avisarRegistroCompletado.mock.invocationCallOrder[0],
+    );
+    expect(registroPublisher.publicar).toHaveBeenCalledWith(usuario.id_usuario);
+    expect(lineaBase.id_usuario).toBe(usuario.id_usuario);
+    expect(sesion.id_usuario).toBe(usuario.id_usuario);
+    expect(lineaBase.fechaNacimiento).toEqual(
+      new Date('2008-08-28T00:00:00.000Z'),
+    );
+  });
+
+  it('un fallo guardando el registro no emite el aviso ni el evento de asignación', async () => {
+    prepararRegistroValido();
+    usuarioRepository.crear.mockRejectedValue(
+      new Error('fallo de persistencia'),
+    );
+    await expect(
+      casoUso().execute(crearDto(new Date('2000-08-28'))),
+    ).rejects.toThrow('fallo de persistencia');
+    expect(registroCompletado.avisarRegistroCompletado).not.toHaveBeenCalled();
+    expect(registroPublisher.publicar).not.toHaveBeenCalled();
+  });
+
+  it('si falla M07, conserva el resultado completo y publica la inicialización de Cronograma', async () => {
+    prepararRegistroValido();
+    const bitacora = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    registroCompletado.avisarRegistroCompletado.mockRejectedValue(
+      new Error('M07 no disponible'),
+    );
+    try {
+      const resultado = await casoUso().execute(
+        crearDto(new Date('2000-08-28')),
+      );
+      expect(resultado.respuesta.estado_registro).toBe(
+        EstadoRegistro.REGISTRO_COMPLETO,
+      );
+      expect(usuarioRepository.crear).toHaveBeenCalledTimes(1);
+      expect(registroCompletado.avisarRegistroCompletado).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(registroPublisher.publicar).toHaveBeenCalledTimes(1);
+      expect(bitacora).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mensaje: 'No fue posible avisar a M07 del registro completado.',
+          id_evento_registro: expect.any(String) as unknown,
+          error: 'Error',
+        }),
+      );
+    } finally {
+      bitacora.mockRestore();
+    }
+  });
+
+  function casoUso() {
+    return new CreacionUsuarioUseCase(
+      usuarioRepository,
+      passwordHasher,
+      consentimientosRepository,
+      sessionService as unknown as SessionService,
+      registroPublisher,
+      registroCompletado,
+    );
+  }
+
+  function prepararRegistroValido() {
     passwordHasher.hash.mockResolvedValue('hash-seguro');
     usuarioRepository.buscarPorCorreo.mockResolvedValue(null);
+    usuarioRepository.crear.mockResolvedValue(undefined);
     consentimientosRepository.obtenerIdConsitimientoVigente.mockResolvedValue(
       '00000000-0000-4000-8000-000000000010',
     );
@@ -109,35 +224,7 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
         csrfToken: 'token-csrf',
       }),
     );
-
-    const casoUso = new CreacionUsuarioUseCase(
-      usuarioRepository,
-      passwordHasher,
-      consentimientosRepository,
-      sessionService as unknown as SessionService,
-      registroPublisher,
-    );
-
-    await casoUso.execute(crearDto(new Date('2008-08-28T18:45:00.000Z')));
-
-    expect(sessionService.crearSesion).toHaveBeenCalledWith(
-      expect.any(String),
-      AlcanceSesion.COMPLETA,
-    );
-    expect(usuarioRepository.crear).toHaveBeenCalledTimes(1);
-
-    expect(registroPublisher.publicar).toHaveBeenCalledTimes(1);
-    expect(usuarioRepository.crear.mock.invocationCallOrder[0]).toBeLessThan(
-      registroPublisher.publicar.mock.invocationCallOrder[0],
-    );
-    const [usuario, lineaBase, sesion] = usuarioRepository.crear.mock.calls[0];
-    expect(registroPublisher.publicar).toHaveBeenCalledWith(usuario.id_usuario);
-    expect(lineaBase.id_usuario).toBe(usuario.id_usuario);
-    expect(sesion.id_usuario).toBe(usuario.id_usuario);
-    expect(lineaBase.fechaNacimiento).toEqual(
-      new Date('2008-08-28T00:00:00.000Z'),
-    );
-  });
+  }
 
   function crearDto(fechaNacimiento: Date) {
     return {
