@@ -106,17 +106,17 @@ model solicitudes_recuperacion {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model usuarios {
-  id_usuario                                                                        String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  correo_electronico                                                                String                        @unique(map: "uq_usuarios_correo") @db.VarChar(255)
+  id_usuario                                                                        String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  correo_electronico                                                                String                           @unique(map: "uq_usuarios_correo") @db.VarChar(255)
   contrasena_hash                                                                   String
-  rol                                                                               rol_enum                      @default(ESTUDIANTE)
-  estado_registro                                                                   estado_registro_enum          @default(PENDIENTE_CONSENTIMIENTO)
-  estado_cuenta                                                                     estado_cuenta_enum            @default(ACTIVA)
-  fecha_registro                                                                    DateTime                      @default(now()) @db.Timestamptz(6)
-  fecha_actualizacion                                                               DateTime                      @default(now()) @db.Timestamptz(6)
+  rol                                                                               rol_enum                         @default(ESTUDIANTE)
+  estado_registro                                                                   estado_registro_enum             @default(PENDIENTE_CONSENTIMIENTO)
+  estado_cuenta                                                                     estado_cuenta_enum               @default(ACTIVA)
+  fecha_registro                                                                    DateTime                         @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                                               DateTime                         @default(now()) @db.Timestamptz(6)
   consentimiento_aceptado                                                           Boolean?
   registro_consumo_aceptado                                                         Boolean?
-  id_consentimiento                                                                 String?                       @db.Uuid
+  id_consentimiento                                                                 String?                          @db.Uuid
   auditoria_arboles                                                                 auditoria_arboles[]
   eventos_sincronizacion                                                            eventos_sincronizacion[]
   exportaciones                                                                     exportaciones[]
@@ -131,12 +131,12 @@ model usuarios {
   sincronizaciones                                                                  sincronizaciones[]
   taxonomia_variables                                                               taxonomia_variables[]
   taxonomia_versiones                                                               taxonomia_versiones[]
-  tipo_terapia_tipo_terapia_administrador_responsableTousuarios                     tipo_terapia[]                @relation("tipo_terapia_administrador_responsableTousuarios")
-  tipo_terapia_tipo_terapia_id_usuarioTousuarios                                    tipo_terapia?                 @relation("tipo_terapia_id_usuarioTousuarios")
+  tipo_terapia_tipo_terapia_administrador_responsableTousuarios                     tipo_terapia[]                   @relation("tipo_terapia_administrador_responsableTousuarios")
+  tipo_terapia_tipo_terapia_id_usuarioTousuarios                                    tipo_terapia?                    @relation("tipo_terapia_id_usuarioTousuarios")
   variables_etiquetadas                                                             variables_etiquetadas[]
   cronogramas_usuario                                                               cronogramas_usuario?
-  pausas_administrativas_pausas_administrativas_id_usuarioTousuarios                pausas_administrativas[]      @relation("pausas_administrativas_id_usuarioTousuarios")
-  pausas_administrativas_pausas_administrativas_id_usuario_administrativoTousuarios pausas_administrativas[]      @relation("pausas_administrativas_id_usuario_administrativoTousuarios")
+  pausas_administrativas_pausas_administrativas_id_usuarioTousuarios                pausas_administrativas[]         @relation("pausas_administrativas_id_usuarioTousuarios")
+  pausas_administrativas_pausas_administrativas_id_usuario_administrativoTousuarios pausas_administrativas[]         @relation("pausas_administrativas_id_usuario_administrativoTousuarios")
   entradas                                                                          entradas[]
   eventos_entrada                                                                   eventos_entrada[]
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
@@ -145,11 +145,12 @@ model usuarios {
   configuracion_terminos                                                            configuracion_terminos[]
   envios_push                                                                       envios_push[]
   historial                                                                         historial[]
-  mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]       @relation("mensajes_notificacion_actualizado_porTousuarios")
-  mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]       @relation("mensajes_notificacion_creado_porTousuarios")
+  mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]          @relation("mensajes_notificacion_actualizado_porTousuarios")
+  mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]          @relation("mensajes_notificacion_creado_porTousuarios")
   parametros_notificacion                                                           parametros_notificacion[]
   preferencias_historial                                                            preferencias_historial[]
   preferencias_usuario                                                              preferencias_usuario?
+  registros_completados_recibidos                                                   registros_completados_recibidos?
   suscripciones_push                                                                suscripciones_push[]
   actividad_entrada_chat                                                            actividad_entrada_chat?
   adherencia_global                                                                 adherencia_global[]
@@ -183,7 +184,7 @@ model usuarios {
   linea_base_historial                                                              linea_base_historial[]
   sesiones                                                                          sesiones[]
   solicitudes_recuperacion                                                          solicitudes_recuperacion[]
-  consentimientos                                                                   consentimientos?              @relation(fields: [id_consentimiento], references: [id_consentimiento], onDelete: Restrict, onUpdate: NoAction, map: "fk_usuarios_consentimiento")
+  consentimientos                                                                   consentimientos?                 @relation(fields: [id_consentimiento], references: [id_consentimiento], onDelete: Restrict, onUpdate: NoAction, map: "fk_usuarios_consentimiento")
 
   @@index([estado_registro], map: "ix_usuarios_estado_registro")
   @@index([rol], map: "ix_usuarios_rol")
@@ -2196,6 +2197,20 @@ model preferencias_usuario {
   activas        Boolean
   actualizado_en DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
   usuarios       usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_preferencias_usuario_usuario")
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model registros_completados_recibidos {
+  id_evento_registro      String    @id @db.Uuid
+  id_usuario_estudiante   String    @unique @db.Uuid
+  fecha_registro_completo DateTime  @db.Timestamptz(6)
+  recibido_en             DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  id_reserva              String?   @db.Uuid
+  reserva_hasta           DateTime? @db.Timestamptz(6)
+  procesado_en            DateTime? @db.Timestamptz(6)
+  usuarios                usuarios  @relation(fields: [id_usuario_estudiante], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("notificaciones")
 }
