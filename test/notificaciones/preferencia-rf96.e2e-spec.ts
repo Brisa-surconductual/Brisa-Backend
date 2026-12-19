@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
-import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import * as dotenv from 'dotenv';
@@ -11,7 +11,8 @@ import { EnviarNotificacionPushUseCase } from '../../src/modules/notificaciones/
 import { RegistrarNotificacionHistorialUseCase } from '../../src/modules/notificaciones/application/use-cases/registrar-notificacion-historial.use-case';
 import { NotificacionesModule } from '../../src/modules/notificaciones/notificaciones.module';
 import { EquipoPsicologiaPort } from '../../src/modules/usuarios/application/ports/equipo-psicologia.port';
-import { ESTUDIANTE_REGISTRADO } from '../../src/modules/usuarios/application/ports/registro-estudiante.publisher';
+import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
+import { idEventoRegistro } from '../../src/modules/usuarios/application/services/id-evento-registro';
 import { crearActorConSesion } from '../administrativo/fixtures/actor-con-sesion';
 
 // web-push 4 es ESM puro y jest no lo carga; aquí no se envía nada.
@@ -45,6 +46,7 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
   jest.setTimeout(120_000);
   let app: INestApplication;
   let prisma: PrismaService;
+  let prismaPermisos: PrismaService;
   const ids: string[] = [];
   const equipo: { actor: Actor; rol: 'ADMINISTRATIVO' | 'COORDINADOR_PSI' }[] =
     [];
@@ -124,6 +126,24 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
       );
     }
     prisma = new PrismaService();
+    prismaPermisos = prisma;
+    if (
+      url.hostname === '127.0.0.1' &&
+      url.pathname === '/brisa_rf96_scratch'
+    ) {
+      // Los fixtures locales requieren propietario; la inmutabilidad del
+      // historial de preferencias se verifica con el rol de aplicación.
+      const original = process.env.DATABASE_URL;
+      try {
+        url.username = 'brisa_app';
+        url.password = '';
+        process.env.DATABASE_URL = url.toString();
+        prismaPermisos = new PrismaService();
+      } finally {
+        if (original === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = original;
+      }
+    }
     const modulo = await Test.createTestingModule({
       imports: [
         EventEmitterModule.forRoot({ global: true }),
@@ -159,6 +179,7 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
       await prisma.$executeRaw`DELETE FROM usuario.consentimientos WHERE motivo_invalidacion = 'Prueba RF-96'`;
     }
     await app?.close();
+    if (prismaPermisos !== prisma) await prismaPermisos?.$disconnect();
   });
 
   describe('contrato HTTP', () => {
@@ -377,10 +398,11 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
       );
       await apagar(coordinador);
 
-      const idEvento = randomUUID();
-      await app.get(EventEmitter2).emitAsync(ESTUDIANTE_REGISTRADO, {
-        idUsuario: randomUUID(),
-        idEvento,
+      const estudiante = await nuevoActor('ESTUDIANTE');
+      await app.get(RegistroCompletadoPort).avisarRegistroCompletado({
+        id_evento_registro: idEventoRegistro(estudiante.id),
+        id_usuario_estudiante: estudiante.id,
+        fecha_registro_completo: new Date().toISOString(),
       });
 
       expect(await filas(coordinador.id)).toEqual([
@@ -428,10 +450,10 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
       const a = await nuevoActor('ESTUDIANTE');
       await apagar(a);
       await expect(
-        prisma.$executeRaw`UPDATE notificaciones.preferencias_historial SET activas = true WHERE id_usuario = ${a.id}::uuid`,
+        prismaPermisos.$executeRaw`UPDATE notificaciones.preferencias_historial SET activas = true WHERE id_usuario = ${a.id}::uuid`,
       ).rejects.toThrow();
       await expect(
-        prisma.$executeRaw`DELETE FROM notificaciones.preferencias_historial WHERE id_usuario = ${a.id}::uuid`,
+        prismaPermisos.$executeRaw`DELETE FROM notificaciones.preferencias_historial WHERE id_usuario = ${a.id}::uuid`,
       ).rejects.toThrow();
       expect(await cambios(a.id)).toHaveLength(1);
     });

@@ -173,6 +173,7 @@ async function main() {
       }),
     },
     new NestRegistroEstudiantePublisher(eventos),
+    { avisarRegistroCompletado: async () => ({ recibido: true }) },
   );
   const createBase = async (name, complete = true, esBase = true) => {
     const base = Cronograma.crearCronograma(name, esBase, new Date());
