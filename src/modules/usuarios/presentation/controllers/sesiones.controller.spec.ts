@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { IniciarSesionDtoResponse } from '../../application/dto/iniciar-sesion.dto-response';
 import { EstadoAplicacionDto } from '../../application/dto/registrar-actividad-sesion.dto-request';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
@@ -33,7 +33,7 @@ describe('SesionesController', () => {
       cerrarSesionUseCase as never,
       registrarActividadSesionUseCase as never,
       renovarCsrfSesionUseCase as never,
-      cookieConfig as never,
+      cookieConfig,
       actualizarConsentimientoUseCase as never,
       estadoRegistroSesion as never,
     );
@@ -54,7 +54,7 @@ describe('SesionesController', () => {
       tokenSesion: 'token-cookie-secreto',
       respuesta,
     });
-    const response = crearResponse();
+    const { response, cookie, setHeader } = crearResponse();
 
     const resultado = await controller.iniciarSesion(
       {
@@ -62,11 +62,19 @@ describe('SesionesController', () => {
         contrasena: 'Segura1!',
       },
       response,
+      { ip: '192.0.2.1' } as Request,
     );
 
     expect(resultado).toBe(respuesta);
+    expect(iniciarSesionUseCase.execute).toHaveBeenCalledWith(
+      {
+        correoElectronico: 'usuario@example.com',
+        contrasena: 'Segura1!',
+      },
+      '192.0.2.1',
+    );
     expect(resultado).not.toHaveProperty('tokenSesion');
-    expect(response.cookie).toHaveBeenCalledWith(
+    expect(cookie).toHaveBeenCalledWith(
       'brisa_session',
       'token-cookie-secreto',
       {
@@ -76,7 +84,7 @@ describe('SesionesController', () => {
         path: '/',
       },
     );
-    expect(response.setHeader).toHaveBeenCalledWith(
+    expect(setHeader).toHaveBeenCalledWith(
       'Cache-Control',
       'no-store, max-age=0',
     );
@@ -85,14 +93,14 @@ describe('SesionesController', () => {
   it('cierra la sesion obtenida del guard y elimina la cookie', async () => {
     cerrarSesionUseCase.execute.mockResolvedValue({ mensaje: 'cerrada' });
     const request = crearRequestAutenticado('sesion-autenticada');
-    const response = crearResponse();
+    const { response, clearCookie } = crearResponse();
 
     await controller.cerrarSesion(request, response);
 
     expect(cerrarSesionUseCase.execute).toHaveBeenCalledWith(
       'sesion-autenticada',
     );
-    expect(response.clearCookie).toHaveBeenCalledWith('brisa_session', {
+    expect(clearCookie).toHaveBeenCalledWith('brisa_session', {
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
@@ -107,7 +115,7 @@ describe('SesionesController', () => {
     await controller.registrarActividad(
       crearRequestAutenticado('sesion-del-guard'),
       dto,
-      crearResponse(),
+      crearResponse().response,
     );
 
     expect(registrarActividadSesionUseCase.execute).toHaveBeenCalledWith(
@@ -117,12 +125,13 @@ describe('SesionesController', () => {
   });
 });
 
-function crearResponse(): Response {
-  return {
+function crearResponse() {
+  const mocks = {
     cookie: jest.fn(),
     clearCookie: jest.fn(),
     setHeader: jest.fn(),
-  } as unknown as Response;
+  };
+  return { ...mocks, response: mocks as unknown as Response };
 }
 
 function crearRequestAutenticado(

@@ -617,7 +617,7 @@ exports[`Contratos HTTP de excepciones antes y después del refactor conserva la
 
 exports[`Contratos HTTP de excepciones antes y después del refactor conserva la respuesta de CredencialesInvalidasException 1`] = `
 {
-  "cuerpo": "{"message":"Credenciales inválidas. Verifique su correo electrónico y contraseña.","error":"Unauthorized","statusCode":401}",
+  "cuerpo": "{"message":"Credenciales inválidas. Verifique su correo electrónico y contraseña.","error":"Unauthorized","statusCode":401,"captcha_requerido":false}",
   "reintento": undefined,
   "solicitud": undefined,
   "status": 401,

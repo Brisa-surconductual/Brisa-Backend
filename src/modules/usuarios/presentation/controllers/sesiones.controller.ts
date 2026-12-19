@@ -1,5 +1,19 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Post, Req, Res, UseGuards,UsePipes, ValidationPipe} from '@nestjs/common';
-import type { CookieOptions, Response } from 'express';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import type { CookieOptions, Request, Response } from 'express';
+import { DemasiadosIntentosException } from '../../domain/exeption/control-intentos-autenticacion.exception';
 import type { AuthenticatedSessionRequest } from '../http/authenticated-session-request';
 import { IniciarSesionUseCase } from '../../application/use-cases/iniciar-sesion.use-case';
 import { CerrarSesionUseCase } from '../../application/use-cases/cerrar-sesion.use-case';
@@ -18,7 +32,7 @@ import { SessionScopeGuard } from '../guards/session-scope.guard';
 import { AlcancesSesion } from '../decorators/alcances-sesion.decorator';
 import { AlcanceSesion } from '../../domain/enums/alcance-sesion.enum';
 import { EstadoRegistroSesionService } from '../../application/services/estado-registro-sesion.service';
-import {ActualizarConsentimientoUseCase} from '../../application/use-cases/actualizar-consentimeinto.use-case'
+import { ActualizarConsentimientoUseCase } from '../../application/use-cases/actualizar-consentimeinto.use-case';
 import { ActualizacionConsentimientoDtoRequest } from '../../application/dto/actualizar-consentimiento.dto-request';
 import { ActualizacionConsentimientoDtoResponse } from '../../application/dto/actualizar-consentimiento.dto-response';
 import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
@@ -43,14 +57,22 @@ export class SesionesController {
   async iniciarSesion(
     @Body() dto: IniciarSesionDtoRequest,
     @Res({ passthrough: true }) response: Response,
+    @Req() request: Request,
   ): Promise<IniciarSesionDtoResponse> {
-    const resultado = await this.iniciarSesionUseCase.execute(dto);
+    this.aplicarNoStore(response);
+    const resultado = await this.iniciarSesionUseCase
+      .execute(dto, request.ip ?? request.socket.remoteAddress ?? '')
+      .catch((error: unknown) => {
+        if (error instanceof DemasiadosIntentosException) {
+          response.setHeader('Retry-After', String(error.reintentarEnSegundos));
+        }
+        throw error;
+      });
     response.cookie(
       this.cookieConfig.obtenerNombreCookie(),
       resultado.tokenSesion,
       this.cookieConfig.obtenerOpcionesCookie(),
     );
-    this.aplicarNoStore(response);
 
     return resultado.respuesta;
   }
