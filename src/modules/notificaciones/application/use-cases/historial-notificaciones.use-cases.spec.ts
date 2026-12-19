@@ -340,7 +340,7 @@ describe('RegistrarAvisoNuevoEstudianteUseCase', () => {
         equipo,
         registrar as unknown as RegistrarNotificacionHistorialUseCase,
       ).execute(idEvento),
-    ).resolves.toBeUndefined();
+    ).rejects.toBeInstanceOf(AggregateError);
     expect(registrar.execute).toHaveBeenCalledTimes(2);
   });
 });
