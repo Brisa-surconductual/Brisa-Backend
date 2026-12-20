@@ -22,8 +22,20 @@ const fuentes: FuentesLogros = {
 };
 
 function preparar(
-  unidades: { id_unidad_temporal: string; inicio: string; fin: string }[],
+  fechas: {
+    id_unidad_temporal: string;
+    inicio: string;
+    fin: string;
+    fin_instante?: Date;
+    inicio_instante?: Date;
+  }[],
 ) {
+  // Sin hora propia, la unidad empieza y termina a la medianoche de Colombia.
+  const unidades = fechas.map((u) => ({
+    inicio_instante: new Date(`${u.inicio}T00:00:00-05:00`),
+    fin_instante: new Date(Date.parse(`${u.fin}T00:00:00-05:00`) + 86_400_000),
+    ...u,
+  }));
   const registrar = jest.fn((_u, _un, lista: { codigo_logro: string }[]) =>
     Promise.resolve(lista.map((l) => l.codigo_logro)),
   );
@@ -71,6 +83,26 @@ describe('EvaluarLogrosUseCase como calculador del motor (RF-72, momento EVENTO)
     ]);
     await caso.calcular('usuario', ['LOGROS'], ahora);
     expect(registrar.mock.calls[0][1]).toBeNull();
+  });
+
+  it('antes de la hora de fin, el logro se atribuye a la unidad que termina', async () => {
+    const corte = new Date('2026-12-10T18:57:00-05:00');
+    const { caso, registrar } = preparar([
+      {
+        id_unidad_temporal: 'u1',
+        inicio: '2026-12-03',
+        fin: '2026-12-09',
+        fin_instante: corte,
+      },
+      {
+        id_unidad_temporal: 'u2',
+        inicio: '2026-12-10',
+        fin: '2026-12-16',
+        inicio_instante: corte,
+      },
+    ]);
+    await caso.calcular('usuario', ['LOGROS'], ahora); // 10:00 en Colombia
+    expect(registrar.mock.calls[0][1]).toBe('u1');
   });
 
   it('el día se toma en horario de Colombia, no en UTC', async () => {

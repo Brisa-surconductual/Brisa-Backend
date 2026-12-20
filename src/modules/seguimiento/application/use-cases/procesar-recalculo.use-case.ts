@@ -108,6 +108,9 @@ export class ProcesarRecalculoUseCase {
       'CALCULANDO',
     );
 
+    // Un solo instante: lo que un cálculo da por terminado también lo está
+    // para los demás y para el cierre.
+    const ahora = new Date();
     const resultados: ResultadoIndicador[] = [];
     const cierres: (Date | null)[] = [];
     let reintentar = false;
@@ -115,7 +118,7 @@ export class ProcesarRecalculoUseCase {
       let calculo: ResultadoCalculo;
       try {
         calculo = await this.conLimite(
-          calculador.calcular(idUsuario, indicadores, new Date()),
+          calculador.calcular(idUsuario, indicadores, ahora),
         );
         if (calculo.proximoCierre !== undefined)
           cierres.push(calculo.proximoCierre);
@@ -159,7 +162,7 @@ export class ProcesarRecalculoUseCase {
       (fuentes.includes('CIERRE_UNIDAD') ||
         fuentes.includes('RECALCULO_PROGRAMADO'))
     )
-      resultados.push(...(await this.cerrarUnidades(idUsuario)));
+      resultados.push(...(await this.cerrarUnidades(idUsuario, ahora)));
 
     const fallidos = resultados.filter((r) => r.estado === 'ERROR_CALCULO');
     // Un cierre que no se calculó entero conserva su agenda para repetirse.
@@ -191,10 +194,11 @@ export class ProcesarRecalculoUseCase {
   /** RF-69 a RF-75: deja el estado y la evidencia de cada indicador del cierre. */
   private async cerrarUnidades(
     idUsuario: string,
+    ahora: Date,
   ): Promise<ResultadoIndicador[]> {
     const { resultados } = await this.cierres.registrarDefinitivos(
       idUsuario,
-      new Date(),
+      ahora,
     );
     const ultimo = new Map(resultados.map((r) => [r.indicador, r]));
     for (const { indicador, estado, error } of ultimo.values())

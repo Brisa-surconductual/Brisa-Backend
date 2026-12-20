@@ -105,8 +105,10 @@ function preparar(
   });
 
   const cerradas: string[] = [];
+  const instantesCierre: Date[] = [];
   const cierres = {
-    registrarDefinitivos: (idUsuario: string) => {
+    registrarDefinitivos: (idUsuario: string, ahora: Date) => {
+      instantesCierre.push(ahora);
       eventos.push('cierre');
       cerradas.push(idUsuario);
       return Promise.resolve({
@@ -128,6 +130,7 @@ function preparar(
     agenda,
     abandonados,
     cerradas,
+    instantesCierre,
   };
 }
 
@@ -152,6 +155,31 @@ describe('ProcesarRecalculoUseCase (RF-56)', () => {
       );
     },
   );
+
+  it('RF-75: los cálculos y el cierre usan el mismo instante', async () => {
+    const p = preparar({
+      fuentes: ['CIERRE_UNIDAD'],
+      tabla: ['FRECUENCIA_CONSUMO', 'ADHERENCIA_GLOBAL'],
+    });
+    const instantes: Date[] = [];
+    const tomaTiempo = (indicador: Indicador): CalculadorIndicadores => ({
+      indicadores: [indicador],
+      calcular: async (_usuario, _solicitados, ahora) => {
+        instantes.push(ahora);
+        await new Promise((listo) => setTimeout(listo, 5));
+        return { indicadores: [{ indicador, estado: 'ACTUALIZADO' }] };
+      },
+    });
+    await p
+      .motor(tomaTiempo('FRECUENCIA_CONSUMO'), tomaTiempo('ADHERENCIA_GLOBAL'))
+      .procesarSiguiente();
+
+    expect([...instantes, ...p.instantesCierre]).toEqual([
+      instantes[0],
+      instantes[0],
+      instantes[0],
+    ]);
+  });
 
   it('RF-75: un cálculo fallido no cierra la unidad', async () => {
     const p = preparar({

@@ -126,16 +126,20 @@ export class PrismaColaRecalculoRepository implements ColaRecalculoRepository {
   }
 
   async agendarCierre(idUsuario: string, fecha: Date | null): Promise<void> {
+    // Una cita ya vencida la consume `encolarCierresVencidos`: un recálculo por
+    // evento que llegue antes no puede correrla y dejar la unidad sin cerrar.
     if (fecha === null) {
       await this.prisma.$executeRaw`
-        DELETE FROM seguimiento.agenda_cierres WHERE id_usuario = ${idUsuario}::uuid`;
+        DELETE FROM seguimiento.agenda_cierres
+        WHERE id_usuario = ${idUsuario}::uuid AND proximo_cierre > now()`;
       return;
     }
     try {
       await this.prisma.$executeRaw`
         INSERT INTO seguimiento.agenda_cierres (id_usuario, proximo_cierre)
         VALUES (${idUsuario}::uuid, ${fecha})
-        ON CONFLICT (id_usuario) DO UPDATE SET proximo_cierre = EXCLUDED.proximo_cierre`;
+        ON CONFLICT (id_usuario) DO UPDATE SET proximo_cierre = EXCLUDED.proximo_cierre
+        WHERE agenda_cierres.proximo_cierre > now()`;
     } catch (cause) {
       // 23503: el usuario se suprimió mientras se calculaba; no hay qué agendar.
       if (!(cause instanceof Error) || !cause.message.includes('23503'))

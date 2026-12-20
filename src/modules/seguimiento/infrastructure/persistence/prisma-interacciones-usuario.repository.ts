@@ -37,4 +37,26 @@ export class PrismaInteraccionesUsuarioRepository implements InteraccionesUsuari
       ...new Set([...consolidados.map(({ dia }) => dia), ...gamificacion]),
     ].sort();
   }
+
+  async instantesConInteraccion(
+    idUsuario: string,
+    hasta: Date,
+  ): Promise<Date[]> {
+    const [consolidados, gamificacion] = await Promise.all([
+      this.prisma.$queryRaw<{ instante: Date }[]>`
+        SELECT instante FROM (
+          SELECT fecha_inicio AS instante
+          FROM seguimiento.sesiones_chat WHERE id_usuario = ${idUsuario}::uuid
+          UNION ALL
+          SELECT fecha_hora_registro
+          FROM seguimiento.entradas_diario WHERE id_usuario = ${idUsuario}::uuid
+          UNION ALL
+          SELECT CASE WHEN fecha_corregida THEN fecha_creacion_origen ELSE timestamp_interaccion END
+          FROM seguimiento.variables_sesion
+          WHERE id_usuario = ${idUsuario}::uuid AND codigo_variable = 'FRECUENCIA_VAPEO'
+        ) x WHERE instante <= ${hasta}`,
+      this.gamificacion.instantesConInteraccion(idUsuario, hasta),
+    ]);
+    return [...consolidados.map(({ instante }) => instante), ...gamificacion];
+  }
 }

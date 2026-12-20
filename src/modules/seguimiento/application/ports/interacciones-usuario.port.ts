@@ -8,6 +8,12 @@ export abstract class InteraccionesUsuarioPort {
     idUsuario: string,
     hasta: string,
   ): Promise<string[]>;
+
+  /** Las mismas interacciones con su hora, hasta `hasta` inclusive. */
+  abstract instantesConInteraccion(
+    idUsuario: string,
+    hasta: Date,
+  ): Promise<Date[]>;
 }
 
 /** Interacciones de M-06 (RF-116). Mientras M-06 no exista, no aporta días. */
@@ -16,4 +22,9 @@ export abstract class InteraccionesGamificacionPort {
     idUsuario: string,
     hasta: string,
   ): Promise<string[]>;
+
+  abstract instantesConInteraccion(
+    idUsuario: string,
+    hasta: Date,
+  ): Promise<Date[]>;
 }

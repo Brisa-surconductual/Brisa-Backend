@@ -3,8 +3,9 @@ import type {
   MetricaDiarioAdherencia,
   ValorComponente,
 } from '../../domain/adherencia/adherencia.calculadores';
+import type { LimitesUnidad } from '../../domain/policies/unidad-terminada.policy';
 
-export interface UnidadProgramada {
+export interface UnidadProgramada extends LimitesUnidad {
   id_unidad_temporal: string;
   inicio: string;
   fin: string;
