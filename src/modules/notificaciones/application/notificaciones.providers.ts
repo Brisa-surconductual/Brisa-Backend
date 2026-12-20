@@ -1,0 +1,39 @@
+import { ConfiguracionPush } from './ports/configuracion-push';
+import { EnviarNotificacionPushUseCase } from './use-cases/enviar-notificacion-push.use-case';
+import {
+  EliminarSuscripcionPushUseCase,
+  RegistrarSuscripcionPushUseCase,
+  VerificarSuscripcionPushUseCase,
+} from './use-cases/gestionar-suscripciones-push.use-case';
+import { ProcesarEnviosPendientesUseCase } from './use-cases/procesar-envios-pendientes.use-case';
+import { ActualizarEstadoNotificacionUseCase } from './use-cases/actualizar-estado-notificacion.use-case';
+import { ActualizarPreferenciaNotificacionesUseCase } from './use-cases/actualizar-preferencia-notificaciones.use-case';
+import { ConsultarPreferenciaNotificacionesUseCase } from './use-cases/consultar-preferencia-notificaciones.use-case';
+import { ConsultarHistorialPropioUseCase } from './use-cases/consultar-historial-propio.use-case';
+import { MarcarNotificacionLeidaUseCase } from './use-cases/marcar-notificacion-leida.use-case';
+import { RegistrarAvisoNuevoEstudianteUseCase } from './use-cases/registrar-aviso-nuevo-estudiante.use-case';
+import { RegistrarNotificacionHistorialUseCase } from './use-cases/registrar-notificacion-historial.use-case';
+import { OptOutNotificacionesRepository } from '../domain/repositories/opt-out-notificaciones.repository';
+import { PreferenciaNotificacionesRepository } from '../domain/repositories/preferencia-notificaciones.repository';
+import { AvisarNuevoEstudianteUseCase } from './use-cases/avisar-nuevo-estudiante.use-case';
+
+export const NotificacionesApplicationProviders = [
+  ConfiguracionPush,
+  RegistrarSuscripcionPushUseCase,
+  EliminarSuscripcionPushUseCase,
+  VerificarSuscripcionPushUseCase,
+  EnviarNotificacionPushUseCase,
+  ProcesarEnviosPendientesUseCase,
+  RegistrarNotificacionHistorialUseCase,
+  ActualizarEstadoNotificacionUseCase,
+  MarcarNotificacionLeidaUseCase,
+  ConsultarHistorialPropioUseCase,
+  ConsultarPreferenciaNotificacionesUseCase,
+  ActualizarPreferenciaNotificacionesUseCase,
+  RegistrarAvisoNuevoEstudianteUseCase,
+  AvisarNuevoEstudianteUseCase,
+  {
+    provide: OptOutNotificacionesRepository,
+    useExisting: PreferenciaNotificacionesRepository,
+  },
+];

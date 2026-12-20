@@ -1,0 +1,35 @@
+import { PreferenciaNotificacionesRepository } from '../domain/repositories/preferencia-notificaciones.repository';
+import { PrismaPreferenciaNotificacionesRepository } from './persistence/prisma-preferencia-notificaciones.repository';
+import { HistorialNotificacionesRepository } from '../domain/repositories/historial-notificaciones.repository';
+import { RecepcionRegistroCompletadoRepository } from '../domain/repositories/recepcion-registro-completado.repository';
+import { PrismaRecepcionRegistroCompletadoRepository } from './persistence/prisma-recepcion-registro-completado.repository';
+import { PrismaHistorialNotificacionesRepository } from './persistence/prisma-historial-notificaciones.repository';
+import { WebPushPort } from '../domain/ports/web-push.port';
+import { EnviosPushRepository } from '../domain/repositories/envios-push.repository';
+import { SuscripcionesPushRepository } from '../domain/repositories/suscripciones-push.repository';
+import { PrismaEnviosPushRepository } from './prisma-envios-push.repository';
+import { PrismaSuscripcionesPushRepository } from './prisma-suscripciones-push.repository';
+import { ProcesarEnviosPushCron } from './procesar-envios-push.cron';
+import { WebPushAdapter } from './web-push.adapter';
+
+export const NotificacionesInfrastructureProviders = [
+  {
+    provide: RecepcionRegistroCompletadoRepository,
+    useClass: PrismaRecepcionRegistroCompletadoRepository,
+  },
+  {
+    provide: PreferenciaNotificacionesRepository,
+    useClass: PrismaPreferenciaNotificacionesRepository,
+  },
+  {
+    provide: HistorialNotificacionesRepository,
+    useClass: PrismaHistorialNotificacionesRepository,
+  },
+  { provide: WebPushPort, useClass: WebPushAdapter },
+  {
+    provide: SuscripcionesPushRepository,
+    useClass: PrismaSuscripcionesPushRepository,
+  },
+  { provide: EnviosPushRepository, useClass: PrismaEnviosPushRepository },
+  ProcesarEnviosPushCron,
+];

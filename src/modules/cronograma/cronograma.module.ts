@@ -4,7 +4,7 @@ import { CronogramaApplicationProviders } from './application/cronograma.provide
 import { InicializarCronogramaUsuarioUseCase } from './application/use-cases/cronograma/inicializar-cronograma-usuario.use-case';
 import { CronogramaInfrastructureProviders } from './infrastructure/cronograma.providers';
 import { CronogramaPresentationProviders } from './presentation/cronograma.providers';
-import { UsersModule } from '../usuarios/users.module';
+import { UsuariosModule } from '../usuarios/usuarios.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
 import { AutorizarConsumoEventoContenidoService } from './application/service/autorizar-consumo-evento-contenido.service';
 import { CalcularUbicacionTemporalUsuarioUseCase } from './application/use-cases/cronograma/calcular-ubicacion-temporal-usuario.use-case';
@@ -23,7 +23,7 @@ import { PrismaGuiasDiarioAdapter } from './infrastructure/persistence/prisma-gu
 import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
 
 @Module({
-  imports: [PrismaModule, UsersModule],
+  imports: [PrismaModule, UsuariosModule],
 
   controllers: [...CronogramaPresentationProviders],
   providers: [
