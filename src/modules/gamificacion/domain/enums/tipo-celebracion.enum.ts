@@ -1,0 +1,4 @@
+export enum TipoCelebracion {
+  LOGRO_DESBLOQUEADO = 'LOGRO_DESBLOQUEADO',
+  CAMBIO_ETAPA = 'CAMBIO_ETAPA',
+}
