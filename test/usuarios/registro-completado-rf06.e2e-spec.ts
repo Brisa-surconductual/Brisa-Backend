@@ -11,7 +11,7 @@ import { EmailService } from '../../src/modules/usuarios/application/ports/email
 import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
 import { RegistroEstudiantePublisher } from '../../src/modules/usuarios/application/ports/registro-estudiante.publisher';
 import { idEventoRegistro } from '../../src/modules/usuarios/application/services/id-evento-registro';
-import { UsersModule } from '../../src/modules/usuarios/users.module';
+import { UsuariosModule } from '../../src/modules/usuarios/usuarios.module';
 import {
   instalarFiltroGlobalDeBrisa,
   rechazoHttp,
@@ -66,7 +66,10 @@ conPostgres(
         process.env.DATABASE_URL = destino.toString();
         dbRolAplicacion = new PrismaService();
         const modulo = await Test.createTestingModule({
-          imports: [EventEmitterModule.forRoot({ global: true }), UsersModule],
+          imports: [
+            EventEmitterModule.forRoot({ global: true }),
+            UsuariosModule,
+          ],
         })
           .overrideProvider(PrismaService)
           .useValue(db)

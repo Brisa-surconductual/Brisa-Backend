@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { ChatLecturaModule } from '../chat/chat-lectura.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
-import { UsersModule } from '../usuarios/users.module';
+import { UsuariosModule } from '../usuarios/usuarios.module';
 import { ParametrosVigentesPort } from './application/ports/parametros-vigentes.port';
 import { VistaCohortePort } from './application/ports/vista-cohorte.port';
 import { SenalesRachaPort } from './application/ports/senales-racha.port';
@@ -17,7 +17,7 @@ import { SeguimientoInfrastructureProviders } from './infrastructure/seguimiento
 import { SeguimientoPresentationControllers } from './presentation/seguimiento.providers';
 
 @Module({
-  imports: [PrismaModule, CronogramaModule, UsersModule, ChatLecturaModule],
+  imports: [PrismaModule, CronogramaModule, UsuariosModule, ChatLecturaModule],
   controllers: [...SeguimientoPresentationControllers],
   providers: [
     ...SeguimientoApplicationProviders,
