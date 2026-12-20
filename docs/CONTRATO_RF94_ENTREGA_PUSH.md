@@ -41,7 +41,7 @@ Devuelve `{ idNotificacion, estado, causa, intentos, entregadoEn }`:
 - **Reintentos:** retroceso exponencial `PUSH_RETARDO_BASE_SEGUNDOS × 2^(n-1)` (30 s, 60 s, 120 s) hasta `PUSH_MAX_REINTENTOS` (3). Se descarta el reintento si el retardo alcanza el TTL restante. Una tarea cada 15 s procesa los pendientes y es segura con varias instancias (`FOR UPDATE SKIP LOCKED`).
 - **Respuestas del servicio push:** 201 → aceptada; 404 o 410 → la suscripción se elimina y no se reintenta; 429, 408, 5xx, red o timeout → transitorio; otros 4xx → rechazo definitivo.
 - Se envía a todas las suscripciones del usuario. El `topic` por defecto es el `idNotificacion` sin guiones.
-- El contenido del push es JSON: `{ id_notificacion, titulo, cuerpo, destino }`. El service worker lo muestra y, al tocarlo, abre `destino` (`CHAT`, `DIARIO` o `GAMIFICACION`). `titulo` es siempre "Brisa" (RF-170): lo pone el sistema (`domain/policies/notificacion.policy.ts`) y también aplica a envíos ya encolados. `EnviarNotificacionPushUseCase` es la única entrada para todos los tipos.
+- El contenido del push es JSON: `{ id_notificacion, titulo, cuerpo, destino }`. El service worker lo muestra y, al tocarlo, abre `destino` (`CHAT`, `DIARIO`, `GAMIFICACION` o `PARTICIPANTES`). `titulo` es siempre "Brisa" (RF-170): lo pone el sistema (`domain/policies/notificacion.policy.ts`) y también aplica a envíos ya encolados. `EnviarNotificacionPushUseCase` es la única entrada para todos los tipos.
 
 ## Datos
 

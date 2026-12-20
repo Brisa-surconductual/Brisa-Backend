@@ -11,6 +11,8 @@ import { PrismaEnviosPushRepository } from './prisma-envios-push.repository';
 import { PrismaSuscripcionesPushRepository } from './prisma-suscripciones-push.repository';
 import { ProcesarEnviosPushCron } from './procesar-envios-push.cron';
 import { WebPushAdapter } from './web-push.adapter';
+import { DatosAvisoNuevoEstudiantePort } from '../application/ports/datos-aviso-nuevo-estudiante.port';
+import { PrismaDatosAvisoNuevoEstudianteAdapter } from './persistence/prisma-datos-aviso-nuevo-estudiante.adapter';
 
 export const NotificacionesInfrastructureProviders = [
   {
@@ -26,6 +28,10 @@ export const NotificacionesInfrastructureProviders = [
     useClass: PrismaHistorialNotificacionesRepository,
   },
   { provide: WebPushPort, useClass: WebPushAdapter },
+  {
+    provide: DatosAvisoNuevoEstudiantePort,
+    useClass: PrismaDatosAvisoNuevoEstudianteAdapter,
+  },
   {
     provide: SuscripcionesPushRepository,
     useClass: PrismaSuscripcionesPushRepository,
