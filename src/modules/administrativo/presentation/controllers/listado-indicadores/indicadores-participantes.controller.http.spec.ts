@@ -45,6 +45,7 @@ const respuesta = {
       tasa_adherencia: 0.41,
       alertas_activas: 2,
       alertas_atendidas: 0,
+      alertas_resueltas: 0,
       tipos_alerta_activa: ['INACTIVIDAD', 'CRAVING_ELEVADO'],
     },
   ],

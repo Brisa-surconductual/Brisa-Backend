@@ -12,8 +12,11 @@ import {
 const ALERTA_JSON = Prisma.sql`jsonb_build_object(
   'id_alerta', a.id_alerta, 'tipo_alerta', a.tipo_alerta, 'fuente_rf', a.fuente_rf,
   'fecha_alerta', a.fecha_alerta, 'estado_senal', a.estado_senal)`;
-const ALERTAS_JSON = Prisma.sql`COALESCE(jsonb_agg(${ALERTA_JSON} ORDER BY a.fecha_alerta DESC, a.id_alerta), '[]')`;
 const ES_ALERTA_ABIERTA = Prisma.sql`NOT a.atendida AND a.estado_senal IS DISTINCT FROM 'RESUELTA'`;
+const ES_ALERTA_CERRADA = Prisma.sql`NOT (${ES_ALERTA_ABIERTA})`;
+const alertasJson = (filtro = Prisma.sql`true`) =>
+  Prisma.sql`COALESCE(jsonb_agg(${ALERTA_JSON} ORDER BY a.fecha_alerta DESC, a.id_alerta)
+    FILTER (WHERE ${filtro}), '[]')`;
 type AlertaIdentificada = AlertaSeguimiento & { codigo_participante: string };
 
 @Injectable()
@@ -39,7 +42,7 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
         SELECT a.* FROM administrativo.fn_participantes_seguimiento(ARRAY[${codigo}]::text[]) p
         JOIN seguimiento.v_alertas a USING (id_usuario)
       )
-      SELECT (SELECT count(*)::int FROM alertas) AS total, ${ALERTAS_JSON} AS alertas
+      SELECT (SELECT count(*)::int FROM alertas) AS total, ${alertasJson()} AS alertas
       FROM (SELECT * FROM alertas ORDER BY fecha_alerta DESC, id_alerta OFFSET ${offset} LIMIT ${limite}) a`;
     return resultado.total > 0 ? resultado : null;
   }
@@ -78,7 +81,7 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
       LEFT JOIN LATERAL cronograma.fn_unidades_efectivas_usuario(p.id_usuario) e
         ON e.id_unidad_temporal = h.id_unidad_temporal
       CROSS JOIN LATERAL (
-        SELECT ${ALERTAS_JSON} AS items FROM seguimiento.v_alertas a
+        SELECT ${alertasJson()} AS items FROM seguimiento.v_alertas a
         WHERE a.id_usuario = p.id_usuario AND a.id_unidad_temporal = h.id_unidad_temporal
       ) alertas
       ORDER BY h.orden_unidad, h.fecha_cierre, h.id_unidad_temporal`;
@@ -92,10 +95,11 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
       SELECT p.codigo_participante, a.indice::float8 AS adherencia,
         CASE WHEN n.sin_participacion THEN NULL ELSE NULLIF(n.nivel, 'NO_CLASIFICABLE')::text END AS nivel,
         COALESCE(n.sin_participacion, false) AS sin_participacion, t.tendencia::text,
-        d.dias, c.total AS unidades_cerradas, alertas.items AS alertas, estados.items AS estados,
+        d.dias, c.total AS unidades_cerradas, alertas.items AS alertas,
+        alertas.cerradas AS alertas_cerradas, estados.items AS estados,
         -- Un intento fallido no rejuvenece los valores: solo cuenta si no hay ninguno.
         COALESCE(greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha),
-          estados.fecha) AS fecha
+          estados.fecha, alertas.fecha_cerradas) AS fecha
       FROM administrativo.fn_participantes_seguimiento(${codigos}::text[]) p
       LEFT JOIN LATERAL (
         SELECT indice, timestamp_calculo FROM seguimiento.adherencia_global
@@ -122,8 +126,11 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
         FROM seguimiento.cierres_unidad WHERE id_usuario = p.id_usuario
       ) c
       CROSS JOIN LATERAL (
-        SELECT ${ALERTAS_JSON} AS items, max(a.fecha_alerta) AS fecha
-        FROM seguimiento.v_alertas a WHERE a.id_usuario = p.id_usuario AND ${ES_ALERTA_ABIERTA}
+        SELECT ${alertasJson(ES_ALERTA_ABIERTA)} AS items,
+          ${alertasJson(ES_ALERTA_CERRADA)} AS cerradas,
+          max(a.fecha_alerta) FILTER (WHERE ${ES_ALERTA_ABIERTA}) AS fecha,
+          max(a.fecha_alerta) FILTER (WHERE ${ES_ALERTA_CERRADA}) AS fecha_cerradas
+        FROM seguimiento.v_alertas a WHERE a.id_usuario = p.id_usuario
       ) alertas
       CROSS JOIN LATERAL (
         SELECT COALESCE(jsonb_object_agg(e.indicador, jsonb_build_object(
@@ -135,7 +142,7 @@ export class PrismaConsultaSeguimientoParticipantesRepository implements Consult
           AND e.indicador IN ('ADHERENCIA_GLOBAL', 'USO_DIARIO', 'TENDENCIA_CONSUMO', 'NIVEL_PROGRESO')
       ) estados
       WHERE greatest(a.timestamp_calculo, n.timestamp_calculo, t.timestamp_calculo, d.fecha, c.fecha, alertas.fecha,
-        estados.fecha) IS NOT NULL
+        estados.fecha, alertas.fecha_cerradas) IS NOT NULL
       ORDER BY p.codigo_participante`;
   }
 }
