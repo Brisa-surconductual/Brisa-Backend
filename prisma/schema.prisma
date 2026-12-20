@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["chat", "cronograma", "diario", "notificaciones", "seguimiento", "usuario"]
+  schemas  = ["chat", "cronograma", "diario", "gamificacion", "notificaciones", "seguimiento", "usuario"]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -142,6 +142,12 @@ model usuarios {
   metricas_actividad_semanal                                                        metricas_actividad_semanal[]
   metricas_actividad_usuario                                                        metricas_actividad_usuario?
   sugerencias_registro                                                              sugerencias_registro?
+  celebracion                                                                       celebracion[]
+  interaccion                                                                       interaccion[]
+  logro_usuario                                                                     logro_usuario[]
+  perfil_narrativo                                                                  perfil_narrativo?
+  periodo_desactivacion                                                             periodo_desactivacion?
+  semana_vivida                                                                     semana_vivida[]
   configuracion_terminos                                                            configuracion_terminos[]
   envios_push                                                                       envios_push[]
   historial                                                                         historial[]
@@ -400,6 +406,8 @@ model unidades_temporales {
   contenidos_cronograma                                            contenidos_cronograma[]
   cronogramas                                                      cronogramas                  @relation(fields: [id_cronograma], references: [id_cronograma], onDelete: Cascade, onUpdate: NoAction, map: "fk_unidad_temporal_cronograma")
   metricas_actividad_semanal                                       metricas_actividad_semanal[]
+  mapeo                                                            mapeo?
+  semana_vivida                                                    semana_vivida[]
   adherencia_global                                                adherencia_global[]
   adherencia_sesiones                                              adherencia_sesiones[]
   cierres_unidad                                                   cierres_unidad[]
@@ -2227,6 +2235,316 @@ model intentos_autenticacion {
   @@schema("usuario")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model agregado_cohorte {
+  id_cohorte                String                 @id @db.Uuid
+  id_unidad_temporal        String?                @db.Uuid
+  total_usuarios            Int                    @default(0)
+  por_fase                  Json                   @default("[]")
+  total_programa_completado Int                    @default(0)
+  total_con_logros          Int                    @default(0)
+  total_logros              Int                    @default(0)
+  fecha_actualizacion       DateTime               @default(now()) @db.Timestamptz(6)
+  estado                    estado_agregacion_enum @default(PENDIENTE)
+
+  @@schema("gamificacion")
+}
+
+model bitacora {
+  id_registro          String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo_evento          tipo_evento_narrativo_enum
+  id_usuario           String                     @db.Uuid
+  id_recurso_narrativo String?                    @db.Uuid
+  estado_anterior      Json?
+  estado_nuevo         Json?
+  id_sesion            String?                    @db.Uuid
+  marca_temporal       DateTime                   @default(now()) @db.Timestamptz(6)
+  fecha_registro       DateTime                   @default(now()) @db.Timestamptz(6)
+
+  @@index([marca_temporal(sort: Desc)], map: "ix_bitacora_fecha")
+  @@index([id_usuario, marca_temporal(sort: Desc)], map: "ix_bitacora_usuario_fecha")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model capitulo {
+  id_capitulo         String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_fase             fase_narrativa_enum
+  orden_capitulo      Int
+  fecha_creacion      DateTime            @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion DateTime            @default(now()) @db.Timestamptz(6)
+  fase                fase                @relation(fields: [id_fase], references: [codigo], onDelete: NoAction, onUpdate: NoAction)
+  contenido_capitulo  contenido_capitulo?
+  interaccion         interaccion[]
+  logro_version       logro_version[]
+  mapeo               mapeo[]
+  perfil_narrativo    perfil_narrativo[]
+
+  @@unique([id_capitulo, id_fase], map: "uq_capitulo_fase")
+  @@unique([id_fase, orden_capitulo], map: "uq_capitulo_fase_orden")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model celebracion {
+  id_celebracion     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario         String                   @db.Uuid
+  tipo               tipo_celebracion_enum
+  id_logro           String?                  @db.Uuid
+  id_etapa           etapa_brisa_enum?
+  mensaje            String                   @db.VarChar(500)
+  expresion          expresion_brisa_enum?
+  estado             estado_presentacion_enum @default(PENDIENTE)
+  evento_emitido_m07 Boolean                  @default(false)
+  fecha_creacion     DateTime                 @default(now()) @db.Timestamptz(6)
+  fecha_presentacion DateTime?                @db.Timestamptz(6)
+  logro              logro?                   @relation(fields: [id_logro], references: [id_logro], onDelete: NoAction, onUpdate: NoAction)
+  usuarios           usuarios                 @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id_usuario, id_etapa], map: "uq_celebracion_etapa", where: raw("(id_etapa IS NOT NULL)"))
+  @@unique([id_usuario, id_logro], map: "uq_celebracion_logro", where: raw("(id_logro IS NOT NULL)"))
+  @@index([id_usuario, estado], map: "ix_celebracion_usuario_estado")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model contenido_capitulo {
+  id_contenido         String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_capitulo          String                @unique(map: "uq_contenido_borrador", where: raw("(estado = 'BORRADOR'::gamificacion.estado_capitulo_enum)")) @db.Uuid
+  version              Int                   @default(1)
+  estado               estado_capitulo_enum  @default(BORRADOR)
+  titulo               String?               @db.VarChar(150)
+  texto_historia       String?
+  mensaje_terapeutico  String?
+  id_etapa             etapa_brisa_enum?
+  expresion            expresion_brisa_enum?
+  accesorios           String[]              @default([]) @db.Uuid
+  id_version_escenario String?               @db.Uuid
+  creado_por           String                @db.Uuid
+  fecha_creacion       DateTime              @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion  DateTime              @default(now()) @db.Timestamptz(6)
+  fecha_publicacion    DateTime?             @db.Timestamptz(6)
+  capitulo             capitulo              @relation(fields: [id_capitulo], references: [id_capitulo], onDelete: NoAction, onUpdate: NoAction)
+  recurso_version      recurso_version?      @relation(fields: [id_version_escenario], references: [id_version], onDelete: NoAction, onUpdate: NoAction)
+  semana_vivida        semana_vivida[]
+
+  @@unique([id_contenido, id_capitulo], map: "uq_contenido_capitulo_propio")
+  @@unique([id_capitulo, version], map: "uq_contenido_capitulo_version")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model fase {
+  codigo           fase_narrativa_enum @id
+  orden            Int                 @unique(map: "uq_fase_orden") @db.SmallInt
+  capitulo         capitulo[]
+  logro_version    logro_version[]
+  perfil_narrativo perfil_narrativo[]
+
+  @@schema("gamificacion")
+}
+
+model interaccion {
+  id_interaccion String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario     String                @db.Uuid
+  tipo           tipo_interaccion_enum
+  id_capitulo    String?               @db.Uuid
+  marca_temporal DateTime              @default(now()) @db.Timestamptz(6)
+  capitulo       capitulo?             @relation(fields: [id_capitulo], references: [id_capitulo], onDelete: NoAction, onUpdate: NoAction)
+  usuarios       usuarios              @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_usuario, marca_temporal], map: "ix_interaccion_usuario_fecha")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model logro {
+  id_logro                                                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  estado                                                         estado_logro_enum @default(BORRADOR)
+  id_version_vigente                                             String?           @db.Uuid
+  fecha_creacion                                                 DateTime          @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                            DateTime          @default(now()) @db.Timestamptz(6)
+  celebracion                                                    celebracion[]
+  logro_version_logro_id_version_vigente_id_logroTologro_version logro_version?    @relation("logro_id_version_vigente_id_logroTologro_version", fields: [id_version_vigente, id_logro], references: [id_version, id_logro], onDelete: NoAction, onUpdate: NoAction, map: "fk_logro_version_vigente")
+  logro_usuario                                                  logro_usuario[]
+  logro_version_logro_version_id_logroTologro                    logro_version[]   @relation("logro_version_id_logroTologro")
+
+  @@unique([id_version_vigente, id_logro], map: "uq_logro_version_vigente")
+  @@schema("gamificacion")
+}
+
+model logro_usuario {
+  id_usuario       String        @db.Uuid
+  id_logro         String        @db.Uuid
+  id_version_logro String        @db.Uuid
+  fecha_desbloqueo DateTime      @default(now()) @db.Timestamptz(6)
+  logro_version    logro_version @relation(fields: [id_version_logro, id_logro], references: [id_version, id_logro], onDelete: NoAction, onUpdate: NoAction, map: "fk_logro_usuario_version")
+  logro            logro         @relation(fields: [id_logro], references: [id_logro], onDelete: NoAction, onUpdate: NoAction)
+  usuarios         usuarios      @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id_usuario, id_logro], map: "pk_logro_usuario")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model logro_version {
+  id_version                                             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_logro                                               String                @db.Uuid
+  version                                                Int
+  nombre                                                 String                @db.VarChar(100)
+  descripcion                                            String?               @db.VarChar(500)
+  condicion                                              condicion_logro_enum?
+  id_capitulo                                            String?               @db.Uuid
+  id_fase                                                fase_narrativa_enum?
+  id_version_recurso                                     String?               @db.Uuid
+  creado_por                                             String                @db.Uuid
+  fecha_creacion                                         DateTime              @default(now()) @db.Timestamptz(6)
+  logro_logro_id_version_vigente_id_logroTologro_version logro?                @relation("logro_id_version_vigente_id_logroTologro_version")
+  logro_usuario                                          logro_usuario[]
+  capitulo                                               capitulo?             @relation(fields: [id_capitulo], references: [id_capitulo], onDelete: NoAction, onUpdate: NoAction)
+  fase                                                   fase?                 @relation(fields: [id_fase], references: [codigo], onDelete: NoAction, onUpdate: NoAction)
+  logro_logro_version_id_logroTologro                    logro                 @relation("logro_version_id_logroTologro", fields: [id_logro], references: [id_logro], onDelete: NoAction, onUpdate: NoAction)
+  recurso_version                                        recurso_version?      @relation(fields: [id_version_recurso], references: [id_version], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id_logro, version], map: "uq_logro_version")
+  @@unique([id_version, id_logro], map: "uq_logro_version_logro")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model mapeo {
+  id_mapeo            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_cronograma       String              @db.Uuid
+  id_unidad_temporal  String              @unique(map: "uq_mapeo_unidad") @db.Uuid
+  id_capitulo         String              @db.Uuid
+  orden_ejecucion     Int                 @default(1)
+  estado              estado_mapeo_enum   @default(BORRADOR)
+  fecha_creacion      DateTime            @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion DateTime            @default(now()) @db.Timestamptz(6)
+  unidades_temporales unidades_temporales @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: Cascade, onUpdate: NoAction, map: "fk_mapeo_unidad")
+  capitulo            capitulo            @relation(fields: [id_capitulo], references: [id_capitulo], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id_cronograma, id_capitulo], map: "uq_mapeo_cronograma_capitulo")
+  @@index([id_capitulo], map: "ix_mapeo_capitulo")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model perfil_narrativo {
+  id_perfil            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario           String              @unique(map: "uq_perfil_usuario") @db.Uuid
+  estado               estado_perfil_enum  @default(ACTIVO)
+  id_fase              fase_narrativa_enum @default(INICIO)
+  id_capitulo_activo   String?             @db.Uuid
+  id_etapa             etapa_brisa_enum    @default(SEMILLA)
+  desfase_unidades     Int                 @default(0)
+  fecha_inicializacion DateTime            @default(now()) @db.Timestamptz(6)
+  fecha_graduacion     DateTime?           @db.Timestamptz(6)
+  fecha_actualizacion  DateTime            @default(now()) @db.Timestamptz(6)
+  capitulo             capitulo?           @relation(fields: [id_capitulo_activo, id_fase], references: [id_capitulo, id_fase], onDelete: NoAction, map: "fk_perfil_capitulo_fase")
+  fase                 fase                @relation(fields: [id_fase], references: [codigo], onDelete: NoAction, onUpdate: NoAction)
+  usuarios             usuarios            @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model periodo_desactivacion {
+  id_periodo   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario   String    @unique(map: "uq_periodo_abierto", where: raw("(fecha_fin IS NULL)")) @db.Uuid
+  fecha_inicio DateTime  @default(now()) @db.Timestamptz(6)
+  fecha_fin    DateTime? @db.Timestamptz(6)
+  usuarios     usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_usuario, fecha_inicio], map: "ix_periodo_usuario_fecha")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recurso {
+  id_recurso                                                               String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo                                                                     tipo_recurso_brisa_enum   @unique(map: "uq_recurso_notificacion_publicada", where: raw("((tipo = 'IMAGEN_FIJA_NOTIFICACION'::gamificacion.tipo_recurso_brisa_enum) AND (estado = 'PUBLICADO'::gamificacion.estado_recurso_brisa_enum))"))
+  id_etapa                                                                 etapa_brisa_enum?         @unique(map: "uq_recurso_imagen_etapa", where: raw("((tipo = 'IMAGEN_ETAPA'::gamificacion.tipo_recurso_brisa_enum) AND (estado <> 'ARCHIVADO'::gamificacion.estado_recurso_brisa_enum))"))
+  expresion                                                                expresion_brisa_enum?
+  nombre                                                                   String                    @db.VarChar(80)
+  uso_sugerido                                                             String?                   @db.VarChar(200)
+  orden                                                                    Int?                      @unique(map: "uq_recurso_orden_accesorio", where: raw("((tipo = 'ACCESORIO'::gamificacion.tipo_recurso_brisa_enum) AND (estado <> 'ARCHIVADO'::gamificacion.estado_recurso_brisa_enum))")) @db.SmallInt
+  estado                                                                   estado_recurso_brisa_enum @default(BORRADOR)
+  id_version_publicada                                                     String?                   @db.Uuid
+  fecha_creacion                                                           DateTime                  @default(now()) @db.Timestamptz(6)
+  fecha_actualizacion                                                      DateTime                  @default(now()) @db.Timestamptz(6)
+  recurso_version_recurso_id_version_publicada_id_recursoTorecurso_version recurso_version?          @relation("recurso_id_version_publicada_id_recursoTorecurso_version", fields: [id_version_publicada, id_recurso], references: [id_version, id_recurso], onDelete: NoAction, onUpdate: NoAction, map: "fk_recurso_version_publicada")
+  recurso_version_recurso_version_id_recursoTorecurso                      recurso_version[]         @relation("recurso_version_id_recursoTorecurso")
+
+  @@unique([id_version_publicada, id_recurso], map: "uq_recurso_version_publicada")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recurso_version {
+  id_version                                                       String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_recurso                                                       String               @db.Uuid
+  version                                                          Int
+  clave_objeto                                                     String
+  variantes                                                        Json?
+  texto_alternativo                                                String?              @db.VarChar(250)
+  peso_kb                                                          Int
+  creado_por                                                       String               @db.Uuid
+  fecha_creacion                                                   DateTime             @default(now()) @db.Timestamptz(6)
+  contenido_capitulo                                               contenido_capitulo[]
+  logro_version                                                    logro_version[]
+  recurso_recurso_id_version_publicada_id_recursoTorecurso_version recurso?             @relation("recurso_id_version_publicada_id_recursoTorecurso_version")
+  recurso_recurso_version_id_recursoTorecurso                      recurso              @relation("recurso_version_id_recursoTorecurso", fields: [id_recurso], references: [id_recurso], onDelete: NoAction, onUpdate: NoAction)
+  semana_vivida                                                    semana_vivida[]
+
+  @@unique([id_recurso, version], map: "uq_recurso_version")
+  @@unique([id_version, id_recurso], map: "uq_recurso_version_recurso")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model semana_vivida {
+  id_semana            String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario           String               @db.Uuid
+  id_capitulo          String               @db.Uuid
+  id_contenido         String               @db.Uuid
+  id_unidad_temporal   String?              @db.Uuid
+  id_etapa             etapa_brisa_enum
+  expresion            expresion_brisa_enum
+  accesorios           String[]             @default([]) @db.Uuid
+  id_version_escenario String               @db.Uuid
+  fecha_inicio         DateTime             @default(now()) @db.Timestamptz(6)
+  fecha_completado     DateTime?            @db.Timestamptz(6)
+  contenido_capitulo   contenido_capitulo   @relation(fields: [id_contenido, id_capitulo], references: [id_contenido, id_capitulo], onDelete: NoAction, onUpdate: NoAction, map: "fk_semana_contenido")
+  unidades_temporales  unidades_temporales? @relation(fields: [id_unidad_temporal], references: [id_unidad_temporal], onDelete: NoAction, onUpdate: NoAction)
+  usuarios             usuarios             @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+  recurso_version      recurso_version      @relation(fields: [id_version_escenario], references: [id_version], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id_usuario, id_capitulo], map: "uq_semana_usuario_capitulo")
+  @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model texto_brisa {
+  id_texto             String                              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_serie             String                              @unique(map: "uq_texto_brisa_publicado", where: raw("(estado = 'PUBLICADO'::gamificacion.estado_recurso_brisa_enum)")) @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version              Int                                 @default(1)
+  situacion            situacion_voz_enum
+  tono                 tono_voz_enum
+  canal                canal_texto_enum
+  texto                String                              @db.VarChar(500)
+  estado               estado_recurso_brisa_enum           @default(BORRADOR)
+  resultado_validacion resultado_validacion_lenguaje_enum?
+  creado_por           String                              @db.Uuid
+  fecha_creacion       DateTime                            @default(now()) @db.Timestamptz(6)
+
+  @@unique([id_serie, version], map: "uq_texto_brisa_version")
+  @@index([situacion, canal, estado], map: "ix_texto_brisa_situacion")
+  @@schema("gamificacion")
+}
+
 enum estado_aplicacion_enum {
   ACTIVA
   SEGUNDO_PLANO
@@ -2921,4 +3239,171 @@ enum tipo_notificacion_enum {
   NUEVO_ESTUDIANTE
 
   @@schema("notificaciones")
+}
+
+enum canal_texto_enum {
+  APP
+  NOTIFICACION_PUSH
+  CAMPANA
+
+  @@schema("gamificacion")
+}
+
+enum condicion_logro_enum {
+  CAPITULO_COMPLETADO
+  FASE_ALCANZADA
+  PROGRAMA_FINALIZADO
+
+  @@schema("gamificacion")
+}
+
+enum estado_agregacion_enum {
+  ACTUALIZADO
+  PENDIENTE
+  ERROR_ACTUALIZACION
+
+  @@schema("gamificacion")
+}
+
+enum estado_capitulo_enum {
+  BORRADOR
+  PUBLICADO
+  INACTIVO
+
+  @@schema("gamificacion")
+}
+
+enum estado_logro_enum {
+  BORRADOR
+  ACTIVO
+  INACTIVO
+
+  @@schema("gamificacion")
+}
+
+enum estado_mapeo_enum {
+  ACTIVO
+  INACTIVO
+  BORRADOR
+
+  @@schema("gamificacion")
+}
+
+enum estado_perfil_enum {
+  ACTIVO
+  DESACTIVADO
+  GRADUADO
+
+  @@schema("gamificacion")
+}
+
+enum estado_presentacion_enum {
+  PENDIENTE
+  PRESENTADO
+
+  @@schema("gamificacion")
+}
+
+enum estado_recurso_brisa_enum {
+  BORRADOR
+  PUBLICADO
+  ARCHIVADO
+
+  @@schema("gamificacion")
+}
+
+enum etapa_brisa_enum {
+  SEMILLA
+  BROTE
+  PLANTA_JOVEN
+  PLANTA_MADURA
+  FLORACION
+
+  @@schema("gamificacion")
+}
+
+enum expresion_brisa_enum {
+  TRANQUILA
+  ALEGRE
+  ORGULLOSA
+  ACOMPANANTE
+
+  @@schema("gamificacion")
+}
+
+enum fase_narrativa_enum {
+  INICIO
+  DESARROLLO
+  CIERRE
+
+  @@schema("gamificacion")
+}
+
+enum resultado_validacion_lenguaje_enum {
+  APROBADO
+  RECHAZADO_TERMINO_PROHIBIDO
+  RECHAZADO_TONO
+  RECHAZADO_PRIVACIDAD
+
+  @@schema("gamificacion")
+}
+
+enum situacion_voz_enum {
+  BIENVENIDA
+  LOGRO_RACHA
+  SOS
+  RECAIDA
+  INACTIVIDAD
+  FINALIZACION
+  TOQUE_CONTEXTUAL
+
+  @@schema("gamificacion")
+}
+
+enum tipo_celebracion_enum {
+  LOGRO_DESBLOQUEADO
+  CAMBIO_ETAPA
+
+  @@schema("gamificacion")
+}
+
+enum tipo_evento_narrativo_enum {
+  INICIALIZACION_CRONOGRAMA
+  AVANCE_CAPITULO
+  DESBLOQUEO_LOGRO
+  CAMBIO_ETAPA
+  GRADUACION_SIMBOLICA
+  ACTIVACION_MODULO
+  DESACTIVACION_MODULO
+  GESTION_RECURSO_BRISA
+
+  @@schema("gamificacion")
+}
+
+enum tipo_interaccion_enum {
+  CAPITULO_ABIERTO
+  RESUMEN_CONSULTADO
+
+  @@schema("gamificacion")
+}
+
+enum tipo_recurso_brisa_enum {
+  IMAGEN_FIJA_NOTIFICACION
+  IMAGEN_ETAPA
+  ACCESORIO
+  ESCENARIO
+  RECURSO_DINAMICO_M06
+
+  @@schema("gamificacion")
+}
+
+enum tono_voz_enum {
+  CALIDO
+  ALEGRE_SIN_EXAGERAR
+  CALMADO
+  ACOMPANANTE
+  SUAVE
+  ORGULLOSO_SERENO
+
+  @@schema("gamificacion")
 }
