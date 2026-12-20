@@ -7,14 +7,14 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { compare } from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UsersModule } from '../../src/modules/usuarios/users.module';
+import { UsuariosModule } from '../../src/modules/usuarios/usuarios.module';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
 import { RecoveryTokenGenerator } from '../../src/modules/usuarios/application/ports/passhwor-recovery-token-generator';
 import { RecuperacionRepository } from '../../src/modules/usuarios/domain/repositories/recuperacion.repository';
 import { EstadoCuenta } from '../../src/modules/usuarios/domain/enums/estado-cuenta';
 import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 
-// UsersModule importa M07 por el contrato RF-06; esta suite no usa Web Push.
+// UsuariosModule importa M07 por el contrato RF-06; esta suite no usa Web Push.
 jest.mock('web-push', () => ({
   setVapidDetails: jest.fn(),
   sendNotification: jest.fn(),
@@ -59,7 +59,7 @@ conPostgres('RF-07: HTTP, wiring y persistencia con PostgreSQL real', () => {
       process.env.DATABASE_URL = destino.toString();
       db = new PrismaService();
       const modulo = await Test.createTestingModule({
-        imports: [EventEmitterModule.forRoot({ global: true }), UsersModule],
+        imports: [EventEmitterModule.forRoot({ global: true }), UsuariosModule],
       })
         .overrideProvider(PrismaService)
         .useValue(db)

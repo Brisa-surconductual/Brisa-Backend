@@ -5,7 +5,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UsersModule } from '../../src/modules/usuarios/users.module';
+import { UsuariosModule } from '../../src/modules/usuarios/usuarios.module';
 import { CaptchaPort } from '../../src/modules/usuarios/application/ports/captcha.port';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
 import { PasswordHasher } from '../../src/modules/usuarios/application/ports/password-hasher';
@@ -49,7 +49,7 @@ conPostgres('RF-02: control de autenticación HTTP con PostgreSQL real', () => {
       process.env.DATABASE_URL = destino.toString();
       db = new PrismaService();
       const modulo = await Test.createTestingModule({
-        imports: [EventEmitterModule.forRoot({ global: true }), UsersModule],
+        imports: [EventEmitterModule.forRoot({ global: true }), UsuariosModule],
       })
         .overrideProvider(PrismaService)
         .useValue(db)
