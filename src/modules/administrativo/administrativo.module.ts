@@ -10,7 +10,7 @@ import { CronogramaModule } from '../cronograma/cronograma.module';
 import { BancoMensajesModule } from '../notificaciones/banco-mensajes.module';
 import { ParametrosNotificacionModule } from '../notificaciones/parametros-notificacion.module';
 import { SeguimientoModule } from '../seguimiento/seguimiento.module';
-import { UsersModule } from '../usuarios/users.module';
+import { UsuariosModule } from '../usuarios/usuarios.module';
 import { AdministrativoApplicationProviders } from './application/administrativo.providers';
 import { AuditoriaService } from './application/services/auditoria.service';
 import { VerificarAccesoIndividualUseCase } from './application/use-cases/acceso-individual/verificar-acceso-individual.use-case';
@@ -26,7 +26,7 @@ import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/so
 @Module({
   imports: [
     PrismaModule,
-    UsersModule,
+    UsuariosModule,
     CronogramaModule,
     SeguimientoModule,
     BancoMensajesModule,
