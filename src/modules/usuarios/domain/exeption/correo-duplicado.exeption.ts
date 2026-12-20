@@ -1,9 +1,12 @@
-export class CorreoDuplicadoException extends Error{
+import { ExcepcionDominio } from '../../../../shared/domain/exceptions';
 
-    constructor(){
+export class CorreoDuplicadoException extends ExcepcionDominio {
+  readonly tipo = 'CONFLICTO' as const;
 
-        super("Ya existe un usuario registrado con ese correo.");
-
-    }
-
+  constructor() {
+    super(
+      'La dirección de correo ingresada ya se encuentra registrada. Por favor, utilice una dirección diferente o inicie sesión si ya tiene una cuenta.',
+      'CORREO_DUPLICADO',
+    );
+  }
 }

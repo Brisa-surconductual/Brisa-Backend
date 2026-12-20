@@ -5,6 +5,8 @@ import {
   IsString,
   IsNumber,
   IsEnum,
+  IsOptional,
+  MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { NivelAcademico } from '../../domain/enums/nivel-academico-enum';
@@ -42,8 +44,17 @@ function toStrictBirthDate({ value }: { value: unknown }): Date | undefined {
 }
 
 export class CreacionUsuarioDtoRequest {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
   correoElectronico!: string;
+
+  // Se exige en el caso de uso solo con el captcha activo.
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  paseRegistro?: string;
 
   @MinLength(8)
   contrasena!: string;
