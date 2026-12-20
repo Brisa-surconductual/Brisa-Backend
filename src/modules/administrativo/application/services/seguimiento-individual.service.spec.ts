@@ -69,12 +69,13 @@ describe('SeguimientoIndividualService', () => {
         atendidas: [
           expect.objectContaining({ tipo_alerta: 'CRAVING_ELEVADO' }),
         ],
+        resueltas: [],
       });
       expect(resultado.get(OTRO)?.no_atendidas).toHaveLength(1);
     });
 
-    it.each(['RESUELTA', 'DESCARTADA', 'ATENDIDA'] as const)(
-      'descarta las alertas %s en M05',
+    it.each(['DESCARTADA', 'ATENDIDA'] as const)(
+      'sin atención en M-8, descarta las alertas %s en M05',
       async (estado) => {
         const resultado = await servicio.clasificarAlertasLote(tx, [
           {
@@ -91,10 +92,31 @@ describe('SeguimientoIndividualService', () => {
         expect(resultado.get(ID_PARTICIPANTE)).toEqual({
           no_atendidas: [],
           atendidas: [],
+          resueltas: [],
         });
-        expect(buscarAlertasAtendidasLote).not.toHaveBeenCalled();
       },
     );
+
+    it('una alerta resuelta cuenta como atendida si se atendió y como resuelta si no', async () => {
+      buscarAlertasAtendidasLote.mockResolvedValue(
+        new Set([`${ID_PARTICIPANTE}:${A1}`]),
+      );
+      const resultado = await servicio.clasificarAlertasLote(tx, [
+        {
+          id_participante: ID_PARTICIPANTE,
+          alertas: [A1, A2].map((id_alerta) => ({
+            id_alerta,
+            tipo_alerta: 'INACTIVIDAD' as const,
+            estado_resolucion: 'RESUELTA' as const,
+          })),
+        },
+      ]);
+      expect(resultado.get(ID_PARTICIPANTE)).toMatchObject({
+        no_atendidas: [],
+        atendidas: [{ id_alerta: A1 }],
+        resueltas: [{ id_alerta: A2 }],
+      });
+    });
 
     it('la atención de otro participante no cuenta (aislamiento)', async () => {
       buscarAlertasAtendidasLote.mockResolvedValue(new Set([`${OTRO}:${A1}`]));

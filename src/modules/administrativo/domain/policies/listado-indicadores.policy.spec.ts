@@ -14,6 +14,7 @@ const fila = (
   tasa_adherencia: 0.5,
   alertas_activas: 0,
   alertas_atendidas: 0,
+  alertas_resueltas: 0,
   tipos_alerta_activa: [],
   estado_adherencia: null,
   estado_nivel: null,
@@ -35,6 +36,7 @@ describe('Política del listado de indicadores (RF-142)', () => {
       tasa_adherencia: 0.2,
       alertas_activas: 2,
       alertas_atendidas: 1,
+      alertas_resueltas: 0,
     }),
     fila('P-C', {
       nivel_progreso: 'EN_AVANCE',
@@ -47,6 +49,7 @@ describe('Política del listado de indicadores (RF-142)', () => {
       tasa_adherencia: 0.5,
       alertas_activas: 1,
       alertas_atendidas: 2,
+      alertas_resueltas: 0,
     }),
   ];
 

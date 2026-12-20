@@ -51,6 +51,14 @@ function proyectarAlerta(alerta: AlertaSeguimiento): AlertaM05 {
   };
 }
 
+function proyectarAlertaLote(alerta: AlertaSeguimiento) {
+  return {
+    id_alerta: alerta.id_alerta,
+    tipo_alerta: alerta.tipo_alerta,
+    estado_resolucion: estadoAlerta(alerta),
+  };
+}
+
 @Injectable()
 export class SeguimientoIndividualAdapter implements SeguimientoIndividualPort {
   constructor(
@@ -121,11 +129,8 @@ export class SeguimientoIndividualAdapter implements SeguimientoIndividualPort {
       nivel_progreso: nivel(fila.nivel),
       tasa_adherencia: fraccion(fila.adherencia),
       estados_indicadores: estados(fila.estados),
-      alertas_activas: fila.alertas.map((alerta) => ({
-        id_alerta: alerta.id_alerta,
-        tipo_alerta: alerta.tipo_alerta,
-        estado_resolucion: estadoAlerta(alerta),
-      })),
+      alertas_activas: fila.alertas.map(proyectarAlertaLote),
+      alertas_cerradas: fila.alertas_cerradas.map(proyectarAlertaLote),
     }));
   }
 

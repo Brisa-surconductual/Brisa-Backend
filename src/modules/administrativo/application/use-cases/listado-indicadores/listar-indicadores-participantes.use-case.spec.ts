@@ -33,6 +33,7 @@ const loteM05 = (): IndicadoresParticipanteM05[] => [
     codigo_participante: 'P-AAAAAAAA',
     nivel_progreso: 'EN_AVANCE',
     tasa_adherencia: 0.41,
+    alertas_cerradas: [],
     alertas_activas: [
       { id_alerta: alerta(1), tipo_alerta: 'INACTIVIDAD' },
       {
@@ -47,6 +48,7 @@ const loteM05 = (): IndicadoresParticipanteM05[] => [
     nivel_progreso: 'COMPLETADO',
     tasa_adherencia: 0.9,
     alertas_activas: [],
+    alertas_cerradas: [],
   },
   // P-CCCCCCCC no tiene datos en M05.
 ];
@@ -136,6 +138,7 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           tasa_adherencia: 0.41,
           alertas_activas: 1,
           alertas_atendidas: 1,
+          alertas_resueltas: 0,
           tipos_alerta_activa: ['INACTIVIDAD'],
           estado_adherencia: null,
           estado_nivel: null,
@@ -146,6 +149,7 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           tasa_adherencia: 0.9,
           alertas_activas: 0,
           alertas_atendidas: 0,
+          alertas_resueltas: 0,
           tipos_alerta_activa: [],
           estado_adherencia: null,
           estado_nivel: null,
@@ -156,6 +160,7 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           tasa_adherencia: null,
           alertas_activas: 0,
           alertas_atendidas: 0,
+          alertas_resueltas: 0,
           tipos_alerta_activa: [],
           estado_adherencia: null,
           estado_nivel: null,
@@ -170,6 +175,31 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
       'P-BBBBBBBB',
       'P-CCCCCCCC',
     ]);
+  });
+
+  it('cuenta las alertas que M05 entrega como cerradas: atendidas y resueltas sin atender', async () => {
+    const lote = loteM05();
+    lote[1].alertas_cerradas = [
+      { id_alerta: alerta(3), tipo_alerta: 'CRAVING_ELEVADO' },
+      {
+        id_alerta: alerta(4),
+        tipo_alerta: 'INACTIVIDAD',
+        estado_resolucion: 'RESUELTA',
+      },
+    ];
+    obtenerIndicadoresLote.mockResolvedValue(lote);
+    buscarAlertasAtendidasLote.mockResolvedValue(
+      new Set([`${uuid(2)}:${alerta(3)}`]),
+    );
+
+    const { items } = await useCase.execute(ctx, COHORTE, consulta());
+
+    expect(items[1]).toMatchObject({
+      alertas_activas: 0,
+      alertas_atendidas: 1,
+      alertas_resueltas: 1,
+      tipos_alerta_activa: [],
+    });
   });
 
   it('audita CONSULTA_PARTICIPANTE con la cohorte como recurso, en la misma transacción', async () => {
@@ -259,6 +289,7 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
     expect(Object.keys(r.items[0]).sort()).toEqual([
       'alertas_activas',
       'alertas_atendidas',
+      'alertas_resueltas',
       'codigo_participante',
       'estado_adherencia',
       'estado_nivel',
@@ -385,6 +416,7 @@ describe('ListarIndicadoresParticipantesUseCase (RF-142)', () => {
           codigo_participante: codigo,
           nivel_progreso: 'EN_AVANCE' as const,
           tasa_adherencia: (i % 100) / 100,
+          alertas_cerradas: [],
           alertas_activas: [
             { id_alerta: alerta(i + 1), tipo_alerta: 'INACTIVIDAD' as const },
           ],
