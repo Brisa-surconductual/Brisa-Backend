@@ -5,13 +5,26 @@ import {
   TRANSICIONES_ESTADO,
   type EstadoEntrega,
 } from '../enums/estado-entrega.enum';
+import { CAUSA_TTL_SUPERADO } from '../enums/causa-notificacion.enum';
 import { EVENTOS_NOTIFICACION } from '../enums/evento-notificacion.enum';
 import { HistorialDatosInvalidosException } from '../exceptions/historial-datos-invalidos.exception';
 import { TransicionEstadoNotificacionInvalidaException } from '../exceptions/transicion-estado-notificacion-invalida.exception';
 
+const CAUSAS_DE_VIGENCIA = [
+  'TTL_EXPIRADO_EN_INVOCACION',
+  'TTL_EXPIRADO_EN_REINTENTO',
+];
+
+/** La cola técnica (RF-94) distingue dos vencimientos; el historial, uno. */
+export function causaParaHistorial(causa: string | null): string | null {
+  return causa !== null && CAUSAS_DE_VIGENCIA.includes(causa)
+    ? CAUSA_TTL_SUPERADO
+    : causa;
+}
+
 const FORMATO_CAUSA = /^[A-Z][A-Z0-9_]{1,59}$/;
 const LONGITUD_MAXIMA_ID_EVENTO = 64;
-const DESTINOS = ['CHAT', 'DIARIO', 'GAMIFICACION'];
+const DESTINOS = ['CHAT', 'DIARIO', 'GAMIFICACION', 'PARTICIPANTES'];
 const ROLES_EQUIPO = ['ADMINISTRATIVO', 'COORDINADOR_PSI'];
 
 /** Reglas del historial que la BD también hace cumplir (defensa en dos capas). */

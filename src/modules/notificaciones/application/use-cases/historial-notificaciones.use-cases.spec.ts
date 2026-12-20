@@ -6,10 +6,6 @@ import type { HistorialNotificacionesRepository } from '../../domain/repositorie
 import { ActualizarEstadoNotificacionUseCase } from './actualizar-estado-notificacion.use-case';
 import { ConsultarHistorialPropioUseCase } from './consultar-historial-propio.use-case';
 import { MarcarNotificacionLeidaUseCase } from './marcar-notificacion-leida.use-case';
-import {
-  RegistrarAvisoNuevoEstudianteUseCase,
-  TEXTO_NUEVO_ESTUDIANTE,
-} from './registrar-aviso-nuevo-estudiante.use-case';
 import { RegistrarNotificacionHistorialUseCase } from './registrar-notificacion-historial.use-case';
 
 const base: NotificacionHistorial = {
@@ -239,108 +235,5 @@ describe('aislamiento por usuario', () => {
     expect(
       (await uc.execute(base.idUsuario, base.idNotificacion)).leidaEn,
     ).not.toBeNull();
-  });
-});
-
-describe('RegistrarAvisoNuevoEstudianteUseCase', () => {
-  const estudianteRegistrado = '9c1f4a77-1d3e-4b0b-8f55-2a5d7e8b9c00';
-  const idEvento = '0b6c3a52-6a4b-4e49-8a0b-6f2a3f0c9d10';
-
-  it('crea un aviso por integrante con el id del evento y sin rastro del estudiante', async () => {
-    const registrar = {
-      execute: jest
-        .fn<Promise<unknown>, [NuevaNotificacionHistorial]>()
-        .mockResolvedValue({ creada: true }),
-    };
-    const equipo = {
-      listarActivos: jest.fn().mockResolvedValue([
-        { idUsuario: 'admin-1', rol: 'ADMINISTRATIVO' },
-        { idUsuario: 'coord-1', rol: 'COORDINADOR_PSI' },
-      ]),
-    };
-
-    await new RegistrarAvisoNuevoEstudianteUseCase(
-      equipo,
-      registrar as unknown as RegistrarNotificacionHistorialUseCase,
-    ).execute(idEvento);
-
-    expect(registrar.execute).toHaveBeenCalledTimes(2);
-    const enviados = registrar.execute.mock.calls.map((c) => c[0]);
-    expect(enviados.map((e) => e.idUsuario)).toEqual(['admin-1', 'coord-1']);
-    for (const e of enviados) {
-      expect(e).toMatchObject({
-        tipoMensaje: 'NUEVO_ESTUDIANTE',
-        evento: 'REGISTRO_COMPLETADO',
-        idEvento,
-        texto: TEXTO_NUEVO_ESTUDIANTE,
-        estadoEntrega: 'GENERADA',
-      });
-      expect(JSON.stringify(e)).not.toContain(estudianteRegistrado);
-    }
-    expect(enviados[0].idNotificacion).not.toBe(enviados[1].idNotificacion);
-  });
-
-  it('RF-96: el integrante con la preferencia apagada queda NO_ENVIADA con OPT_OUT_ACTIVO y el otro GENERADA', async () => {
-    const repo = repositorio();
-    repo.registrar.mockResolvedValue({ creada: true });
-    const optOut = {
-      desactivadas: jest
-        .fn<Promise<Set<string>>, [string[]]>()
-        .mockImplementation((ids) =>
-          Promise.resolve(new Set(ids.filter((id) => id === 'coord-1'))),
-        ),
-    };
-    const equipo = {
-      listarActivos: jest.fn().mockResolvedValue([
-        { idUsuario: 'admin-1', rol: 'ADMINISTRATIVO' },
-        { idUsuario: 'coord-1', rol: 'COORDINADOR_PSI' },
-      ]),
-    };
-
-    await new RegistrarAvisoNuevoEstudianteUseCase(
-      equipo,
-      new RegistrarNotificacionHistorialUseCase(repo, optOut),
-    ).execute(idEvento);
-
-    const registrados = (
-      repo.registrar.mock.calls as [NuevaNotificacionHistorial][]
-    ).map(([n]) => n);
-    expect(registrados).toHaveLength(2);
-    expect(registrados.find((r) => r.idUsuario === 'admin-1')).toMatchObject({
-      rolDestinatario: 'ADMINISTRATIVO',
-      tipoMensaje: 'NUEVO_ESTUDIANTE',
-      evento: 'REGISTRO_COMPLETADO',
-      estadoEntrega: 'GENERADA',
-      causa: null,
-    });
-    expect(registrados.find((r) => r.idUsuario === 'coord-1')).toMatchObject({
-      rolDestinatario: 'COORDINADOR_PSI',
-      tipoMensaje: 'NUEVO_ESTUDIANTE',
-      evento: 'REGISTRO_COMPLETADO',
-      estadoEntrega: 'NO_ENVIADA',
-      causa: 'OPT_OUT_ACTIVO',
-    });
-  });
-
-  it('un integrante con error no deja sin aviso a los demás', async () => {
-    const registrar = {
-      execute: jest
-        .fn()
-        .mockRejectedValueOnce(new Error('falla'))
-        .mockResolvedValue({ creada: true }),
-    };
-    const equipo = {
-      listarActivos: jest.fn().mockResolvedValue([
-        { idUsuario: 'a', rol: 'ADMINISTRATIVO' },
-        { idUsuario: 'b', rol: 'ADMINISTRATIVO' },
-      ]),
-    };
-    await expect(
-      new RegistrarAvisoNuevoEstudianteUseCase(
-        equipo,
-        registrar as unknown as RegistrarNotificacionHistorialUseCase,
-      ).execute(idEvento),
-    ).rejects.toBeInstanceOf(AggregateError);
-    expect(registrar.execute).toHaveBeenCalledTimes(2);
   });
 });

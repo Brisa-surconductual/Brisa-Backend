@@ -11,7 +11,8 @@ export type EstadoEnvioPush =
 
 export type UrgenciaPush = 'very-low' | 'low' | 'normal' | 'high';
 
-export type DestinoNotificacion = 'CHAT' | 'DIARIO' | 'GAMIFICACION';
+export type DestinoNotificacion =
+  'CHAT' | 'DIARIO' | 'GAMIFICACION' | 'PARTICIPANTES';
 
 /** Causas técnicas que reporta la capa de entrega (RF-94). */
 export type CausaEnvioPush =
