@@ -12,6 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { VerificarRegistroDtoRequest } from '../../application/dto/verificar-registro.dto-request';
+import { VerificarRegistroUseCase } from '../../application/use-cases/verificar-registro.use-case';
 import { CreacionUsuarioUseCase } from '../../application/use-cases/creacion-usuario.use-case';
 import { CreacionUsuarioDtoRequest } from '../../application/dto/creacion-usuario.dto-request';
 import { CreacionUsuarioDtoResponse } from '../../application/dto/creacion-usuario.dto-response';
@@ -48,6 +50,7 @@ export class UsuariosController {
     private readonly cookieConfig: SessionCookieConfig,
     private readonly buscarUsuarios: BuscarUsuariosUseCase,
     private readonly obtenerContenidoVigenteUseCase: ObtenerContenidoVigenteUseCase,
+    private readonly verificarRegistro: VerificarRegistroUseCase,
   ) {}
 
   @Get('/buscar')
@@ -57,6 +60,16 @@ export class UsuariosController {
   @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard, CsrfSessionGuard)
   async buscar(@Query() dto: BuscarUsuariosQueryDto) {
     return this.buscarUsuarios.execute(dto.q);
+  }
+
+  @Post('/registro/verificacion')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async verificarInicioRegistro(
+    @Body() dto: VerificarRegistroDtoRequest,
+    @Req() req: Request,
+  ): Promise<{ paseRegistro: string }> {
+    return this.verificarRegistro.execute(dto, req.ip ?? '');
   }
 
   @Post('/crear/estudiante')
