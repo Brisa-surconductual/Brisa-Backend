@@ -44,16 +44,21 @@ export interface AlertaParticipanteM05 {
   alerta: AlertaM05;
 }
 
+/** Alerta de un participante en la consulta por lote de M05 (RF-142). */
+export type AlertaLoteM05 = Pick<
+  AlertaActivaM05,
+  'id_alerta' | 'tipo_alerta' | 'estado_resolucion'
+>;
+
 /** Indicadores de un participante en la consulta por lote de M05 (RF-142). */
 export interface IndicadoresParticipanteM05 {
   codigo_participante: string;
   /** null si M05 aún no lo clasificó (p. ej. NO_CLASIFICABLE, RF-70). */
   nivel_progreso: NivelProgreso | null;
   tasa_adherencia: number | null;
-  alertas_activas: Pick<
-    AlertaActivaM05,
-    'id_alerta' | 'tipo_alerta' | 'estado_resolucion'
-  >[];
+  alertas_activas: AlertaLoteM05[];
+  /** Atendidas en M-8 o resueltas en M05: no son activas, pero se cuentan. */
+  alertas_cerradas: AlertaLoteM05[];
   estados_indicadores?: EstadosIndicadores;
 }
 

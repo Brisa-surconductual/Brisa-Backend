@@ -36,7 +36,10 @@ export interface ResumenParticipanteSeguimiento {
   dias: number | null;
   unidades_cerradas: number;
   fecha: Date;
+  /** Sin atender y vigentes. */
   alertas: AlertaSeguimiento[];
+  /** Atendidas en M-8 o resueltas: aparte, para que no cuenten como activas. */
+  alertas_cerradas: AlertaSeguimiento[];
 }
 export interface UnidadParticipanteSeguimiento {
   orden_unidad: number;
