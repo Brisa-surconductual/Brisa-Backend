@@ -102,13 +102,25 @@ src/
 ├── modules/
 │   └── <modulo>/        # uno por módulo de negocio (ver mapa de módulos, sección 4)
 └── shared/
+    ├── application/
+    │   ├── contracts/      # tipos de los contratos internos entre módulos (sin lógica)
+    │   └── ports/          # puertos transversales que usan 2 o más módulos
     ├── domain/
     │   └── exceptions/   # SOLO clases base abstractas de error y la categoría TipoErrorDominio (ver 2.3.7)
+    ├── infrastructure/
+    │   ├── messaging/      # configuración común de mensajería (Redis)
+    │   └── persistence/    # adaptadores Prisma de los puertos transversales
     └── presentation/     # únicamente primitivas de presentación genuinamente transversales
-        └── filters/      # filtro global único de excepciones (ver 2.3.7)
+        ├── controllers/    # endpoints que no son de ningún módulo (health)
+        ├── decorators/
+        ├── filters/      # filtro global único de excepciones (ver 2.3.7)
+        ├── guards/
+        └── http/           # tipado común de la petición
 ```
 
 `shared/` contiene piezas comunes a todos los módulos. `shared/domain/exceptions/` reúne las bases abstractas y las categorías semánticas de error, y `shared/presentation/filters/` aloja la traducción global a HTTP. Las excepciones concretas y los formatos particulares de cada contrato pertenecen a `modules/<modulo>/`.
+
+`shared/application/` reúne lo que dos o más módulos necesitan nombrar sin depender uno del otro: en `contracts/`, los datos que viajan entre ellos (p. ej. `EventoRegistroCompletado`, de M-1 a M-7); en `ports/`, los puertos transversales (p. ej. `CohorteParticipantePort`). El puerto que usa un solo módulo para hablar con otro sigue en `modules/<modulo>/application/ports/`. `shared/infrastructure/` contiene solo lo técnico que sirve a varios módulos, incluidos los adaptadores de esos puertos transversales.
 
 #### 2.3.3 Anatomía de un módulo (`src/modules/<modulo>/`)
 
@@ -220,6 +232,8 @@ El relevamiento de `src/` muestra que módulos más antiguos (`cronograma`, `usu
 | `ErrorConversacionalFilter` registrado con `APP_FILTER` (global para toda la app) | `AppModule` registra `ExcepcionesGlobalFilter`. Los controladores del contrato conversacional aplican `ErrorConversacionalFilter` con `@UseFilters`. | `chat` |
 | `TipoErrorDominio` y clase base de error duplicadas por módulo | Las bases de Chat y Administrativo extienden `ExcepcionDominio` y comparten `TipoErrorDominio` de `shared/domain/exceptions`. | `chat`, `administrativo` |
 | Carpeta `infrastructure/expetions` | Traductores en la carpeta de su tecnología (p. ej. `infrastructure/persistence/`) | `administrativo` |
+| Tres módulos Nest en un módulo de negocio (`banco-mensajes.module.ts`, `parametros-notificacion.module.ts` y `notificaciones.module.ts`) | Un único `<modulo>.module.ts` (2.3.3) | `notificaciones` |
+| Casos de uso, repositorios y adaptadores declarados directamente en el `.module.ts` | `<modulo>.providers.ts` en cada capa (2.3.3) | `notificaciones` |
 
 Las filas sobre excepciones registran el diagnóstico de la HU de refactor. La sección 2.3.7 define la convención que deben seguir los cambios de cada módulo.
 
@@ -504,8 +518,9 @@ Agrupado por módulo (sección 4). Los archivos **no** se mueven ni se fusionan 
 | Documento | HU/RF | Estado | Notas |
 | --- | --- | --- | --- |
 | [`CONTRATO_RF94_ENTREGA_PUSH.md`](CONTRATO_RF94_ENTREGA_PUSH.md) | RF-94 | BORRADOR (`feat/notificaciones-configuracion`) | Entrega Web Push (VAPID), suscripciones por dispositivo, reintentos con retroceso exponencial, TTL e idempotencia; cola técnica `envios_push`. |
-| Sin documento propio (contrato en el PR) | RF-95 (con RF-94 y RF-172) | En desarrollo en `feat/notificaciones-historial-rf95`, sin commitear | Historial `notificaciones.historial` (estados `GENERADA`, `PENDIENTE`, `ENTREGADA`, `FALLIDA`, `EXPIRADA`, `NO_ENVIADA`, `CANCELADA`), catálogo de eventos, `GET /notificaciones/historial` y `POST /notificaciones/historial/:id/leida` (los tres roles; el usuario sale de la sesión) y aviso `NUEVO_ESTUDIANTE` al equipo. Migración `20261218120000_notificaciones_historial_rf95`. |
-| Sin documento propio (contrato en el chat y en el PR) | HU #582 «Activar o desactivar las notificaciones» · RF-96 v1.3 (con RF-94, RF-95, RF-171 y RF-172) | BORRADOR (por implementar; rama por definir) | `GET` y `PUT /notificaciones/preferencia` para `ESTUDIANTE`, `ADMINISTRATIVO` y `COORDINADOR_PSI`; el usuario sale de la sesión, `no-store`, CSRF en el `PUT`. `GET` → `{ activas, actualizado_en }` (`true` y `null` si nunca la cambió); `PUT { activas }` → `{ activas, actualizado_en, canceladas }`, idempotente. Al apagar, en una transacción: se guarda la preferencia, se agrega el cambio a su historial (no se elimina ni se altera nada) y lo `GENERADA` o `PENDIENTE` pasa a `CANCELADA`, también en `envios_push`. Un evento con la preferencia apagada se registra `NO_ENVIADA`. Ambas con causa `OPT_OUT_ACTIVO`, sin consumir cupo, y no se reenvían al encender. El envío (RF-94) y el aviso de nuevo estudiante (RF-172) consultan la preferencia antes de actuar; con ella apagada, el integrante del equipo se omite sin afectar a los demás. No restringe módulos ni avisa al equipo, y no se confunde con RF-120, RF-168 ni la graduación (RF-171). Migración con la tabla de preferencia, su historial de cambios y el estado cancelado de `envios_push`. |
+| Sin documento propio (contrato en el PR) | RF-95 (con RF-94 y RF-172) | Implementado (`feat/notificaciones-historial-rf95`, PR #157) | Historial `notificaciones.historial` (estados `GENERADA`, `PENDIENTE`, `ENTREGADA`, `FALLIDA`, `EXPIRADA`, `NO_ENVIADA`, `CANCELADA`), catálogo de eventos, `GET /notificaciones/historial` y `POST /notificaciones/historial/:id/leida` (los tres roles; el usuario sale de la sesión) y aviso `NUEVO_ESTUDIANTE` al equipo. Migración `20261218120000_notificaciones_historial_rf95`. |
+| Sin documento propio (contrato en el PR) | RF-06 / RF-172 (con RF-95 y RF-96) · evento `REGISTRO_COMPLETADO`, M-1 → M-7 | Implementado (`feat/usuarios-aviso-registro-completado-rf06`, PR #161). RF-172 incompleto: el resto va en la HU-25 | Al confirmar el registro, M-1 guarda `REGISTRO_COMPLETO` y, fuera de la transacción, llama a `RegistroCompletadoPort.avisarRegistroCompletado({ id_evento_registro, id_usuario_estudiante, fecha_registro_completo })` (contrato en `shared/application/contracts/`). `id_evento_registro` es un UUID v5 derivado del usuario. `M07RegistroCompletadoAdapter` invoca `AvisarNuevoEstudianteUseCase`, exportado por `NotificacionesModule`; cualquier otro origen → 403 `ORIGEN_REGISTRO_NO_AUTORIZADO` (control interno, sin ruta HTTP). Respuesta `{ recibido: true }`, también ante un evento repetido. Si falla, el registro no se revierte y se anota en la bitácora técnica con el nombre, el `codigo` y el tipo de la causa, sin mensajes. El registro espera el aviso 5 segundos como máximo; después continúa y el aviso sigue en curso. Migración `20261218150000_notificaciones_recepcion_registro_completado_rf06` (tabla `notificaciones.registros_completados_recibidos`, reserva de 5 minutos). Sustituye al listener `AvisoNuevoEstudianteListener`. E2E: `test/usuarios/registro-completado-rf06` requiere `RF06_TEST_DATABASE_URL`. **Limitación:** un aviso fallido no se reintenta. **Pendiente (HU-25):** envío push, texto de RF-172 con `codigo_participante` y destino a la gestión de participantes. |
+| Sin documento propio (contrato en el chat y en el PR) | HU #582 «Activar o desactivar las notificaciones» · RF-96 v1.3 (con RF-94, RF-95, RF-171 y RF-172) | IMPLEMENTADA (`feat/notificaciones-preferencia-rf96`, PR #158) | `GET` y `PUT /notificaciones/preferencia` para `ESTUDIANTE`, `ADMINISTRATIVO` y `COORDINADOR_PSI`; el usuario sale de la sesión, `no-store`, CSRF en el `PUT`. `GET` → `{ activas, actualizado_en }` (`true` y `null` si nunca la cambió); `PUT { activas }` → `{ activas, actualizado_en, canceladas }`, idempotente. Al apagar, en una transacción: se guarda la preferencia, se agrega el cambio a su historial (no se elimina ni se altera nada) y lo `GENERADA` o `PENDIENTE` pasa a `CANCELADA`, también en `envios_push`. Un evento con la preferencia apagada se registra `NO_ENVIADA`. Ambas con causa `OPT_OUT_ACTIVO`, sin consumir cupo, y no se reenvían al encender. El envío (RF-94) y el aviso de nuevo estudiante (RF-172) consultan la preferencia antes de actuar; con ella apagada, el integrante del equipo se omite sin afectar a los demás. No restringe módulos ni avisa al equipo, y no se confunde con RF-120, RF-168 ni la graduación (RF-171). Migración con la tabla de preferencia, su historial de cambios y el estado cancelado de `envios_push`. |
 
 > Esta tabla se mantiene al día en esta misma sesión y en las siguientes: cada spec nueva o cambio de estado se refleja aquí.
 

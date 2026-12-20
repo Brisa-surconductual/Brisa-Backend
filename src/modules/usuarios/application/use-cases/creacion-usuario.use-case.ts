@@ -18,6 +18,10 @@ import { FechaNacimiento } from '../../domain/value-objects/fecha-nacimiento.vo'
 import { EstadoRegistro } from '../../domain/enums/estado-registro.enum';
 import { RegistroCompletadoPort } from '../ports/registro-completado.port';
 import { idEventoRegistro } from '../services/id-evento-registro';
+import { describirError } from '../support/describir-error';
+
+/** Tiempo máximo que el registro espera el aviso a M07. */
+const ESPERA_MAXIMA_AVISO_MS = 5_000;
 
 export interface ResultadoCreacionUsuario {
   tokenSesion: string;
@@ -93,20 +97,7 @@ export class CreacionUsuarioUseCase {
     // La PWA invoca este caso al confirmar la revisión final (RF-06).
     // La cuenta, la línea base y la sesión ya quedaron persistidas.
     if (usuario.estadoRegistro === EstadoRegistro.REGISTRO_COMPLETO) {
-      const idEvento = idEventoRegistro(usuario.id_usuario);
-      try {
-        await this.registroCompletado.avisarRegistroCompletado({
-          id_evento_registro: idEvento,
-          id_usuario_estudiante: usuario.id_usuario,
-          fecha_registro_completo: usuario.fechaRegistro.toISOString(),
-        });
-      } catch (error: unknown) {
-        this.logger.warn({
-          mensaje: 'No fue posible avisar a M07 del registro completado.',
-          id_evento_registro: idEvento,
-          error: error instanceof Error ? error.name : 'desconocido',
-        });
-      }
+      await this.avisarRegistroCompletado(usuario);
     }
 
     try {
@@ -123,6 +114,43 @@ export class CreacionUsuarioUseCase {
       csrfToken: session.csrfToken,
       respuesta: CreacionUsuarioDtoResponse.crear(usuario, lineaBase),
     };
+  }
+
+  /**
+   * Nunca lanza ni retiene el registro más de ESPERA_MAXIMA_AVISO_MS. Pasado el
+   * límite el aviso sigue en curso y su fallo, si ocurre, se registra igual.
+   */
+  private async avisarRegistroCompletado(usuario: Usuario): Promise<void> {
+    const idEvento = idEventoRegistro(usuario.id_usuario);
+    const aviso = (async () => {
+      try {
+        await this.registroCompletado.avisarRegistroCompletado({
+          id_evento_registro: idEvento,
+          id_usuario_estudiante: usuario.id_usuario,
+          fecha_registro_completo: usuario.fechaRegistro.toISOString(),
+        });
+      } catch (error: unknown) {
+        this.logger.warn({
+          mensaje: 'No fue posible avisar a M07 del registro completado.',
+          id_evento_registro: idEvento,
+          ...describirError(error),
+        });
+      }
+    })();
+
+    let temporizador: NodeJS.Timeout | undefined;
+    const limite = new Promise<void>((resolve) => {
+      temporizador = setTimeout(() => {
+        this.logger.warn({
+          mensaje: 'M07 no respondió a tiempo al aviso de registro completado.',
+          id_evento_registro: idEvento,
+          espera_ms: ESPERA_MAXIMA_AVISO_MS,
+        });
+        resolve();
+      }, ESPERA_MAXIMA_AVISO_MS);
+    });
+    await Promise.race([aviso, limite]);
+    clearTimeout(temporizador);
   }
 }
 import { ConsentimientoVigenteNoConfiguradoException } from '../ports/consentimiento-vigente-no-configurado.exception';
