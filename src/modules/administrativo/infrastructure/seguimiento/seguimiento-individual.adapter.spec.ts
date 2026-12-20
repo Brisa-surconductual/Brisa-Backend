@@ -29,6 +29,7 @@ const resumen = (
   unidades_cerradas: 1,
   fecha: new Date('2026-12-06T05:15:41.000Z'),
   alertas: [alerta()],
+  alertas_cerradas: [],
   estados: {},
   ...extra,
 });
@@ -322,7 +323,10 @@ describe('SeguimientoIndividualAdapter (RF-77)', () => {
   describe('obtenerIndicadoresLote', () => {
     it('hace una sola consulta y proyecta nivel, adherencia 0–1 y alertas', async () => {
       consulta.indicadoresLote.mockResolvedValue([
-        resumen({ nivel: 'CONSOLIDADO' }),
+        resumen({
+          nivel: 'CONSOLIDADO',
+          alertas_cerradas: [alerta({ estado_senal: 'RESUELTA' })],
+        }),
         resumen({
           codigo_participante: 'P-0043',
           nivel: null,
@@ -349,6 +353,9 @@ describe('SeguimientoIndividualAdapter (RF-77)', () => {
             tipo_alerta: 'INACTIVIDAD',
             estado_resolucion: 'ACTIVA',
           },
+        ],
+        alertas_cerradas: [
+          { id_alerta: ID_ALERTA, estado_resolucion: 'RESUELTA' },
         ],
       });
       expect(filas[1]).toMatchObject({

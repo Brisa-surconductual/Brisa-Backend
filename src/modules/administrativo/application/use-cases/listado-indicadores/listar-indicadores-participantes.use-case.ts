@@ -135,11 +135,16 @@ export class ListarIndicadoresParticipantesUseCase {
         );
         const alertas = await this.reglas.clasificarAlertasLote(
           tx,
-          miembros.map((miembro) => ({
-            id_participante: miembro.id_usuario,
-            alertas:
-              porCodigo.get(miembro.codigo_participante)?.alertas_activas ?? [],
-          })),
+          miembros.map((miembro) => {
+            const indicadores = porCodigo.get(miembro.codigo_participante);
+            return {
+              id_participante: miembro.id_usuario,
+              alertas: [
+                ...(indicadores?.alertas_activas ?? []),
+                ...(indicadores?.alertas_cerradas ?? []),
+              ],
+            };
+          }),
         );
 
         // Lista blanca explícita: nunca se esparce lo que devuelve M05.
@@ -154,6 +159,7 @@ export class ListarIndicadoresParticipantesUseCase {
               tasa_adherencia: indicadores?.tasa_adherencia ?? null,
               alertas_activas: noAtendidas.length,
               alertas_atendidas: clasificadas?.atendidas.length ?? 0,
+              alertas_resueltas: clasificadas?.resueltas.length ?? 0,
               tipos_alerta_activa: [
                 ...new Set(noAtendidas.map((alerta) => alerta.tipo_alerta)),
               ],
