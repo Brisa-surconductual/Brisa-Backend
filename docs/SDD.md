@@ -35,7 +35,7 @@ Este repositorio es el **backend**. Stack completo del proyecto:
 | ORM | Prisma |
 | Frontend | React + Tailwind CSS |
 | Despliegue backend | Render (desde la rama `master`) |
-| Despliegue de base de datos | Neon (instancia compartida) durante el desarrollo; después, un servicio de pago en la nube (ver 2.2) |
+| Despliegue de base de datos | Neon (dos bases compartidas: desarrollo/pruebas y producción) durante el desarrollo; después, un servicio de pago en la nube (ver 2.2) |
 
 ### 2.1 Flujo de ramas y despliegue
 
@@ -59,7 +59,14 @@ Los PR de funcionalidades y correcciones se envían **siempre a `develop`**, nun
 
 ### 2.2 Gestión de la base de datos (migraciones)
 
-La base de datos PostgreSQL vive en Neon (instancia compartida) y el backend se conecta con el usuario `brisa_app`, que tiene permisos CRUD sobre registros (no DDL directo).
+La base de datos PostgreSQL vive en Neon y el backend se conecta con el usuario `brisa_app`, que tiene permisos CRUD sobre registros (no DDL directo). Hay **dos bases de datos, ambas compartidas por el equipo**:
+
+| Base | Uso | Cuándo recibe las migraciones |
+| --- | --- | --- |
+| Desarrollo/pruebas | Trabajo diario y evaluación de lo integrado. | Al llegar a `develop` o a `test` (`prisma-migrate-test-dev.yml`). |
+| Producción | Datos reales de la aplicación desplegada. | Al llegar a `master`, antes del despliegue (job `migrate` de `backend.yml`). |
+
+Mientras no se decida otra cosa, solo se trabaja contra la base de desarrollo/pruebas.
 
 > **Neon es solo para la etapa de desarrollo.** Cuando termine el desarrollo, la base de datos se migrará a un servicio de pago en la nube: Azure, AWS o DigitalOcean (proveedor por definir).
 
@@ -67,7 +74,7 @@ Regla operativa: **la base de datos se gestiona siempre por migraciones, nunca e
 
 1. Si se necesita un cambio en la base de datos, se crea una migración Prisma.
 2. Se envía un PR con esa migración.
-3. Al mergear el PR, un GitHub Action aplica la migración sobre la base de datos compartida en Neon.
+3. Al mergear el PR a `develop`, un GitHub Action aplica la migración sobre la base de desarrollo/pruebas. A producción llega solo cuando pasa a `master`. Una migración nunca se aplica por cuenta propia sobre una base compartida.
 4. Cada desarrollador debe hacer `pull` y regenerar el cliente de Prisma localmente para quedar sincronizado.
 
 ### 2.3 Arquitectura
