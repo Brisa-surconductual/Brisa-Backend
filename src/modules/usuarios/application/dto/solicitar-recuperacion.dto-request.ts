@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, MaxLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class SolicitarRecuperacionDtoRequest {
   @Transform(({ value }: { value: unknown }) =>
@@ -8,4 +8,9 @@ export class SolicitarRecuperacionDtoRequest {
   @IsEmail()
   @MaxLength(255)
   correoElectronico!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
 }

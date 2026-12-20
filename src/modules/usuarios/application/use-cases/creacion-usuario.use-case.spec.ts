@@ -85,6 +85,8 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
       sessionService as unknown as SessionService,
       registroPublisher,
       registroCompletado,
+      { activo: () => false },
+      { emitir: jest.fn(), esValido: jest.fn() },
     );
 
     await expect(
@@ -114,6 +116,8 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
       sessionService as unknown as SessionService,
       registroPublisher,
       registroCompletado,
+      { activo: () => false },
+      { emitir: jest.fn(), esValido: jest.fn() },
     );
 
     await casoUso.execute(crearDto(new Date('2008-08-28T18:45:00.000Z')));
@@ -268,6 +272,8 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
       sessionService as unknown as SessionService,
       registroPublisher,
       registroCompletado,
+      { activo: () => false },
+      { emitir: jest.fn(), esValido: jest.fn() },
     );
   }
 

@@ -4,6 +4,8 @@ import {
   estadoErrorHttp,
 } from '../../../../shared/presentation/filters/estado-error-http';
 import { ConsentimientoVigenteNoConfiguradoException } from '../../application/ports/consentimiento-vigente-no-configurado.exception';
+import { PaseRegistroInvalidoException } from '../../application/exceptions/pase-registro-invalido.exception';
+import { CorreoDuplicadoException } from '../../domain/exeption/correo-duplicado.exeption';
 import { CredencialesInvalidasException } from '../../domain/exeption/credenciales-invalidas.exception';
 import {
   CaptchaInvalidoException,
@@ -34,7 +36,9 @@ export function serializarExcepcionUsuarios(
   if (
     error instanceof CaptchaRequeridoException ||
     error instanceof CaptchaInvalidoException ||
-    error instanceof CaptchaNoDisponibleException
+    error instanceof CaptchaNoDisponibleException ||
+    error instanceof PaseRegistroInvalidoException ||
+    error instanceof CorreoDuplicadoException
   ) {
     return { ...cuerpo, codigo: error.codigo };
   }

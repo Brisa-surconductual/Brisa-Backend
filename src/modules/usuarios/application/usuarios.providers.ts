@@ -25,7 +25,12 @@ export const SesionApplicationProviders = [
 ];
 import { ConsultarEstadisticasProgramaUseCase } from './use-cases/consultar-estadisticas-programa.use-case';
 
+import { VerificacionCaptchaService } from './services/verificacion-captcha.service';
+import { VerificarRegistroUseCase } from './use-cases/verificar-registro.use-case';
+
 export const UsuariosApplicationProviders = [
+  VerificacionCaptchaService,
+  VerificarRegistroUseCase,
   CreacionUsuarioUseCase,
   RecuperacionUseCase,
   ActualizarContrasenaUseCase,

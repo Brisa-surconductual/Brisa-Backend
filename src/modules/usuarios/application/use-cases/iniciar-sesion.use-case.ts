@@ -2,10 +2,9 @@ import { FalloOperacionUsuarioException } from '../ports/errores-operacion-usuar
 import { Injectable } from '@nestjs/common';
 import { IntentosAutenticacionRepository } from '../../domain/repositories/intentos-autenticacion.repository';
 import { PoliticaIntentosAutenticacion } from '../../domain/policies/intentos-autenticacion.policy';
-import { CaptchaPort } from '../ports/captcha.port';
+import { VerificacionCaptchaService } from '../services/verificacion-captcha.service';
 import {
   CaptchaInvalidoException,
-  CaptchaNoDisponibleException,
   CaptchaRequeridoException,
   DemasiadosIntentosException,
 } from '../../domain/exeption/control-intentos-autenticacion.exception';
@@ -40,7 +39,7 @@ export class IniciarSesionUseCase {
   constructor(
     private readonly intentos: IntentosAutenticacionRepository,
     private readonly politica: PoliticaIntentosAutenticacion,
-    private readonly captcha: CaptchaPort,
+    private readonly captcha: VerificacionCaptchaService,
     private readonly passwordHasher: PasswordHasher,
     private readonly sessionConfig: SessionConfig,
     private readonly sessionTokenGenerator: SessionTokenGenerator,
@@ -62,10 +61,13 @@ export class IniciarSesionUseCase {
         const pausa = this.politica.segundosPausa(tx.correo, tx.ahora);
         if (pausa > 0) throw new DemasiadosIntentosException(pausa);
 
-        if (this.politica.requiereCaptcha(tx.correo, tx.ip, tx.ahora)) {
+        if (
+          this.captcha.activo() &&
+          this.politica.requiereCaptcha(tx.correo, tx.ip, tx.ahora)
+        ) {
           const token = dto.captchaToken?.trim();
           if (!token) throw new CaptchaRequeridoException();
-          if (!(await this.verificarCaptcha(token, ip)))
+          if (!(await this.captcha.verificar(token, ip)))
             throw new CaptchaInvalidoException();
         }
 
@@ -94,7 +96,12 @@ export class IniciarSesionUseCase {
           return segundos > 0
             ? new DemasiadosIntentosException(segundos)
             : new CredencialesInvalidasException(
-                this.politica.requiereCaptcha(correoFallido, ipFallida, ahora),
+                this.captcha.activo() &&
+                  this.politica.requiereCaptcha(
+                    correoFallido,
+                    ipFallida,
+                    ahora,
+                  ),
               );
         }
 
@@ -148,27 +155,6 @@ export class IniciarSesionUseCase {
     );
     if (resultado instanceof Error) throw resultado;
     return resultado;
-  }
-
-  private async verificarCaptcha(token: string, ip: string): Promise<boolean> {
-    const controller = new AbortController();
-    let temporizador: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        this.captcha.verificar(token, ip, controller.signal),
-        new Promise<never>((_, rechazar) => {
-          temporizador = setTimeout(() => {
-            rechazar(new CaptchaNoDisponibleException());
-            controller.abort();
-          }, 3000);
-        }),
-      ]);
-    } catch (cause) {
-      if (cause instanceof CaptchaNoDisponibleException) throw cause;
-      throw new CaptchaNoDisponibleException(cause);
-    } finally {
-      if (temporizador) clearTimeout(temporizador);
-    }
   }
 
   private obtenerFlujo(estadoRegistro: EstadoRegistro): {

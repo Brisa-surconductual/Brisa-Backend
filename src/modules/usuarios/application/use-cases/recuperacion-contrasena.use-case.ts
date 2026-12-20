@@ -11,6 +11,7 @@ import {
 } from '../ports/email';
 import { RecoveryCodeHasher } from '../ports/recovery-code-hasher';
 import { EstadoCuenta } from '../../domain/enums/estado-cuenta';
+import { VerificacionCaptchaService } from '../services/verificacion-captcha.service';
 import { validarLimitesRecuperacion } from '../../domain/policies/solicitud-recuperacion.policy';
 import { FalloOperacionUsuarioException } from '../ports/errores-operacion-usuarios';
 
@@ -27,6 +28,7 @@ export class RecuperacionUseCase {
     private readonly recoveryTokenGenerator: RecoveryTokenGenerator,
     private readonly emailService: EmailService,
     private readonly recoveryCodeHasher: RecoveryCodeHasher,
+    private readonly captcha: VerificacionCaptchaService,
   ) {}
 
   async execute(
@@ -35,6 +37,8 @@ export class RecuperacionUseCase {
   ): Promise<SolicitarRecuperacionDtoResponse> {
     const correo = solicitud.correoElectronico.trim().toLowerCase();
     const ip = direccionIp.replace(/^::ffff:(?=\d+\.)/u, '');
+    // Antes de los límites y de buscar la cuenta (RF-07).
+    await this.captcha.exigir(solicitud.captchaToken, ip);
     const aviso =
       await this.recuperacionRepository.ejecutarSolicitud<AvisoRecuperacion>(
         correo,

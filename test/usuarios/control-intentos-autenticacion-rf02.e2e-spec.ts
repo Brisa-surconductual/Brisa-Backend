@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsuariosModule } from '../../src/modules/usuarios/usuarios.module';
 import { CaptchaPort } from '../../src/modules/usuarios/application/ports/captcha.port';
+import { ConfiguracionCaptcha } from '../../src/modules/usuarios/application/ports/configuracion-captcha';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
 import { PasswordHasher } from '../../src/modules/usuarios/application/ports/password-hasher';
 import { LimpiarIntentosAutenticacionCron } from '../../src/modules/usuarios/infrastructure/cron/limpiar-intentos-autenticacion.cron';
@@ -53,6 +54,8 @@ conPostgres('RF-02: control de autenticación HTTP con PostgreSQL real', () => {
       })
         .overrideProvider(PrismaService)
         .useValue(db)
+        .overrideProvider(ConfiguracionCaptcha)
+        .useValue({ activo: () => true })
         .overrideProvider(CaptchaPort)
         .useValue({ verificar })
         .overrideProvider(EmailService)
@@ -312,11 +315,12 @@ conPostgres('RF-02: control de autenticación HTTP con PostgreSQL real', () => {
     const correo = await cuenta();
     const ip = direccion('16');
     await pausar(correo, ip);
+    verificar.mockResolvedValue(true);
     expect(
       (
         await post(
           '/usuarios/envio-codigo-recuperacion',
-          { correoElectronico: correo },
+          { correoElectronico: correo, captchaToken: 'valido' },
           ip,
         )
       ).status,

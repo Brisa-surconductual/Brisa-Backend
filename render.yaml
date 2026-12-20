@@ -35,3 +35,9 @@ services:
         sync: false
       - key: NOTIFICACIONES_RUTA_PRUEBA
         value: "false"
+      - key: CAPTCHA_ACTIVO
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: REGISTRO_PASE_SECRET
+        sync: false
