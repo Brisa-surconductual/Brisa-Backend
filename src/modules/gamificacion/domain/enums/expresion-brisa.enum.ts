@@ -1,0 +1,6 @@
+export enum ExpresionBrisa {
+  TRANQUILA = 'TRANQUILA',
+  ALEGRE = 'ALEGRE',
+  ORGULLOSA = 'ORGULLOSA',
+  ACOMPANANTE = 'ACOMPANANTE',
+}

@@ -10,6 +10,7 @@ import { AdministrativoModule } from './modules/administrativo/administrativo.mo
 import { DiarioModule } from './modules/diario/diario.module';
 import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
 import { SeguimientoModule } from './modules/seguimiento/seguimiento.module';
+import { GamificacionModule } from './modules/gamificacion/gamificacion.module';
 // TEMPORAL: feedback de los demos, fuera del monolito modular.
 import { DemoFeedbackModule } from './demo-feedback/demo-feedback.module';
 import { HealthController } from './shared/presentation/controllers/health.controller';
@@ -47,6 +48,7 @@ import { serializarExcepcionUsuarios } from './modules/usuarios/presentation/fil
     DiarioModule,
     NotificacionesModule,
     SeguimientoModule,
+    GamificacionModule,
     DemoFeedbackModule,
   ],
 })
