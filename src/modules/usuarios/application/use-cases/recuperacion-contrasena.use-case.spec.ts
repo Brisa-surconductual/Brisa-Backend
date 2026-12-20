@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { RecuperacionUseCase } from './recuperacion-contrasena.use-case';
+import type { VerificacionCaptchaService } from '../services/verificacion-captcha.service';
 import { RecuperacionRepository } from '../../domain/repositories/recuperacion.repository';
 import type { SolicitudRecuperacionTransaccion } from '../../domain/repositories/solicitud-recuperacion-transaccion';
 import { EstadoCuenta } from '../../domain/enums/estado-cuenta';
@@ -72,6 +73,7 @@ describe('RF-07: solicitud de recuperación segura', () => {
           .mockResolvedValue('hash-del-codigo'),
         compare: jest.fn<Promise<boolean>, [string, string]>(),
       },
+      { exigir: jest.fn() } as unknown as VerificacionCaptchaService,
     );
   });
   afterEach(() => jest.restoreAllMocks());

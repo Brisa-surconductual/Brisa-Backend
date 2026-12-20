@@ -19,6 +19,7 @@ import { CerrarSesionUseCase } from './cerrar-sesion.use-case';
 import { RegistrarActividadSesionUseCase } from './registrar-actividad-sesion.use-case';
 import { ExpirarSesionesUseCase } from './expirar-sesiones.use-case';
 import { RenovarCsrfSesionUseCase } from './renovar-csrf-sesion.use-case';
+import { VerificacionCaptchaService } from '../services/verificacion-captcha.service';
 import { EstadoRegistroSesionService } from '../services/estado-registro-sesion.service';
 import { IntentoAutenticacionTransaccion } from '../../domain/repositories/intentos-autenticacion.repository';
 import {
@@ -428,7 +429,10 @@ describe('Casos de uso de sesiones PWA', () => {
         limpiarVencidos: jest.fn(),
       },
       new PoliticaIntentosAutenticacion(LIMITES_INTENTOS_AUTENTICACION),
-      { verificar: verificarCaptcha },
+      new VerificacionCaptchaService(
+        { verificar: verificarCaptcha },
+        { activo: () => true },
+      ),
       passwordHasher,
       sessionConfig,
       tokenGenerator,

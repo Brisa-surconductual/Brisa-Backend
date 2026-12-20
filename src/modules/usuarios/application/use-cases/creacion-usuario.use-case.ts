@@ -1,4 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { PaseRegistroInvalidoException } from '../exceptions/pase-registro-invalido.exception';
+import { ConfiguracionCaptcha } from '../ports/configuracion-captcha';
+import { PaseRegistroPort } from '../ports/pase-registro.port';
 import { RegistroEstudiantePublisher } from '../ports/registro-estudiante.publisher';
 import { UsuarioRepository } from '../../domain/repositories/user.repository';
 import { CreacionUsuarioDtoRequest } from '../dto/creacion-usuario.dto-request';
@@ -39,11 +42,20 @@ export class CreacionUsuarioUseCase {
     private readonly sessionService: SessionService,
     private readonly registroPublisher: RegistroEstudiantePublisher,
     private readonly registroCompletado: RegistroCompletadoPort,
+    private readonly configuracionCaptcha: ConfiguracionCaptcha,
+    private readonly pases: PaseRegistroPort,
   ) {}
 
   async execute(
     dto: CreacionUsuarioDtoRequest,
   ): Promise<ResultadoCreacionUsuario> {
+    if (
+      this.configuracionCaptcha.activo() &&
+      !this.pases.esValido(dto.paseRegistro, dto.correoElectronico)
+    ) {
+      throw new PaseRegistroInvalidoException();
+    }
+
     const correo = new CorreoElectronico(dto.correoElectronico);
     const frecuencia = new frecuenciaConsumo(dto.frecuenciaConsumo);
     const semestre = new semestreCursado(dto.semestre);

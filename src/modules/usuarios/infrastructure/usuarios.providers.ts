@@ -35,7 +35,11 @@ import { PrismaIntentosAutenticacionRepository } from './persistence/prisma-inte
 import { PoliticaIntentosAutenticacion } from '../domain/policies/intentos-autenticacion.policy';
 import { crearPoliticaIntentosAutenticacion } from './config/environment-intentos-autenticacion.config';
 import { CaptchaPort } from '../application/ports/captcha.port';
-import { CaptchaNoDisponibleAdapter } from './security/captcha-no-disponible.adapter';
+import { TurnstileAdapter } from './validation/turnstile.adapter';
+import { ConfiguracionCaptcha } from '../application/ports/configuracion-captcha';
+import { EnvironmentCaptchaConfig } from './config/environment-captcha.config';
+import { PaseRegistroPort } from '../application/ports/pase-registro.port';
+import { HmacPaseRegistro } from './security/hmac-pase-registro';
 import { LimpiarIntentosAutenticacionCron } from './cron/limpiar-intentos-autenticacion.cron';
 import { EstadisticasProgramaRepository } from '../domain/repositories/estadisticas-programa.repository';
 import { PrismaEstadisticasProgramaRepository } from './persistence/prisma-estadisticas-programa.repository';
@@ -97,7 +101,23 @@ export const UsuariosInfrastructureProviders = [
     provide: PoliticaIntentosAutenticacion,
     useFactory: crearPoliticaIntentosAutenticacion,
   },
-  { provide: CaptchaPort, useClass: CaptchaNoDisponibleAdapter },
+  {
+    provide: EnvironmentCaptchaConfig,
+    useFactory: () => new EnvironmentCaptchaConfig(),
+  },
+  { provide: ConfiguracionCaptcha, useExisting: EnvironmentCaptchaConfig },
+  {
+    provide: CaptchaPort,
+    useFactory: (config: EnvironmentCaptchaConfig) =>
+      new TurnstileAdapter(config.secretoTurnstile),
+    inject: [EnvironmentCaptchaConfig],
+  },
+  {
+    provide: PaseRegistroPort,
+    useFactory: (config: EnvironmentCaptchaConfig) =>
+      new HmacPaseRegistro(config.secretoPase),
+    inject: [EnvironmentCaptchaConfig],
+  },
   LimpiarIntentosAutenticacionCron,
   {
     provide: SesionRepository,
