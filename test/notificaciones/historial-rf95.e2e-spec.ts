@@ -9,7 +9,7 @@ import request from 'supertest';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RegistrarNotificacionHistorialUseCase } from '../../src/modules/notificaciones/application/use-cases/registrar-notificacion-historial.use-case';
 import { NotificacionesModule } from '../../src/modules/notificaciones/notificaciones.module';
-import { EquipoPsicologiaPort } from '../../src/modules/usuarios/application/ports/equipo-psicologia.port';
+import { DatosAvisoNuevoEstudiantePort } from '../../src/modules/notificaciones/application/ports/datos-aviso-nuevo-estudiante.port';
 import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
 import { idEventoRegistro } from '../../src/modules/usuarios/application/services/id-evento-registro';
 import { crearActorConSesion } from '../administrativo/fixtures/actor-con-sesion';
@@ -126,9 +126,10 @@ conBd('RF-95: historial de notificaciones (BD de desarrollo)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)
-      .overrideProvider(EquipoPsicologiaPort)
+      .overrideProvider(DatosAvisoNuevoEstudiantePort)
       .useValue({
-        listarActivos: () =>
+        obtenerCodigoParticipante: () => Promise.resolve('P-1A2B3C4D'),
+        listarDestinatarios: () =>
           Promise.resolve(
             equipo.map((e) => ({ idUsuario: e.actor.id, rol: e.rol })),
           ),

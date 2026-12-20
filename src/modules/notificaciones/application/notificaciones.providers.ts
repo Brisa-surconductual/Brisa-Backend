@@ -11,7 +11,9 @@ import { ActualizarPreferenciaNotificacionesUseCase } from './use-cases/actualiz
 import { ConsultarPreferenciaNotificacionesUseCase } from './use-cases/consultar-preferencia-notificaciones.use-case';
 import { ConsultarHistorialPropioUseCase } from './use-cases/consultar-historial-propio.use-case';
 import { MarcarNotificacionLeidaUseCase } from './use-cases/marcar-notificacion-leida.use-case';
-import { RegistrarAvisoNuevoEstudianteUseCase } from './use-cases/registrar-aviso-nuevo-estudiante.use-case';
+import { DespacharAvisoNuevoEstudianteUseCase } from './use-cases/despachar-aviso-nuevo-estudiante.use-case';
+import { SincronizarHistorialEnvioUseCase } from './use-cases/sincronizar-historial-envio.use-case';
+import { ConciliarAvisosNuevoEstudianteUseCase } from './use-cases/conciliar-avisos-nuevo-estudiante.use-case';
 import { RegistrarNotificacionHistorialUseCase } from './use-cases/registrar-notificacion-historial.use-case';
 import { OptOutNotificacionesRepository } from '../domain/repositories/opt-out-notificaciones.repository';
 import { PreferenciaNotificacionesRepository } from '../domain/repositories/preferencia-notificaciones.repository';
@@ -30,7 +32,9 @@ export const NotificacionesApplicationProviders = [
   ConsultarHistorialPropioUseCase,
   ConsultarPreferenciaNotificacionesUseCase,
   ActualizarPreferenciaNotificacionesUseCase,
-  RegistrarAvisoNuevoEstudianteUseCase,
+  SincronizarHistorialEnvioUseCase,
+  ConciliarAvisosNuevoEstudianteUseCase,
+  DespacharAvisoNuevoEstudianteUseCase,
   AvisarNuevoEstudianteUseCase,
   {
     provide: OptOutNotificacionesRepository,
