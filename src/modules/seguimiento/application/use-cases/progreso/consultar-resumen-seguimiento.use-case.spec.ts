@@ -75,6 +75,8 @@ const unidades = [
     orden_unidad: 1,
     inicio: '2026-12-01',
     fin: '2026-12-07',
+    inicio_instante: new Date('2026-12-01T00:00:00-05:00'),
+    fin_instante: new Date('2026-12-08T18:57:00-05:00'),
   },
   {
     id_unidad_temporal: 'u2',
@@ -82,6 +84,8 @@ const unidades = [
     orden_unidad: 2,
     inicio: '2026-12-08',
     fin: '2026-12-14',
+    inicio_instante: new Date('2026-12-08T18:57:00-05:00'),
+    fin_instante: new Date('2026-12-15T18:57:00-05:00'),
   },
 ];
 
@@ -116,6 +120,20 @@ function preparar(
 }
 
 describe('ConsultarResumenSeguimientoUseCase (RF-73, RF-81)', () => {
+  it('el día del cambio, la unidad actual es la que aún no ha terminado', async () => {
+    const { caso } = preparar({ a: { racha, resumen: completo, cierre } });
+    const antes = await caso.execute(
+      'a',
+      new Date('2026-12-08T10:00:00-05:00'),
+    );
+    expect(antes.unidad_actual?.id_unidad_temporal).toBe('u1');
+    const despues = await caso.execute(
+      'a',
+      new Date('2026-12-08T18:57:00-05:00'),
+    );
+    expect(despues.unidad_actual?.id_unidad_temporal).toBe('u2');
+  });
+
   it('arma el resumen con cada indicador, su estado y la fecha del último cálculo', async () => {
     const { caso } = preparar({ a: { racha, resumen: completo, cierre } });
     const r = await caso.execute('a', AHORA);

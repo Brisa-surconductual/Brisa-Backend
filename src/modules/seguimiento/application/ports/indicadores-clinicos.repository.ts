@@ -12,8 +12,8 @@ import type {
 import type { PatronesCravingCalculador } from '../../domain/craving-emocion/patrones-craving.calculador';
 
 export interface DatosClinicos {
-  diario: EntradaEmocional[];
-  craving: RegistroCraving[];
+  diario: (EntradaEmocional & { instante: Date })[];
+  craving: (RegistroCraving & { instante: Date })[];
 }
 
 export interface CalculoIndicadoresClinicos {

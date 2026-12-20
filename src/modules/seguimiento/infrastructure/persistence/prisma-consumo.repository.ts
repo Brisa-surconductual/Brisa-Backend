@@ -20,12 +20,12 @@ export class PrismaConsumoRepository implements ConsumoRepository {
         CASE WHEN v.fecha_corregida THEN v.fecha_creacion_origen ELSE v.timestamp_interaccion END AS capturado,
         v.valor_numerico::float8 AS valor, v.id_sesion, v.id_interaccion,
         v.id_unidad_temporal, v.estado_unidad::text, v.fuera_de_rango,
-        -- Misma frontera que la trazabilidad del chat y siempre con la hora de
-        -- captura, también si la respuesta se sincronizó días después.
-        COALESCE(v.timestamp_interaccion >= cronograma.fn_apertura_dia_unidad_usuario(
-          v.id_usuario, s.id_unidad_flujo, (u.fecha_fin - u.fecha_inicio + 2)::int), false) AS unidad_terminada
+        -- RF-75: hasta su hora de fin la unidad sigue abierta. Siempre con la hora
+        -- de captura, también si la respuesta se sincronizó días después.
+        COALESCE(v.timestamp_interaccion >= e.fin_instante, false) AS unidad_terminada
       FROM seguimiento.variables_sesion v JOIN seguimiento.sesiones_chat s USING (id_sesion)
-      LEFT JOIN cronograma.unidades_temporales u ON u.id_unidad_temporal = s.id_unidad_flujo
+      LEFT JOIN cronograma.fn_unidades_efectivas_usuario(${id}::uuid) e
+        ON e.id_unidad_temporal = s.id_unidad_flujo
       WHERE v.id_usuario = ${id}::uuid AND v.codigo_variable = 'FRECUENCIA_VAPEO'
         AND s.tipo_sesion = 'REGULAR'`;
   }

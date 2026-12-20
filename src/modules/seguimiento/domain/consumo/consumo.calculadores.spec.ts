@@ -71,6 +71,37 @@ describe('FrecuenciaConsumoCalculador RF-57_v1.3', () => {
     ).toEqual(salida);
   });
 
+  it('el día del cambio de unidad cuenta para las dos, cada una con sus reportes', () => {
+    const termina = { ...unidad, inicio: '2026-12-01', fin: '2026-12-07' };
+    const sigue: UnidadConsumo = {
+      ...unidad,
+      id_unidad_temporal: 'u2',
+      orden_unidad: 2,
+      inicio: '2026-12-08',
+      fin: '2026-12-14',
+    };
+    // La unidad 1 termina el 8 a las 18:57.
+    const salida = FrecuenciaConsumoCalculador(
+      [
+        reporte(4, '2026-12-07'),
+        reporte(2, '2026-12-08', '10:00:00'),
+        reporte(9, '2026-12-08', '21:00:00', { id_unidad_temporal: 'u2' }),
+      ],
+      [termina, sigue],
+      50,
+      '2026-12-08',
+    );
+    expect(salida.frecuencias).toMatchObject([
+      { promedio: 3, dias_reportados: 2, dias_sin_reporte: 6 },
+      { promedio: 9, dias_reportados: 1, dias_sin_reporte: 0 },
+    ]);
+    // La tabla diaria conserva una fila por día: la del reporte más reciente.
+    expect(salida.diarias).toMatchObject([
+      { fecha: '2026-12-07', valor: 4 },
+      { fecha: '2026-12-08', valor: 9, id_unidad_temporal: 'u2' },
+    ]);
+  });
+
   it('descarta la frecuencia respondida con la unidad de la pregunta ya terminada', () => {
     const siguiente: UnidadConsumo = {
       ...unidad,

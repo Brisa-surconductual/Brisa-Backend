@@ -1,12 +1,12 @@
 /**
  * RF-69 / RF-67: una unidad es «sin participación» cuando el estudiante no
- * tuvo ninguna interacción (chat o diario) entre sus fechas efectivas, ambas
- * incluidas (`YYYY-MM-DD`, UTC-5).
+ * tuvo ninguna interacción (chat o diario) entre el instante de inicio de la
+ * unidad (incluido) y el de fin (excluido, ya es de la siguiente).
  */
 export function unidadSinParticipacion(
-  diasConInteraccion: readonly string[],
-  inicio: string,
-  fin: string,
+  instantesConInteraccion: readonly Date[],
+  inicio: Date,
+  fin: Date,
 ): boolean {
-  return !diasConInteraccion.some((dia) => dia >= inicio && dia <= fin);
+  return !instantesConInteraccion.some((i) => i >= inicio && i < fin);
 }

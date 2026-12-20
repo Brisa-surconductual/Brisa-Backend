@@ -195,7 +195,7 @@ export class CerrarUnidadTemporalUseCase implements CierresUnidadPort {
     return true;
   }
 
-  /** Ninguna interacción de chat ni de diario entre las fechas efectivas de la unidad. */
+  /** Ninguna interacción de chat ni de diario mientras la unidad estuvo vigente. */
   private async sinParticipacion(
     idUsuario: string,
     idUnidad: string,
@@ -205,10 +205,14 @@ export class CerrarUnidadTemporalUseCase implements CierresUnidadPort {
     const periodo = unidades.find((u) => u.id_unidad_temporal === idUnidad);
     if (!periodo)
       throw new Error('La unidad no está en el cronograma efectivo.');
-    const dias = await this.interacciones.diasConInteraccion(
+    const instantes = await this.interacciones.instantesConInteraccion(
       idUsuario,
-      periodo.fin,
+      periodo.fin_instante,
     );
-    return unidadSinParticipacion(dias, periodo.inicio, periodo.fin);
+    return unidadSinParticipacion(
+      instantes,
+      periodo.inicio_instante,
+      periodo.fin_instante,
+    );
   }
 }
