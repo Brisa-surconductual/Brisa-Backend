@@ -48,6 +48,12 @@ describe('historial de notificaciones (RF-95): validación', () => {
     ).not.toThrow();
   });
 
+  it('RF-172: acepta el destino PARTICIPANTES en el aviso al equipo', () => {
+    expect(() =>
+      validarNuevaNotificacion({ ...equipo, destino: 'PARTICIPANTES' }),
+    ).not.toThrow();
+  });
+
   it('NUEVO_ESTUDIANTE solo con REGISTRO_COMPLETADO', () => {
     expect(
       codigo(() =>

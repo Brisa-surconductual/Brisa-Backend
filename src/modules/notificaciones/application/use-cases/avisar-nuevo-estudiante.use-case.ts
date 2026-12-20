@@ -8,7 +8,7 @@ import type {
 import { HistorialDatosInvalidosException } from '../../domain/exceptions/historial-datos-invalidos.exception';
 import { OrigenRegistroCompletadoNoAutorizadoException } from '../../domain/exceptions/origen-registro-completado-no-autorizado.exception';
 import { RecepcionRegistroCompletadoRepository } from '../../domain/repositories/recepcion-registro-completado.repository';
-import { RegistrarAvisoNuevoEstudianteUseCase } from './registrar-aviso-nuevo-estudiante.use-case';
+import { DespacharAvisoNuevoEstudianteUseCase } from './despachar-aviso-nuevo-estudiante.use-case';
 
 /** Credencial interna utilizada exclusivamente por el adaptador de M01. */
 export const ORIGEN_REGISTRO_COMPLETADO_M01 = Symbol('M01:REGISTRO_COMPLETADO');
@@ -19,7 +19,7 @@ export class AvisarNuevoEstudianteUseCase {
 
   constructor(
     private readonly recepcion: RecepcionRegistroCompletadoRepository,
-    private readonly registrar: RegistrarAvisoNuevoEstudianteUseCase,
+    private readonly despachar: DespacharAvisoNuevoEstudianteUseCase,
   ) {}
 
   async execute(
@@ -45,7 +45,7 @@ export class AvisarNuevoEstudianteUseCase {
       return { recibido: true };
     }
     try {
-      await this.registrar.execute(evento.id_evento_registro);
+      await this.despachar.execute(evento);
       await this.recepcion.completar(evento.id_evento_registro, idReserva);
     } catch (error) {
       try {

@@ -4,6 +4,7 @@ import type {
   NuevaNotificacionHistorial,
 } from '../entities/notificacion-historial.entity';
 import type { EstadoEntrega } from '../enums/estado-entrega.enum';
+import type { ResultadoEnvioPush } from '../push.types';
 
 export class PersistenciaHistorialNoDisponibleException extends ExcepcionInfraestructura {
   readonly tipo = 'NO_DISPONIBLE';
@@ -26,6 +27,14 @@ export interface CambioEstadoNotificacion {
   entregadoEn: Date | null;
 }
 
+/** Aviso a participantes (RF-172) cuyo historial no refleja un estado final. */
+export interface AvisoSinCerrar {
+  idNotificacion: string;
+  estadoEntrega: 'GENERADA' | 'PENDIENTE';
+  /** `null` si nunca llegó a la cola de entrega. */
+  envio: Pick<ResultadoEnvioPush, 'estado' | 'causa' | 'entregadoEn'> | null;
+}
+
 export interface PaginaHistorial {
   items: NotificacionHistorial[];
   total: number;
@@ -45,6 +54,16 @@ export abstract class HistorialNotificacionesRepository {
   abstract buscarPorId(
     idNotificacion: string,
   ): Promise<NotificacionHistorial | null>;
+
+  /**
+   * Solo avisos NUEVO_ESTUDIANTE con destino PARTICIPANTES, los más antiguos
+   * primero: los que tienen el envío ya terminado y los que siguen sin envío
+   * pasados `minutosSinEnvio`.
+   */
+  abstract listarAvisosSinCerrar(
+    minutosSinEnvio: number,
+    limite: number,
+  ): Promise<AvisoSinCerrar[]>;
 
   /** `false` si el estado ya no era el esperado (cambio concurrente). */
   abstract guardarEstado(cambio: CambioEstadoNotificacion): Promise<boolean>;

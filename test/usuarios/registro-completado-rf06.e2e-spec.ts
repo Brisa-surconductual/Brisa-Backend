@@ -5,7 +5,12 @@ import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AvisarNuevoEstudianteUseCase } from '../../src/modules/notificaciones/application/use-cases/avisar-nuevo-estudiante.use-case';
+import { ProcesarEnviosPendientesUseCase } from '../../src/modules/notificaciones/application/use-cases/procesar-envios-pendientes.use-case';
 import { RegistrarNotificacionHistorialUseCase } from '../../src/modules/notificaciones/application/use-cases/registrar-notificacion-historial.use-case';
+import { WebPushPort } from '../../src/modules/notificaciones/domain/ports/web-push.port';
+import type { ResultadoWebPush } from '../../src/modules/notificaciones/domain/ports/web-push.port';
+import type { SuscripcionPush } from '../../src/modules/notificaciones/domain/push.types';
+import { PrismaDatosAvisoNuevoEstudianteAdapter } from '../../src/modules/notificaciones/infrastructure/persistence/prisma-datos-aviso-nuevo-estudiante.adapter';
 import { PrismaRecepcionRegistroCompletadoRepository } from '../../src/modules/notificaciones/infrastructure/persistence/prisma-recepcion-registro-completado.repository';
 import { EmailService } from '../../src/modules/usuarios/application/ports/email';
 import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
@@ -17,17 +22,22 @@ import {
   rechazoHttp,
 } from '../support/excepciones-http';
 
-// RF-06 conserva el historial existente y no ejecuta Web Push (HU-25).
+// El paquete es ESM; la entrega se sustituye abajo por un doble de WebPushPort.
 jest.mock('web-push', () => ({
   setVapidDetails: jest.fn(),
   sendNotification: jest.fn(),
 }));
 
+const enviarPush = jest.fn<
+  Promise<ResultadoWebPush>,
+  [SuscripcionPush, { cuerpo: string; ttlSegundos: number }]
+>();
+
 const url = process.env.RF06_TEST_DATABASE_URL;
 const conPostgres = url ? describe : describe.skip;
 
 conPostgres(
-  'RF-06: confirmación, recepción M07 e historial en PostgreSQL',
+  'RF-06 y RF-172: confirmación, aviso push al equipo e historial en PostgreSQL',
   () => {
     jest.setTimeout(90_000);
     let app: INestApplication;
@@ -75,6 +85,8 @@ conPostgres(
           .useValue(db)
           .overrideProvider(EmailService)
           .useValue({})
+          .overrideProvider(WebPushPort)
+          .useValue({ disponible: () => true, enviar: enviarPush })
           .compile();
         app = modulo.createNestApplication({ logger: false });
         app.use(cookieParser());
@@ -101,11 +113,21 @@ conPostgres(
           (${inactivo}::uuid, ${inactivo + '@example.invalid'}, 'prueba', 'COORDINADOR_PSI', 'REGISTRO_COMPLETO', 'INACTIVA')`;
         await owner.$executeRaw`
         INSERT INTO notificaciones.preferencias_usuario (id_usuario, activas) VALUES (${optOut}::uuid, false)`;
+        for (const id of [admin, coordinador, optOut]) {
+          await owner.$executeRaw`
+          INSERT INTO notificaciones.suscripciones_push (id_usuario, endpoint, p256dh, auth)
+          VALUES (${id}::uuid, ${'https://push.invalid/' + id}, 'p256dh', 'auth')`;
+        }
       } finally {
         if (anterior === undefined) delete process.env.DATABASE_URL;
         else process.env.DATABASE_URL = anterior;
       }
     }, 90_000);
+
+    beforeEach(() => {
+      enviarPush.mockReset();
+      enviarPush.mockResolvedValue({ tipo: 'ACEPTADA' });
+    });
 
     afterAll(async () => {
       await app?.close();
@@ -168,6 +190,13 @@ conPostgres(
       SELECT id_usuario, id_evento, estado_entrega::text AS estado, causa
       FROM notificaciones.historial WHERE evento='REGISTRO_COMPLETADO' AND id_evento=${idEvento}
       ORDER BY id_usuario`;
+    }
+
+    async function codigoDe(idEstudiante: string) {
+      const [fila] = await owner.$queryRaw<{ codigo: string }[]>`
+      SELECT codigo_participante AS codigo
+      FROM administrativo.seudonimos_participante WHERE id_usuario = ${idEstudiante}::uuid`;
+      return fila.codigo;
     }
 
     async function recepciones(idEvento: string) {
@@ -243,10 +272,10 @@ conPostgres(
       expect(historial).toHaveLength(3);
       expect(historial).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ id_usuario: admin, estado: 'GENERADA' }),
+          expect.objectContaining({ id_usuario: admin, estado: 'ENTREGADA' }),
           expect.objectContaining({
             id_usuario: coordinador,
-            estado: 'GENERADA',
+            estado: 'ENTREGADA',
           }),
           expect.objectContaining({
             id_usuario: optOut,
@@ -262,6 +291,36 @@ conPostgres(
             fila.id_usuario === usuario.id_usuario,
         ),
       ).toBe(false);
+
+      const codigo = await codigoDe(usuario.id_usuario);
+      expect(codigo).toMatch(/^P-[0-9A-F]{8}$/);
+      const texto = `Nuevo estudiante ingresado al programa, con el código: ${codigo}`;
+      expect(enviarPush.mock.calls.map(([s]) => s.idUsuario).sort()).toEqual(
+        [admin, coordinador].sort(),
+      );
+      for (const [, mensaje] of enviarPush.mock.calls) {
+        expect(JSON.parse(mensaje.cuerpo)).toMatchObject({
+          titulo: 'Brisa',
+          cuerpo: texto,
+          destino: 'PARTICIPANTES',
+        });
+        expect(mensaje.cuerpo).not.toContain(usuario.id_usuario);
+        expect(mensaje.cuerpo).not.toContain(payload.correoElectronico);
+        expect(mensaje.ttlSegundos).toBeGreaterThan(23 * 3600);
+        expect(mensaje.ttlSegundos).toBeLessThanOrEqual(24 * 3600);
+      }
+      const guardados = await owner.$queryRaw<
+        { texto: string; destino: string; tipo: string }[]
+      >`
+      SELECT texto, destino, tipo_mensaje::text AS tipo FROM notificaciones.historial
+      WHERE id_evento=${eventoConfirmado.id_evento_registro}`;
+      expect(guardados).toEqual(
+        Array.from({ length: 3 }, () => ({
+          texto,
+          destino: 'PARTICIPANTES',
+          tipo: 'NUEVO_ESTUDIANTE',
+        })),
+      );
       expect((await confirmar(payload)).status).toBeGreaterThanOrEqual(400);
       expect(envio).toHaveBeenCalledTimes(1);
       envio.mockRestore();
@@ -331,6 +390,11 @@ conPostgres(
         const historial = await avisos(evento.id_evento_registro);
         expect(historial).toHaveLength(4);
         expect(registrar).toHaveBeenCalledTimes(4);
+        // El cuarto integrante no tiene dispositivo y no frena a los demás.
+        expect(historial.map((f) => f.causa).sort()).toEqual(
+          ['OPT_OUT_ACTIVO', 'SUSCRIPCION_NO_REGISTRADA', null, null].sort(),
+        );
+        expect(enviarPush).toHaveBeenCalledTimes(2);
         expect(
           (await recepciones(evento.id_evento_registro))[0].procesado_en,
         ).toBeInstanceOf(Date);
@@ -366,6 +430,109 @@ conPostgres(
       } finally {
         registrar.mockRestore();
       }
+    });
+
+    it('un reintento exitoso deja ENTREGADA y un envío vencido queda EXPIRADA', async () => {
+      const evento = await estudiantePersistido();
+      enviarPush.mockResolvedValue({ tipo: 'TRANSITORIO', detalle: '503' });
+      await puerto.avisarRegistroCompletado(evento);
+      const estados = async () =>
+        (await avisos(evento.id_evento_registro))
+          .filter((f) => f.id_usuario === admin || f.id_usuario === coordinador)
+          .map((f) => [f.id_usuario, f.estado]);
+      expect((await estados()).map(([, estado]) => estado)).toEqual([
+        'PENDIENTE',
+        'PENDIENTE',
+      ]);
+
+      // Al coordinador se le agota la vigencia; al administrativo le toca reintentar.
+      await owner.$executeRaw`
+        UPDATE notificaciones.envios_push SET expira_en = now() - interval '1 second'
+        WHERE id_usuario = ${coordinador}::uuid AND estado = 'PENDIENTE'`;
+      await owner.$executeRaw`
+        UPDATE notificaciones.envios_push SET proximo_intento_en = now() - interval '1 second'
+        WHERE id_usuario = ${admin}::uuid AND estado = 'PENDIENTE'`;
+      enviarPush.mockResolvedValue({ tipo: 'ACEPTADA' });
+      await app.get(ProcesarEnviosPendientesUseCase).execute();
+
+      expect(await estados()).toEqual(
+        expect.arrayContaining([
+          [admin, 'ENTREGADA'],
+          [coordinador, 'EXPIRADA'],
+        ]),
+      );
+      expect(
+        (await avisos(evento.id_evento_registro)).find(
+          (f) => f.id_usuario === coordinador,
+        )?.causa,
+      ).toBe('TTL_SUPERADO');
+    });
+
+    it('concilia solo los avisos a participantes; el historial antiguo no se toca', async () => {
+      const insertar = async (
+        estado: 'GENERADA' | 'PENDIENTE',
+        destino: string | null,
+        antiguedadMinutos: number,
+      ) => {
+        const id = randomUUID();
+        await owner.$executeRaw`
+          INSERT INTO notificaciones.historial
+            (id_notificacion, id_usuario, rol_destinatario, tipo_mensaje, texto,
+             evento, id_evento, destino, estado_entrega, creado_en)
+          VALUES (${id}::uuid, ${admin}::uuid, 'ADMINISTRATIVO', 'NUEVO_ESTUDIANTE',
+             'Un nuevo estudiante completó su registro.', 'REGISTRO_COMPLETADO',
+             ${randomUUID()}, ${destino}, ${estado}::notificaciones.estado_entrega_enum,
+             now() - make_interval(mins => ${antiguedadMinutos}::int))`;
+        return id;
+      };
+      const antigua = await insertar('GENERADA', null, 60);
+      const generada = await insertar('GENERADA', 'PARTICIPANTES', 6);
+      const pendiente = await insertar('PENDIENTE', 'PARTICIPANTES', 6);
+      const reciente = await insertar('PENDIENTE', 'PARTICIPANTES', 1);
+
+      await app.get(ProcesarEnviosPendientesUseCase).execute();
+
+      const filas = await owner.$queryRaw<
+        { id: string; estado: string; causa: string | null }[]
+      >`
+        SELECT id_notificacion AS id, estado_entrega::text AS estado, causa
+        FROM notificaciones.historial
+        WHERE id_notificacion IN (${antigua}::uuid, ${generada}::uuid,
+          ${pendiente}::uuid, ${reciente}::uuid)`;
+      const fallida = {
+        estado: 'FALLIDA',
+        causa: 'SERVICIO_PUSH_NO_DISPONIBLE',
+      };
+      expect(filas).toEqual(
+        expect.arrayContaining([
+          { id: antigua, estado: 'GENERADA', causa: null },
+          { id: generada, ...fallida },
+          { id: pendiente, ...fallida },
+          { id: reciente, estado: 'PENDIENTE', causa: null },
+        ]),
+      );
+    });
+
+    it('brisa_app puede obtener el código de participante, estable entre llamadas', async () => {
+      const { id_usuario_estudiante } = await estudiantePersistido();
+      const adaptador = new PrismaDatosAvisoNuevoEstudianteAdapter(
+        dbRolAplicacion,
+      );
+      const codigo = await adaptador.obtenerCodigoParticipante(
+        id_usuario_estudiante,
+      );
+      expect(codigo).toMatch(/^P-[0-9A-F]{8}$/);
+      await expect(
+        adaptador.obtenerCodigoParticipante(id_usuario_estudiante),
+      ).resolves.toBe(codigo);
+      const destinatarios = await adaptador.listarDestinatarios();
+      expect(destinatarios).toEqual(
+        expect.arrayContaining([
+          { idUsuario: admin, rol: 'ADMINISTRATIVO' },
+          { idUsuario: coordinador, rol: 'COORDINADOR_PSI' },
+        ]),
+      );
+      expect(destinatarios.map((d) => d.idUsuario)).not.toContain(inactivo);
     });
 
     it('los permisos de la nueva migración permiten reservar, liberar y confirmar como brisa_app', async () => {

@@ -10,6 +10,7 @@ import { TransicionEstadoNotificacionInvalidaException } from '../../domain/exce
 import {
   HistorialNotificacionesRepository,
   PersistenciaHistorialNoDisponibleException,
+  type AvisoSinCerrar,
   type CambioEstadoNotificacion,
   type PaginaHistorial,
 } from '../../domain/repositories/historial-notificaciones.repository';
@@ -18,6 +19,7 @@ import {
   COLUMNAS_HISTORIAL,
   type FilaHistorial,
 } from '../mappers/historial-notificacion.mapper';
+import type { CausaEnvioPush, EstadoEnvioPush } from '../../domain/push.types';
 
 function codigoSql(error: unknown): unknown {
   if (
@@ -118,6 +120,47 @@ export class PrismaHistorialNotificacionesRepository implements HistorialNotific
         idNotificacion,
       );
       return filas.length > 0 ? aNotificacionHistorial(filas[0]) : null;
+    } catch (error: unknown) {
+      throw this.traducir(error);
+    }
+  }
+
+  async listarAvisosSinCerrar(
+    minutosSinEnvio: number,
+    limite: number,
+  ): Promise<AvisoSinCerrar[]> {
+    try {
+      const filas = await this.prisma.$queryRaw<
+        {
+          id_notificacion: string;
+          estado_historial: AvisoSinCerrar['estadoEntrega'];
+          estado_envio: EstadoEnvioPush | null;
+          causa_envio: CausaEnvioPush | null;
+          entregado_en: Date | null;
+        }[]
+      >`
+        SELECT h.id_notificacion, h.estado_entrega::text AS estado_historial,
+               e.estado::text AS estado_envio, e.causa AS causa_envio, e.entregado_en
+          FROM notificaciones.historial h
+          LEFT JOIN notificaciones.envios_push e USING (id_notificacion)
+         WHERE h.tipo_mensaje = 'NUEVO_ESTUDIANTE'::notificaciones.tipo_notificacion_enum
+           AND h.destino = 'PARTICIPANTES'
+           AND h.estado_entrega IN ('GENERADA', 'PENDIENTE')
+           AND CASE WHEN e.id_envio IS NULL
+                 THEN h.creado_en <= now() - make_interval(mins => ${minutosSinEnvio}::int)
+                 ELSE e.estado NOT IN ('PENDIENTE', 'EN_PROCESO')
+               END
+         ORDER BY h.creado_en
+         LIMIT ${limite}::int`;
+      return filas.map((f) => ({
+        idNotificacion: f.id_notificacion,
+        estadoEntrega: f.estado_historial,
+        envio: f.estado_envio && {
+          estado: f.estado_envio,
+          causa: f.causa_envio,
+          entregadoEn: f.entregado_en,
+        },
+      }));
     } catch (error: unknown) {
       throw this.traducir(error);
     }

@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { EnviosPushRepository } from '../../domain/repositories/envios-push.repository';
 import { EnviarNotificacionPushUseCase } from './enviar-notificacion-push.use-case';
+import { ConciliarAvisosNuevoEstudianteUseCase } from './conciliar-avisos-nuevo-estudiante.use-case';
 
-/** Reintenta los envíos que ya cumplieron su espera y expira los vencidos. */
+/**
+ * Reintenta los envíos que ya cumplieron su espera, expira los vencidos y
+ * concilia el historial con sus resultados.
+ */
 @Injectable()
 export class ProcesarEnviosPendientesUseCase {
   constructor(
     private readonly envios: EnviosPushRepository,
     private readonly enviar: EnviarNotificacionPushUseCase,
+    private readonly conciliar: ConciliarAvisosNuevoEstudianteUseCase,
   ) {}
 
   async execute(limite = 50): Promise<number> {
@@ -17,6 +22,7 @@ export class ProcesarEnviosPendientesUseCase {
     await Promise.allSettled(
       listos.map((envio) => this.enviar.intentar(envio)),
     );
+    await this.conciliar.execute(limite);
     return listos.length;
   }
 }

@@ -16,7 +16,6 @@ import { SessionTokenHasher } from './application/ports/session-token-hasher';
 import { LineaBaseConsumoPort } from './application/ports/linea-base-consumo.port';
 import { CsrfSessionGuard } from './presentation/guards/csrf-session.guard';
 import { SessionScopeGuard } from './presentation/guards/session-scope.guard';
-import { EquipoPsicologiaPort } from './application/ports/equipo-psicologia.port';
 
 @Module({
   imports: [PrismaModule, forwardRef(() => NotificacionesModule)],
@@ -29,7 +28,6 @@ import { EquipoPsicologiaPort } from './application/ports/equipo-psicologia.port
 
   exports: [
     LineaBaseConsumoPort,
-    EquipoPsicologiaPort,
     UsuarioRepository,
     SesionRepository,
     SessionAuthGuard,

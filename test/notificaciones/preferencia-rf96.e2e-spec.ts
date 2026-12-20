@@ -10,7 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { EnviarNotificacionPushUseCase } from '../../src/modules/notificaciones/application/use-cases/enviar-notificacion-push.use-case';
 import { RegistrarNotificacionHistorialUseCase } from '../../src/modules/notificaciones/application/use-cases/registrar-notificacion-historial.use-case';
 import { NotificacionesModule } from '../../src/modules/notificaciones/notificaciones.module';
-import { EquipoPsicologiaPort } from '../../src/modules/usuarios/application/ports/equipo-psicologia.port';
+import { DatosAvisoNuevoEstudiantePort } from '../../src/modules/notificaciones/application/ports/datos-aviso-nuevo-estudiante.port';
 import { RegistroCompletadoPort } from '../../src/modules/usuarios/application/ports/registro-completado.port';
 import { idEventoRegistro } from '../../src/modules/usuarios/application/services/id-evento-registro';
 import { crearActorConSesion } from '../administrativo/fixtures/actor-con-sesion';
@@ -152,9 +152,10 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)
-      .overrideProvider(EquipoPsicologiaPort)
+      .overrideProvider(DatosAvisoNuevoEstudiantePort)
       .useValue({
-        listarActivos: () =>
+        obtenerCodigoParticipante: () => Promise.resolve('P-1A2B3C4D'),
+        listarDestinatarios: () =>
           Promise.resolve(
             equipo.map((e) => ({ idUsuario: e.actor.id, rol: e.rol })),
           ),
@@ -408,8 +409,9 @@ conBd('RF-96: preferencia de notificaciones (BD real)', () => {
       expect(await filas(coordinador.id)).toEqual([
         { estado: 'NO_ENVIADA', causa: 'OPT_OUT_ACTIVO' },
       ]);
+      // Sin dispositivo suscrito no se intenta el envío (RF-172).
       expect(await filas(administrativo.id)).toEqual([
-        { estado: 'GENERADA', causa: null },
+        { estado: 'NO_ENVIADA', causa: 'SUSCRIPCION_NO_REGISTRADA' },
       ]);
       // Nadie recibe aviso de que el coordinador apagó el interruptor.
       expect(await filas(administrativo.id)).toHaveLength(1);

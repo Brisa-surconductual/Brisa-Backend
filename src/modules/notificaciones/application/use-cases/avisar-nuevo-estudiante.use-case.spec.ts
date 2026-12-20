@@ -3,7 +3,7 @@ import {
   AvisarNuevoEstudianteUseCase,
   ORIGEN_REGISTRO_COMPLETADO_M01,
 } from './avisar-nuevo-estudiante.use-case';
-import type { RegistrarAvisoNuevoEstudianteUseCase } from './registrar-aviso-nuevo-estudiante.use-case';
+import type { DespacharAvisoNuevoEstudianteUseCase } from './despachar-aviso-nuevo-estudiante.use-case';
 
 describe('AvisarNuevoEstudianteUseCase (contrato RF-06)', () => {
   const evento = {
@@ -14,10 +14,10 @@ describe('AvisarNuevoEstudianteUseCase (contrato RF-06)', () => {
   const reservar = jest.fn<Promise<boolean>, [typeof evento, string]>();
   const completar = jest.fn<Promise<void>, [string, string]>();
   const liberar = jest.fn<Promise<void>, [string, string]>();
-  const registrar = jest.fn<Promise<void>, [string]>();
+  const registrar = jest.fn<Promise<void>, [typeof evento]>();
   const caso = new AvisarNuevoEstudianteUseCase(
     { reservar, completar, liberar },
-    { execute: registrar } as unknown as RegistrarAvisoNuevoEstudianteUseCase,
+    { execute: registrar } as unknown as DespacharAvisoNuevoEstudianteUseCase,
   );
 
   beforeEach(() => {
@@ -51,12 +51,12 @@ describe('AvisarNuevoEstudianteUseCase (contrato RF-06)', () => {
     expect(reservar).not.toHaveBeenCalled();
   });
 
-  it('confirma la recepción y usa únicamente el id de evento en el historial', async () => {
+  it('confirma la recepción y despacha el evento completo', async () => {
     await expect(
       caso.execute(evento, ORIGEN_REGISTRO_COMPLETADO_M01),
     ).resolves.toEqual({ recibido: true });
     const [, idReserva] = reservar.mock.calls[0];
-    expect(registrar).toHaveBeenCalledWith(evento.id_evento_registro);
+    expect(registrar).toHaveBeenCalledWith(evento);
     expect(completar).toHaveBeenCalledWith(
       evento.id_evento_registro,
       idReserva,
