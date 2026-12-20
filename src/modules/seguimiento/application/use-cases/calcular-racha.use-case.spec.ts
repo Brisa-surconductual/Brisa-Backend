@@ -47,6 +47,7 @@ function preparar(opciones: {
     } as unknown as ConsumoRepository,
     {
       diasConInteraccion: jest.fn().mockResolvedValue(opciones.dias ?? []),
+      instantesConInteraccion: jest.fn(),
     },
     {
       listar: jest

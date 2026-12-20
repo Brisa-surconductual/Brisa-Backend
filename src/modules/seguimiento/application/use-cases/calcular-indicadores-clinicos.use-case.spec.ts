@@ -68,3 +68,80 @@ describe('CalcularIndicadoresClinicosUseCase como calculadora de RF-56', () => {
     expect(p.repositorio.guardarAsociacion).not.toHaveBeenCalled();
   });
 });
+
+describe('CalcularIndicadoresClinicosUseCase: unidad por hora (RF-62)', () => {
+  it('el craving anterior a la hora de fin es de la unidad que termina', async () => {
+    const co = (dia: string, hora: string) =>
+      new Date(`2026-12-${dia}T${hora}:00-05:00`);
+    const unidad = (
+      id: string,
+      inicio: string,
+      fin: string,
+      inicio_instante: Date,
+      fin_instante: Date,
+    ) => ({
+      id_unidad_temporal: id,
+      fecha_inicio_efectiva: inicio,
+      fecha_fin_efectiva: fin,
+      inicio_instante,
+      fin_instante,
+    });
+    const registro = (instante: Date, nivel: number) => ({
+      fecha: '2026-12-21',
+      instante,
+      franja: null,
+      dia_semana: null,
+      nivel,
+      fuente: 'DIARIO',
+      en_pausa: false,
+    });
+    const p = preparar();
+    p.repositorio.leerDatos.mockResolvedValue({
+      diario: [],
+      craving: [registro(co('21', '10:00'), 4), registro(co('21', '21:00'), 2)],
+    });
+    const calculador = new CalcularIndicadoresClinicosUseCase(
+      p.repositorio,
+      {
+        unidadesEfectivasUsuario: () =>
+          Promise.resolve({
+            unidades: [
+              unidad(
+                'u1',
+                '2026-12-14',
+                '2026-12-20',
+                co('14', '18:57'),
+                co('21', '18:57'),
+              ),
+              unidad(
+                'u2',
+                '2026-12-21',
+                '2026-12-27',
+                co('21', '18:57'),
+                co('28', '18:57'),
+              ),
+            ],
+          }),
+      } as unknown as CronogramaUbicacionPort,
+      {
+        obtenerSnapshot: () =>
+          Promise.resolve({
+            MINIMO_ENTRADAS_ANALISIS: 5,
+            UMBRAL_TENDENCIA: 10,
+          }),
+      } as unknown as ParametrosVigentesPort,
+    );
+
+    await calculador.calcular('u', ['CRAVING_UNIDAD'], co('22', '00:00'));
+
+    const [, , filas] = p.repositorio.guardarCravingPorUnidad.mock.calls[0] as [
+      string,
+      Date,
+      { id_unidad_temporal: string; promedio: number | null }[],
+    ];
+    expect(filas.map((f) => [f.id_unidad_temporal, f.promedio])).toEqual([
+      ['u1', 4],
+      ['u2', 2],
+    ]);
+  });
+});

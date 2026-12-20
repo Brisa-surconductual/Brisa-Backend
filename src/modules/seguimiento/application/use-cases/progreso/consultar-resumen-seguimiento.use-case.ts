@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { diaColombia } from '../../../domain/consumo/frecuencia-consumo.calculador';
+import { unidadVigente } from '../../../domain/policies/unidad-terminada.policy';
 import { ProgresoRepository } from '../../ports/progreso.repository';
 import { RachaRepository } from '../../ports/racha.repository';
 import {
@@ -43,8 +43,7 @@ export class ConsultarResumenSeguimientoUseCase {
       this.progreso.ultimoCierre(idUsuario),
       this.unidades.listar(idUsuario, ahora),
     ]);
-    const hoy = diaColombia(ahora);
-    const actual = unidades.find((u) => u.inicio <= hoy && hoy <= u.fin);
+    const actual = unidades.find((u) => unidadVigente(u, ahora));
     const de = (indicador: IndicadorDelResumen) =>
       estadoDe(lectura.estados[indicador]);
 

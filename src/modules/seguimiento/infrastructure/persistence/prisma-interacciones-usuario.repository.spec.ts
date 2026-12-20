@@ -10,6 +10,7 @@ describe('PrismaInteraccionesUsuarioRepository', () => {
     const diasM06 = jest.fn().mockResolvedValue(m06);
     const gamificacion: InteraccionesGamificacionPort = {
       diasConInteraccion: diasM06,
+      instantesConInteraccion: jest.fn().mockResolvedValue([]),
     };
     return {
       $queryRaw,
@@ -39,6 +40,24 @@ describe('PrismaInteraccionesUsuarioRepository', () => {
       '2026-12-01',
     ]);
     expect(diasM06).toHaveBeenCalledWith('u1', '2026-12-10');
+  });
+
+  it('entrega los instantes de chat y diario del usuario hasta el tope', async () => {
+    const instante = new Date('2026-12-21T10:00:00-05:00');
+    const hasta = new Date('2026-12-21T18:57:00-05:00');
+    const { repo, $queryRaw } = crear([]);
+    $queryRaw.mockResolvedValue([{ instante }] as never);
+    await expect(repo.instantesConInteraccion('u1', hasta)).resolves.toEqual([
+      instante,
+    ]);
+    const [sql, ...valores] = $queryRaw.mock.calls[0] as [
+      string[],
+      ...unknown[],
+    ];
+    expect(sql.join('?')).toContain('seguimiento.sesiones_chat');
+    expect(sql.join('?')).toContain('seguimiento.entradas_diario');
+    expect(sql.join('?')).toContain('seguimiento.variables_sesion');
+    expect(valores).toEqual(['u1', 'u1', 'u1', hasta]);
   });
 
   it('consulta el día de Colombia y solo del usuario pedido', async () => {

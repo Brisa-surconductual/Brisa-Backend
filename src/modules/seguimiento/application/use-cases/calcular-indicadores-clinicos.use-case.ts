@@ -14,6 +14,11 @@ import {
   type UnidadClinica,
 } from '../../domain/craving-emocion/indicadores-clinicos';
 import { PatronesCravingCalculador } from '../../domain/craving-emocion/patrones-craving.calculador';
+import {
+  unidadIniciada,
+  unidadVigente,
+  type LimitesUnidad,
+} from '../../domain/policies/unidad-terminada.policy';
 import { agruparPeriodosCalendario } from '../../domain/craving-emocion/periodos-emocionales';
 import { nivelValido } from '../../domain/craving-emocion/promedios';
 import type {
@@ -72,7 +77,7 @@ export class CalcularIndicadoresClinicosUseCase implements CalculadorIndicadores
     const diario = datos.diario.filter((r) => r.fecha <= hoy);
     const craving = datos.craving.filter((r) => r.fecha <= hoy);
     const unidadesIniciadas = unidades
-      .filter((u) => u.fecha_inicio_efectiva <= hoy)
+      .filter((u) => unidadIniciada(u, ahora))
       .sort((a, b) =>
         a.fecha_inicio_efectiva.localeCompare(b.fecha_inicio_efectiva),
       );
@@ -150,7 +155,7 @@ export class CalcularIndicadoresClinicosUseCase implements CalculadorIndicadores
 function cravingPorUnidad(
   craving: DatosClinicos['craving'],
   sinNivel: DatosClinicos['diario'],
-  unidades: readonly UnidadClinica[],
+  unidades: readonly (UnidadClinica & LimitesUnidad)[],
   umbral: number,
 ): CalculoIndicadoresClinicos['cravingPorUnidad'] {
   const registros = asignarPorUnidad(craving, unidades);
@@ -173,24 +178,18 @@ function cravingPorUnidad(
   }));
 }
 
-function asignarPorUnidad<T extends { fecha: string; en_pausa: boolean }>(
+/** Cada registro es de la unidad que corría a su hora, no la de su fecha. */
+function asignarPorUnidad<T extends { instante: Date; en_pausa: boolean }>(
   registros: readonly T[],
-  unidades: readonly UnidadClinica[],
+  unidades: readonly (UnidadClinica & LimitesUnidad)[],
 ): Map<string, T[]> {
   const resultado = new Map(
     unidades.map((u) => [u.id_unidad_temporal, [] as T[]]),
   );
-  const ordenados = [...registros].sort((a, b) =>
-    a.fecha.localeCompare(b.fecha),
-  );
-  let indice = 0;
-  for (const registro of ordenados) {
+  for (const registro of registros) {
     if (registro.en_pausa) continue;
-    while (unidades[indice]?.fecha_fin_efectiva < registro.fecha) indice++;
-    const unidad = unidades[indice];
-    if (unidad && unidad.fecha_inicio_efectiva <= registro.fecha) {
-      resultado.get(unidad.id_unidad_temporal)?.push(registro);
-    }
+    const unidad = unidades.find((u) => unidadVigente(u, registro.instante));
+    if (unidad) resultado.get(unidad.id_unidad_temporal)?.push(registro);
   }
   return resultado;
 }

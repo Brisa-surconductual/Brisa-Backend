@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { LineaBaseConsumoPort } from '../../../../usuarios/application/ports/linea-base-consumo.port';
-import { diaColombia } from '../../../domain/consumo/frecuencia-consumo.calculador';
 import {
   LogrosEvaluador,
   VERSION_LOGROS,
   type MomentoLogro,
 } from '../../../domain/progreso/logros.evaluador';
 import { umbralEntradaConsolidado } from '../../../domain/progreso/nivel-progreso.clasificador';
+import { unidadVigente } from '../../../domain/policies/unidad-terminada.policy';
 import type {
   CalculadorIndicadores,
   Indicador,
@@ -37,15 +37,14 @@ export class EvaluarLogrosUseCase implements CalculadorIndicadores {
     private readonly unidades: UnidadesConsumoService,
   ) {}
 
-  /** Momento EVENTO: la unidad que contiene hoy, con los valores provisionales vigentes. */
+  /** Momento EVENTO: la unidad vigente ahora, con los valores provisionales vigentes. */
   async calcular(
     idUsuario: string,
     _solicitados: Indicador[],
     ahora: Date,
   ): Promise<ResultadoCalculo> {
-    const hoy = diaColombia(ahora);
     const unidades = await this.unidades.listar(idUsuario, ahora);
-    const actual = unidades.find((u) => u.inicio <= hoy && hoy <= u.fin);
+    const actual = unidades.find((u) => unidadVigente(u, ahora));
     const r = await this.evaluar(idUsuario, 'EVENTO', {
       idUnidad: actual?.id_unidad_temporal ?? null,
       sinParticipacion: false,

@@ -3,7 +3,6 @@ import { LineaBaseConsumoPort } from '../../../usuarios/application/ports/linea-
 import {
   diaColombia,
   FrecuenciaConsumoCalculador,
-  moverDia,
   VERSION_FRECUENCIA_CONSUMO,
   type ReporteConsumo,
 } from '../../domain/consumo/frecuencia-consumo.calculador';
@@ -11,6 +10,11 @@ import {
   TendenciaConsumoCalculador,
   VERSION_TENDENCIA_CONSUMO,
 } from '../../domain/consumo/tendencia-consumo.calculador';
+import {
+  proximoCierreUnidades,
+  unidadIniciada,
+  unidadTerminada,
+} from '../../domain/policies/unidad-terminada.policy';
 import type {
   CalculadorIndicadores,
   Indicador,
@@ -82,47 +86,43 @@ export class CalcularConsumoUseCase implements CalculadorIndicadores {
     const hoy = diaColombia(ahora);
     const maximo = parametros.RANGO_FRECUENCIA_DIARIA;
     const umbral = parametros.UMBRAL_TENDENCIA;
+    const iniciadas = unidades.filter((u) => unidadIniciada(u, ahora));
     const frecuencia = FrecuenciaConsumoCalculador(
       reportes,
-      unidades,
+      iniciadas,
       maximo,
       hoy,
     );
     const porUnidad = new Map(
       frecuencia.frecuencias.map((f) => [f.id_unidad_temporal, f.promedio]),
     );
-    const tendencias = unidades
-      .filter((u) => u.inicio <= hoy)
-      .map((u, i) => {
-        const anterior = i === 0 ? null : unidades[i - 1].id_unidad_temporal;
-        const actual = porUnidad.get(u.id_unidad_temporal) ?? null;
-        const referencia =
-          anterior === null ? base : (porUnidad.get(anterior) ?? null);
-        return {
-          ...TendenciaConsumoCalculador(
-            actual,
-            referencia,
-            anterior === null,
-            umbral,
-          ),
-          id_unidad_temporal: u.id_unidad_temporal,
-          id_unidad_referencia: anterior,
-          promedio_actual: actual,
-          promedio_referencia: referencia,
-          tipo_valor:
-            u.fin < hoy ? ('DEFINITIVO' as const) : ('PROVISIONAL' as const),
-        };
-      });
-    const siguiente = unidades.find((u) => u.fin >= hoy);
+    const tendencias = iniciadas.map((u, i) => {
+      const anterior = i === 0 ? null : iniciadas[i - 1].id_unidad_temporal;
+      const actual = porUnidad.get(u.id_unidad_temporal) ?? null;
+      const referencia =
+        anterior === null ? base : (porUnidad.get(anterior) ?? null);
+      return {
+        ...TendenciaConsumoCalculador(
+          actual,
+          referencia,
+          anterior === null,
+          umbral,
+        ),
+        id_unidad_temporal: u.id_unidad_temporal,
+        id_unidad_referencia: anterior,
+        promedio_actual: actual,
+        promedio_referencia: referencia,
+        tipo_valor: unidadTerminada(u, ahora)
+          ? ('DEFINITIVO' as const)
+          : ('PROVISIONAL' as const),
+      };
+    });
     return {
       ...frecuencia,
       tendencias,
       maximo,
       umbral,
-      proximoCierre:
-        siguiente === undefined
-          ? null
-          : new Date(`${moverDia(siguiente.fin, 1)}T00:00:00-05:00`),
+      proximoCierre: proximoCierreUnidades(unidades, ahora),
     };
   }
 }

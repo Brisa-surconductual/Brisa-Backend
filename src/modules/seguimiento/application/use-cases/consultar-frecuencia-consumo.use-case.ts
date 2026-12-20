@@ -4,6 +4,7 @@ import {
   diasTranscurridos,
   moverDia,
 } from '../../domain/consumo/frecuencia-consumo.calculador';
+import { unidadTerminada } from '../../domain/policies/unidad-terminada.policy';
 import { UnidadConsumoNoEncontradaException } from '../../domain/exceptions/unidad-consumo-no-encontrada.exception';
 import { ConsumoRepository } from '../ports/consumo.repository';
 import { UnidadesConsumoService } from '../services/unidades-consumo.service';
@@ -20,12 +21,13 @@ export class ConsultarFrecuenciaConsumoUseCase {
     const unidades = await this.unidades.listar(idUsuario, ahora);
     const unidad =
       idUnidad === undefined
-        ? unidades.filter((u) => u.inicio <= hoy).at(-1)
+        ? unidades.filter((u) => u.inicio_instante <= ahora).at(-1)
         : unidades.find((u) => u.id_unidad_temporal === idUnidad.toLowerCase());
     if (idUnidad !== undefined && unidad === undefined)
       throw new UnidadConsumoNoEncontradaException();
 
-    const hasta = unidad !== undefined && unidad.fin < hoy ? unidad.fin : hoy;
+    const hasta =
+      unidad !== undefined && unidadTerminada(unidad, ahora) ? unidad.fin : hoy;
     const desde = moverDia(hasta, -13);
     const data = await this.repositorio.leer(
       idUsuario,

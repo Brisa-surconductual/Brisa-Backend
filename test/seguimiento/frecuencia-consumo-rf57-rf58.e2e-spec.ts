@@ -309,10 +309,10 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     expect(anonima.body).toMatchObject({ codigo: 'NO_AUTENTICADO' });
   }, 45_000);
 
-  it('marca la unidad terminada con la hora de captura y el calendario de la trazabilidad', async () => {
+  it('marca la unidad terminada con la hora de captura y la hora de fin de la unidad', async () => {
     // Usa el programa que dejó la prueba anterior.
     const tarde = await crearActor('ESTUDIANTE');
-    // Empezó a las 15:00: su último día termina igualmente a medianoche.
+    // Empezó a las 15:00: su unidad termina a las 15:00 del día siguiente al último.
     await prisma.$executeRaw`
       INSERT INTO cronograma.cronogramas_usuario (id_usuario, id_cronograma, fecha_inicio_usuario)
       VALUES (${tarde.id}::uuid, ${cronograma}::uuid, ${fecha(moverDia(hoy, -9), '15:00:00')})`;
@@ -331,9 +331,18 @@ conPostgres('RF-57 / RF-58 (PostgreSQL y HTTP)', () => {
     });
     await registrar(tarde.id, actual, moverDia(hoy, 5), '11:00:00', 7);
 
+    await registrar(
+      tarde.id,
+      actual,
+      moverDia(hoy, 5),
+      '16:00:00',
+      8,
+      enUnidad,
+    );
+
     const reportes = await app.get(ConsumoRepository).obtenerReportes(tarde.id);
     expect(
       Object.fromEntries(reportes.map((r) => [r.valor, r.unidad_terminada])),
-    ).toEqual({ 3: true, 4: false, 7: false });
+    ).toEqual({ 3: false, 4: false, 7: false, 8: true });
   });
 });
