@@ -7,4 +7,8 @@ export class InteraccionesGamificacionNoDisponibleAdapter implements Interaccion
   diasConInteraccion(): Promise<string[]> {
     return Promise.resolve([]);
   }
+
+  instantesConInteraccion(): Promise<Date[]> {
+    return Promise.resolve([]);
+  }
 }

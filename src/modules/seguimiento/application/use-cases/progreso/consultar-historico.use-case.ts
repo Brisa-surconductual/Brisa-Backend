@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { diaColombia } from '../../../domain/consumo/frecuencia-consumo.calculador';
 import {
   construirHistorico,
   type IndicadorHistorico,
 } from '../../../domain/historico/historico-indicador';
+import { unidadTerminada } from '../../../domain/policies/unidad-terminada.policy';
 import { HistorialProgresoService } from '../../services/historial-progreso.service';
 import { UnidadesConsumoService } from '../../services/unidades-consumo.service';
 
@@ -20,11 +20,22 @@ export class ConsultarHistoricoUseCase {
     consulta: { indicador: IndicadorHistorico; ultimas?: number },
     ahora: Date = new Date(),
   ) {
-    const hoy = diaColombia(ahora);
-    const iniciadas = (await this.unidades.listar(idUsuario, ahora))
-      .filter((u) => u.inicio <= hoy)
-      .map((u) => u.id_unidad_temporal);
-    const filas = await this.historial.listar(idUsuario, iniciadas);
-    return construirHistorico(consulta.indicador, filas, hoy, consulta.ultimas);
+    const unidades = await this.unidades.listar(idUsuario, ahora);
+    const iniciadas = unidades.filter((u) => u.inicio_instante <= ahora);
+    const filas = await this.historial.listar(
+      idUsuario,
+      iniciadas.map((u) => u.id_unidad_temporal),
+    );
+    const terminadas = new Set(
+      iniciadas
+        .filter((u) => unidadTerminada(u, ahora))
+        .map((u) => u.id_unidad_temporal),
+    );
+    return construirHistorico(
+      consulta.indicador,
+      filas,
+      terminadas,
+      consulta.ultimas,
+    );
   }
 }

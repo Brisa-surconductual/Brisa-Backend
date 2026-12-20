@@ -46,6 +46,8 @@ export class SesionesProgramadasCronogramaAdapter implements SesionesProgramadas
         id_unidad_temporal: u.id_unidad_temporal,
         inicio: u.fecha_inicio_efectiva,
         fin: u.fecha_fin_efectiva,
+        inicio_instante: u.inicio_instante,
+        fin_instante: u.fin_instante,
         publicada: ids.has(u.id_unidad_temporal),
       })),
       cierresChat,

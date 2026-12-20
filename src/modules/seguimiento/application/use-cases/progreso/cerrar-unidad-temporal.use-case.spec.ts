@@ -61,6 +61,8 @@ interface Opciones {
   fuentes?: Record<string, FuentesPuntaje>;
   existentes?: Record<string, CierreExistente>;
   dias?: string[];
+  /** Hora de Colombia a la que empiezan y terminan las unidades. */
+  hora?: string;
   plantilla?: PlantillaVigente | null;
   falla?: 'logros' | 'cierre';
 }
@@ -116,6 +118,10 @@ function preparar(o: Opciones = {}) {
   const parametros = {
     obtenerSnapshot: jest.fn().mockResolvedValue(PARAMETROS),
   };
+  const instante = (dia: number) =>
+    new Date(
+      `2026-12-${String(dia).padStart(2, '0')}T${o.hora ?? '00:00'}:00-05:00`,
+    );
   const unidades = {
     listar: jest.fn().mockResolvedValue(
       [1, 2, 3].map((n) => ({
@@ -124,11 +130,21 @@ function preparar(o: Opciones = {}) {
         orden_unidad: n,
         inicio: `2026-12-${String(n * 7).padStart(2, '0')}`,
         fin: `2026-12-${String(n * 7 + 6).padStart(2, '0')}`,
+        inicio_instante: instante(n * 7),
+        fin_instante: instante(n * 7 + 7),
       })),
     ),
   };
+  // Un día suelto equivale a una interacción a mediodía.
   const interacciones = {
-    diasConInteraccion: jest.fn().mockResolvedValue(o.dias ?? ['2026-12-08']),
+    diasConInteraccion: jest.fn(),
+    instantesConInteraccion: jest
+      .fn()
+      .mockResolvedValue(
+        (o.dias ?? ['2026-12-08']).map(
+          (d) => new Date(d.includes('T') ? d : `${d}T12:00:00-05:00`),
+        ),
+      ),
   };
   const lineaBase = { obtenerFrecuencia: jest.fn().mockResolvedValue(3) };
   const caso = new CerrarUnidadTemporalUseCase(
@@ -191,6 +207,25 @@ describe('CerrarUnidadTemporalUseCase', () => {
     const { caso, cierres } = preparar({ dias: ['2026-12-13'] });
     await caso.registrarDefinitivos('usuario', AHORA);
     expect(cierres[0].sinParticipacion).toBe(false);
+  });
+
+  it('lo registrado el día del cambio antes de la hora de fin es de la unidad que termina', async () => {
+    // La unidad 1 va del 7 a las 18:57 al 14 a las 18:57.
+    const { caso, cierres } = preparar({
+      hora: '18:57',
+      dias: ['2026-12-14T10:00:00-05:00'],
+    });
+    await caso.registrarDefinitivos('usuario', AHORA);
+    expect(cierres[0].sinParticipacion).toBe(false);
+  });
+
+  it.each([
+    ['antes de su hora de inicio', '2026-12-07T10:00:00-05:00'],
+    ['a su hora de fin o después', '2026-12-14T18:57:00-05:00'],
+  ])('lo registrado %s no es de la unidad', async (_caso, registro) => {
+    const { caso, cierres } = preparar({ hora: '18:57', dias: [registro] });
+    await caso.registrarDefinitivos('usuario', AHORA);
+    expect(cierres[0].sinParticipacion).toBe(true);
   });
 
   it('espera si la tendencia o la adherencia aún no son definitivas y no cierra nada', async () => {

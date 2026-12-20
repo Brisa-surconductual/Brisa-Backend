@@ -115,13 +115,14 @@ function causaSinDato(
 }
 
 /**
- * RF-76: evolución por unidad de un indicador, sin recalcular. `hoy` es el día
- * de Colombia (YYYY-MM-DD) y `ultimas` recorta a las N más recientes.
+ * RF-76: evolución por unidad de un indicador, sin recalcular. `terminadas`
+ * son las unidades cuyo instante de fin ya pasó y `ultimas` recorta a las N
+ * más recientes.
  */
 export function construirHistorico(
   indicador: IndicadorHistorico,
   filas: readonly UnidadHistorica[],
-  hoy: string,
+  terminadas: ReadonlySet<string>,
   ultimas?: number,
 ) {
   // El orden de unidad reinicia en cada cronograma: las de uno anterior van
@@ -140,7 +141,7 @@ export function construirHistorico(
     ({ u, lectura }) => u.cerrada || lectura.tieneDato,
   );
   const unidades = (hayHistorico ? leidas : []).map(({ u, lectura }) => {
-    const pendiente = !u.cerrada && u.fin < hoy;
+    const pendiente = !u.cerrada && terminadas.has(u.id_unidad_temporal);
     return {
       id_unidad_temporal: u.id_unidad_temporal,
       orden_unidad: u.orden_unidad,

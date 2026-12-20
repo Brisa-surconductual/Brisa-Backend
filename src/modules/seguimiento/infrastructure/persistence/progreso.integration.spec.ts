@@ -120,6 +120,10 @@ conPostgres('Progreso al cierre de la unidad con PostgreSQL', () => {
             orden_unidad: i + 1,
             inicio: u.inicio,
             fin: u.fin,
+            inicio_instante: new Date(`${u.inicio}T00:00:00-05:00`),
+            fin_instante: new Date(
+              Date.parse(`${u.fin}T00:00:00-05:00`) + 86_400_000,
+            ),
           })),
         ),
     };
@@ -132,7 +136,11 @@ conPostgres('Progreso al cierre de la unidad con PostgreSQL', () => {
     cerrar = new CerrarUnidadTemporalUseCase(
       repositorio,
       servicioUnidades as never,
-      { diasConInteraccion: () => Promise.resolve(dias) },
+      {
+        diasConInteraccion: () => Promise.resolve(dias),
+        instantesConInteraccion: () =>
+          Promise.resolve(dias.map((d) => new Date(`${d}T12:00:00-05:00`))),
+      },
       new CalcularPuntajeProgresoUseCase(parametros),
       new ClasificarNivelProgresoUseCase(parametros),
       logros,

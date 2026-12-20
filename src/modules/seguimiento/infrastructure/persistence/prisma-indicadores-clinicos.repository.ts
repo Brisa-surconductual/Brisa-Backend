@@ -25,11 +25,13 @@ export class PrismaIndicadoresClinicosRepository implements IndicadoresClinicosR
         const diario = await tx.$queryRaw<DatosClinicos['diario']>`
           SELECT e.fecha_local::text AS fecha, e.codigo_estado AS codigo,
             e.version_catalogo_estado AS version_catalogo,
-            e.nivel_deseo_consumo::int AS nivel, e.deseo_no_seguro, e.en_pausa
+            e.nivel_deseo_consumo::int AS nivel, e.deseo_no_seguro, e.en_pausa,
+            e.fecha_hora_registro AS instante
           FROM seguimiento.entradas_diario e WHERE e.id_usuario = ${id}::uuid`;
         const craving = await tx.$queryRaw<DatosClinicos['craving']>`
           SELECT fecha_local::text AS fecha, franja_horaria::text AS franja,
-            dia_semana::text, nivel::float8, fuente::text, en_pausa
+            dia_semana::text, nivel::float8, fuente::text, en_pausa,
+            timestamp_registro AS instante
           FROM seguimiento.v_registros_craving
           WHERE id_usuario = ${id}::uuid AND fuente IN ('DIARIO', 'CHAT') AND nivel IS NOT NULL`;
         return { diario, craving };

@@ -56,6 +56,18 @@ export function diasTranscurridos(unidad: UnidadConsumo, hoy: string): number {
   );
 }
 
+/** RF-57: manda la captura más reciente; el id desempata. */
+function esPosterior(
+  reporte: ReporteConsumo,
+  previo: ReporteConsumo | undefined,
+): boolean {
+  if (!previo) return true;
+  const orden = reporte.capturado.getTime() - previo.capturado.getTime();
+  return (
+    orden > 0 || (orden === 0 && reporte.id_interaccion > previo.id_interaccion)
+  );
+}
+
 export function FrecuenciaConsumoCalculador(
   reportes: readonly ReporteConsumo[],
   unidades: readonly UnidadConsumo[],
@@ -63,6 +75,9 @@ export function FrecuenciaConsumoCalculador(
   hoy: string,
 ) {
   const porDia = new Map<string, FrecuenciaDiaria>();
+  // RF-57: el día del cambio de unidad puede tener reportes de las dos; cada
+  // una promedia el último de los suyos.
+  const porUnidadYDia = new Map<string, ReporteConsumo>();
   const contradictorios = new Set<string>();
   const excluidos: ReporteConsumo[] = [];
   for (const reporte of reportes) {
@@ -78,16 +93,13 @@ export function FrecuenciaConsumoCalculador(
       excluidos.push(reporte);
       continue;
     }
+    const clave = `${reporte.id_unidad_temporal}|${reporte.fecha}`;
+    if (esPosterior(reporte, porUnidadYDia.get(clave)))
+      porUnidadYDia.set(clave, reporte);
     const previo = porDia.get(reporte.fecha);
-    const orden =
-      reporte.capturado.getTime() - (previo?.capturado.getTime() ?? 0);
     if (previo && reporte.valor !== previo.valor)
       contradictorios.add(reporte.fecha);
-    if (
-      !previo ||
-      orden > 0 ||
-      (orden === 0 && reporte.id_interaccion > previo.id_interaccion)
-    ) {
+    if (!previo || esPosterior(reporte, previo)) {
       porDia.set(reporte.fecha, {
         ...reporte,
         tipo_reporte:
@@ -105,7 +117,7 @@ export function FrecuenciaConsumoCalculador(
   const frecuencias: FrecuenciaUnidad[] = unidades
     .filter((u) => u.inicio <= hoy)
     .map((unidad) => {
-      const dias = diarias.filter(
+      const dias = [...porUnidadYDia.values()].filter(
         (d) => d.id_unidad_temporal === unidad.id_unidad_temporal,
       );
       const total = dias.reduce((suma, d) => suma + d.valor, 0);
@@ -119,7 +131,11 @@ export function FrecuenciaConsumoCalculador(
         dias_reportados: dias.length,
         dias_sin_reporte: Math.max(
           0,
-          diasTranscurridos(unidad, hoy) - dias.length,
+          diasTranscurridos(unidad, hoy) -
+            // El día del cambio cae fuera de las fechas de la que termina.
+            dias.filter(
+              (d) => d.fecha >= unidad.inicio && d.fecha <= unidad.fin,
+            ).length,
         ),
         excluidos: excluidos.filter(
           (r) => r.id_unidad_temporal === unidad.id_unidad_temporal,

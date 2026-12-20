@@ -6,7 +6,7 @@ import {
   type UnidadHistorica,
 } from './historico-indicador';
 
-const HOY = '2026-11-25';
+const NINGUNA: ReadonlySet<string> = new Set();
 
 const unidad = (extra: Partial<UnidadHistorica> = {}): UnidadHistorica => ({
   id_unidad_temporal: 'u1',
@@ -57,7 +57,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const { unidades, mensaje } = construirHistorico(
       'ADHERENCIA',
       [enCurso(), unidad()],
-      HOY,
+      NINGUNA,
     );
     expect(mensaje).toBeNull();
     expect(unidades).toEqual([
@@ -93,7 +93,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
           causa_puntaje: 'INDICADORES_FUENTE_NO_DISPONIBLES',
         }),
       ],
-      HOY,
+      NINGUNA,
     );
     expect(unidades[0]).toMatchObject({
       valor: null,
@@ -107,7 +107,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const { unidades } = construirHistorico(
       'PROGRESO',
       [unidad({ puntaje: 0, nivel: 'INICIAL', sin_participacion: true })],
-      HOY,
+      NINGUNA,
     );
     expect(unidades[0]).toMatchObject({
       valor: 0,
@@ -117,13 +117,13 @@ describe('construirHistorico (RF-71, RF-76)', () => {
   });
 
   it('el progreso de la unidad en curso queda NO_CALCULADA', () => {
-    const { unidades } = construirHistorico('PROGRESO', [enCurso()], HOY);
+    const { unidades } = construirHistorico('PROGRESO', [enCurso()], NINGUNA);
     expect(unidades).toEqual([]);
 
     const conCerrada = construirHistorico(
       'PROGRESO',
       [unidad(), enCurso()],
-      HOY,
+      NINGUNA,
     );
     expect(conCerrada.unidades[1]).toMatchObject({
       valor: null,
@@ -137,7 +137,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const { unidades } = construirHistorico(
       'PROGRESO',
       [unidad(), enCurso({ inicio: '2026-11-09', fin: '2026-11-15' })],
-      HOY,
+      new Set(['u2']),
     );
     expect(unidades[1]).toMatchObject({
       causa: 'CIERRE_PENDIENTE',
@@ -150,7 +150,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const { unidades } = construirHistorico(
       'CONSUMO',
       [unidad(), enCurso({ frecuencia: null, tendencia: null })],
-      HOY,
+      NINGUNA,
     );
     expect(unidades[0]).toMatchObject({ valor: 12.5, tendencia: 'REDUCCION' });
     expect(unidades[1]).toMatchObject({
@@ -172,7 +172,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
           causa_craving: 'AUSENCIA_CRAVING_SIGNIFICATIVO',
         }),
       ],
-      HOY,
+      NINGUNA,
     );
     expect(unidades.map((u) => u.valor)).toEqual([2.75, null]);
     expect(unidades[1].causa).toBe('AUSENCIA_CRAVING_SIGNIFICATIVO');
@@ -182,7 +182,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const { unidades } = construirHistorico(
       'ESTADO_EMOCIONAL',
       [unidad()],
-      HOY,
+      NINGUNA,
     );
     expect(unidades[0]).toMatchObject({
       valor: null,
@@ -199,7 +199,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
     const filas = [1, 2, 3, 4, 5].map((n) =>
       unidad({ id_unidad_temporal: `u${n}`, orden_unidad: n }),
     );
-    const { unidades } = construirHistorico('ADHERENCIA', filas, HOY, 2);
+    const { unidades } = construirHistorico('ADHERENCIA', filas, NINGUNA, 2);
     expect(unidades.map((u) => u.orden_unidad)).toEqual([4, 5]);
   });
 
@@ -218,7 +218,7 @@ describe('construirHistorico (RF-71, RF-76)', () => {
         anterior('vieja-2', 2, '2026-09-08'),
         anterior('vieja-8', 8, '2026-10-20'),
       ],
-      HOY,
+      NINGUNA,
       2,
     );
     expect(unidades.map((u) => u.id_unidad_temporal)).toEqual([
@@ -228,19 +228,19 @@ describe('construirHistorico (RF-71, RF-76)', () => {
   });
 
   it('sin histórico responde unidades [] con mensaje funcional', () => {
-    expect(construirHistorico('ADHERENCIA', [], HOY)).toEqual({
+    expect(construirHistorico('ADHERENCIA', [], NINGUNA)).toEqual({
       indicador: 'ADHERENCIA',
       unidades: [],
       mensaje: MENSAJE_SIN_HISTORICO,
     });
     expect(
-      construirHistorico('ADHERENCIA', [enCurso({ adherencia: null })], HOY)
+      construirHistorico('ADHERENCIA', [enCurso({ adherencia: null })], NINGUNA)
         .unidades,
     ).toEqual([]);
   });
 
   it('no expone racha, alertas ni campos de otros indicadores', () => {
-    const { unidades } = construirHistorico('ADHERENCIA', [unidad()], HOY);
+    const { unidades } = construirHistorico('ADHERENCIA', [unidad()], NINGUNA);
     expect(unidades[0]).not.toHaveProperty('alertas');
     expect(unidades[0]).not.toHaveProperty('racha_al_cierre');
     expect(unidades[0]).not.toHaveProperty('craving');
