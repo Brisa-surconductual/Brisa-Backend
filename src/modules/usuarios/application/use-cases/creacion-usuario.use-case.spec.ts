@@ -193,6 +193,73 @@ describe('CreacionUsuarioUseCase - mayoría de edad', () => {
     }
   });
 
+  it('si M07 no responde, el registro continúa a los 5 segundos', async () => {
+    prepararRegistroValido();
+    const bitacora = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    registroCompletado.avisarRegistroCompletado.mockReturnValue(
+      new Promise(() => undefined),
+    );
+    try {
+      let terminado = false;
+      const registro = casoUso()
+        .execute(crearDto(new Date('2000-08-28')))
+        .then((resultado) => {
+          terminado = true;
+          return resultado;
+        });
+
+      await jest.advanceTimersByTimeAsync(4_999);
+      expect(terminado).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(terminado).toBe(true);
+
+      await expect(registro).resolves.toMatchObject({
+        respuesta: { estado_registro: EstadoRegistro.REGISTRO_COMPLETO },
+      });
+      expect(registroPublisher.publicar).toHaveBeenCalledTimes(1);
+      expect(bitacora).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mensaje: 'M07 no respondió a tiempo al aviso de registro completado.',
+          espera_ms: 5_000,
+        }),
+      );
+    } finally {
+      bitacora.mockRestore();
+    }
+  });
+
+  it('registra el fallo de M07 aunque llegue después del límite', async () => {
+    prepararRegistroValido();
+    const bitacora = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    let fallar: (error: Error) => void = () => undefined;
+    registroCompletado.avisarRegistroCompletado.mockReturnValue(
+      new Promise((_, reject) => {
+        fallar = reject;
+      }),
+    );
+    try {
+      const registro = casoUso().execute(crearDto(new Date('2000-08-28')));
+      await jest.advanceTimersByTimeAsync(5_000);
+      await registro;
+
+      fallar(new TypeError('tarde'));
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(bitacora).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mensaje: 'No fue posible avisar a M07 del registro completado.',
+          error: 'TypeError',
+        }),
+      );
+    } finally {
+      bitacora.mockRestore();
+    }
+  });
+
   function casoUso() {
     return new CreacionUsuarioUseCase(
       usuarioRepository,
