@@ -18,6 +18,7 @@ import { RegistrarNotificacionHistorialUseCase } from './use-cases/registrar-not
 import { OptOutNotificacionesRepository } from '../domain/repositories/opt-out-notificaciones.repository';
 import { PreferenciaNotificacionesRepository } from '../domain/repositories/preferencia-notificaciones.repository';
 import { AvisarNuevoEstudianteUseCase } from './use-cases/avisar-nuevo-estudiante.use-case';
+import { SeleccionarMensajeUseCase } from './use-cases/seleccionar-mensaje.use-case';
 
 export const NotificacionesApplicationProviders = [
   ConfiguracionPush,
@@ -36,6 +37,7 @@ export const NotificacionesApplicationProviders = [
   ConciliarAvisosNuevoEstudianteUseCase,
   DespacharAvisoNuevoEstudianteUseCase,
   AvisarNuevoEstudianteUseCase,
+  SeleccionarMensajeUseCase,
   {
     provide: OptOutNotificacionesRepository,
     useExisting: PreferenciaNotificacionesRepository,
