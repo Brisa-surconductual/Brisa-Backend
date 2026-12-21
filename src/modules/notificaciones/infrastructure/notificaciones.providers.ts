@@ -13,8 +13,14 @@ import { ProcesarEnviosPushCron } from './procesar-envios-push.cron';
 import { WebPushAdapter } from './web-push.adapter';
 import { DatosAvisoNuevoEstudiantePort } from '../application/ports/datos-aviso-nuevo-estudiante.port';
 import { PrismaDatosAvisoNuevoEstudianteAdapter } from './persistence/prisma-datos-aviso-nuevo-estudiante.adapter';
+import { SeleccionMensajesRepository } from '../domain/repositories/seleccion-mensajes.repository';
+import { PrismaSeleccionMensajesRepository } from './persistence/prisma-seleccion-mensajes.repository';
 
 export const NotificacionesInfrastructureProviders = [
+  {
+    provide: SeleccionMensajesRepository,
+    useClass: PrismaSeleccionMensajesRepository,
+  },
   {
     provide: RecepcionRegistroCompletadoRepository,
     useClass: PrismaRecepcionRegistroCompletadoRepository,
