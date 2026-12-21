@@ -2,8 +2,12 @@ import {Injectable} from "@nestjs/common";
 import {UnidadTemporalRepository} from "../../domain/repositories/unidad-temporal.repository";
 import {UnidadTemporal} from "../../domain/entities/unidad-temporal.entity";
 import { PrismaService } from "prisma/prisma.service";
-import {UnidadesTemporalesMapper} from "../mappers/unidades-temporales.mapper";
+import {UnidadesTemporalesMapper, type FilaUnidadTemporal} from "../mappers/unidades-temporales.mapper";
 import { AsignacionOrdenUnidad } from "../../application/service/reordenar-unidad-temporal.service";
+import type { Prisma } from '@prisma/client';
+import { UnidadTemporalNoEncontradaException } from '../../domain/exeption/unidades-temporales/unidad-temporal-no-encotrada.exception';
+import { unidadTemporalUsadaPorUsuariosException } from '../../domain/exeption/unidades-temporales/unidad-temporal-usada-por-usuarios.expetion';
+import { exigirUnidadEditable } from '../../domain/policies/edicion-unidad-temporal.policy';
 
 @Injectable()
 export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository {
@@ -21,9 +25,7 @@ export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository 
         });
       }
 
-      await tx.unidades_temporales.create({
-        data: UnidadesTemporalesMapper.toPrisma(unidadTemporal) as any,
-      });
+      await this.insertarUnidad(tx, unidadTemporal);
 
       for (const asignacion of reordenamientoHermanas) {
         await tx.unidades_temporales.update({
@@ -39,16 +41,7 @@ export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository 
   async obtenerUnidadesTemporalesPorIdCronograma(
     id_cronograma: string,
   ): Promise<UnidadTemporal[]> {
-    const unidades = await this.prisma.unidades_temporales.findMany({
-      where: { id_cronograma },
-    });
-
-    return unidades.map((unidad) =>
-      UnidadesTemporalesMapper.toDomain({
-        ...unidad,
-        utilizada_por_usuario: unidad.utilizada_por_usuarios,
-      }),
-    );
+    return this.obtenerPorCronograma(id_cronograma);
   }
 
   async eliminarConReordenamiento(
@@ -94,24 +87,13 @@ export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository 
     return unidadTemporal;
   }
 
-  obtenerPorIdUnidadTemporal(
+  async obtenerPorIdUnidadTemporal(
     id_unidad_temporal: string,
   ): Promise<UnidadTemporal | null> {
-    return this.prisma.unidades_temporales
-      .findUnique({
-        where: { id_unidad_temporal },
-      })
-      .then((unidad) => {
-        if (!unidad) {
-          throw new Error(
-            `Unidad temporal con id ${id_unidad_temporal} no encontrada`,
-          );
-        }
-        return UnidadesTemporalesMapper.toDomain({
-          ...unidad,
-          utilizada_por_usuario: unidad.utilizada_por_usuarios,
-        });
-      });
+    const [unidad] = await this.prisma.$queryRaw<FilaUnidadTemporal[]>`
+      SELECT * FROM cronograma.unidades_temporales
+      WHERE id_unidad_temporal = ${id_unidad_temporal}::uuid`;
+    return unidad ? UnidadesTemporalesMapper.toDomain(unidad) : null;
   }
 
   obtnerIdCronogramaPorIdUnidadTemporal(
@@ -136,39 +118,39 @@ export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository 
     unidadTemporal: UnidadTemporal,
   ): Promise<UnidadTemporal> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.unidades_temporales.create({
-        data: UnidadesTemporalesMapper.toPrisma(unidadTemporal) as any,
-      });
+      await this.insertarUnidad(tx, unidadTemporal);
     });
 
     return unidadTemporal;
   }
 
-  obtenerPorCronograma(id_cronograma: string): Promise<UnidadTemporal[]> {
-    return this.prisma.unidades_temporales
-      .findMany({
-        where: { id_cronograma },
-      })
-      .then((unidades) =>
-        unidades.map((unidad) =>
-          UnidadesTemporalesMapper.toDomain({
-            ...unidad,
-            utilizada_por_usuario: unidad.utilizada_por_usuarios,
-          }),
-        ),
-      );
+  async obtenerPorCronograma(id_cronograma: string): Promise<UnidadTemporal[]> {
+    const unidades = await this.prisma.$queryRaw<FilaUnidadTemporal[]>`
+      SELECT * FROM cronograma.unidades_temporales
+      WHERE id_cronograma = ${id_cronograma}::uuid ORDER BY orden_unidad`;
+    return unidades.map((unidad) => UnidadesTemporalesMapper.toDomain(unidad));
   }
 
   async actualizarConReordenamiento(
     unidadActualizada: UnidadTemporal,
     reordenamientoHermanas: AsignacionOrdenUnidad[],
+    tieneHistoria?: boolean,
   ): Promise<UnidadTemporal> {
     await this.prisma.$transaction(async (tx) => {
+      const anterior = tieneHistoria === undefined
+        ? null
+        : await this.bloquearUnidadEditable(tx, unidadActualizada.id_unidad_Temporal);
       // Fase 1: mover TODAS (hermanas + la editada) a órdenes negativos
       await tx.unidades_temporales.update({
         where: { id_unidad_temporal: unidadActualizada.id_unidad_Temporal },
         data: { orden_unidad: -unidadActualizada.orden_unidad },
       });
+
+      if (anterior && tieneHistoria !== undefined && anterior.tiene_historia !== tieneHistoria) {
+        await tx.$executeRaw`
+          UPDATE cronograma.unidades_temporales SET tiene_historia = ${tieneHistoria}
+          WHERE id_unidad_temporal = ${unidadActualizada.id_unidad_Temporal}::uuid`;
+      }
 
       for (const asignacion of reordenamientoHermanas) {
         await tx.unidades_temporales.update({
@@ -198,5 +180,61 @@ export class PrismaUnidadTemporalRepository implements UnidadTemporalRepository 
     });
 
     return unidadActualizada;
+  }
+
+  async actualizarHistoria(idUnidad: string, tieneHistoria: boolean): Promise<UnidadTemporal> {
+    return this.prisma.$transaction(async (tx) => {
+      const unidad = await this.bloquearUnidadEditable(tx, idUnidad);
+      if (unidad.tiene_historia === tieneHistoria) return unidad;
+      const [actualizada] = await tx.$queryRaw<FilaUnidadTemporal[]>`
+        UPDATE cronograma.unidades_temporales
+        SET tiene_historia = ${tieneHistoria}, fecha_actualizacion = clock_timestamp()
+        WHERE id_unidad_temporal = ${idUnidad}::uuid
+        RETURNING *`;
+      return UnidadesTemporalesMapper.toDomain(actualizada);
+    });
+  }
+
+  private async bloquearUnidadEditable(tx: Prisma.TransactionClient, idUnidad: string): Promise<UnidadTemporal> {
+    // El bloqueo serializa el cambio con cualquier otra edición o marca de uso.
+    const [fila] = await tx.$queryRaw<FilaUnidadTemporal[]>`
+      SELECT * FROM cronograma.unidades_temporales
+      WHERE id_unidad_temporal = ${idUnidad}::uuid FOR UPDATE`;
+    if (!fila) throw new UnidadTemporalNoEncontradaException();
+    const unidad = UnidadesTemporalesMapper.toDomain(fila);
+    const [reloj] = await tx.$queryRaw<{ ahora: Date }[]>`SELECT clock_timestamp() AS ahora`;
+    exigirUnidadEditable(unidad, reloj.ahora);
+
+    // Además de la marca histórica, un participante puede haber alcanzado la
+    // unidad en su cronograma individual aunque las fechas de plantilla sean futuras.
+    const [uso] = await tx.$queryRaw<{ utilizada: boolean }[]>`
+      WITH candidatos AS MATERIALIZED (
+        SELECT id_usuario FROM cronograma.cronogramas_usuario
+        WHERE id_cronograma = ${unidad.id_cronograma}::uuid
+          AND fecha_inicio_usuario <= ${reloj.ahora}::timestamptz
+      )
+      SELECT EXISTS (
+        SELECT 1 FROM candidatos c
+        CROSS JOIN LATERAL cronograma.fn_ubicacion_temporal_usuario(c.id_usuario, ${reloj.ahora}::timestamptz) ubicacion
+        WHERE ubicacion.id_cronograma = ${unidad.id_cronograma}::uuid
+          AND ubicacion.tiempo_efectivo_transcurrido_segundos >= (
+            SELECT (${unidad.fecha_inicio}::date - MIN(fecha_inicio)) * 86400
+            FROM cronograma.unidades_temporales
+            WHERE id_cronograma = ${unidad.id_cronograma}::uuid
+          )
+      ) AS utilizada`;
+    if (uso.utilizada) throw new unidadTemporalUsadaPorUsuariosException();
+    return unidad;
+  }
+
+  private async insertarUnidad(tx: Prisma.TransactionClient, unidad: UnidadTemporal): Promise<void> {
+    const fila = UnidadesTemporalesMapper.toPrisma(unidad);
+    await tx.$executeRaw`
+      INSERT INTO cronograma.unidades_temporales
+        (id_unidad_temporal, id_cronograma, nombre_unidad, orden_unidad, fecha_inicio, fecha_fin,
+         utilizada_por_usuarios, fecha_creacion, fecha_actualizacion, tiene_historia)
+      VALUES (${fila.id_unidad_temporal}::uuid, ${fila.id_cronograma}::uuid, ${fila.nombre_unidad},
+              ${fila.orden_unidad}, ${fila.fecha_inicio}::date, ${fila.fecha_fin}::date,
+              ${fila.utilizada_por_usuarios}, ${fila.fecha_creacion}, ${fila.fecha_actualizacion}, ${fila.tiene_historia})`;
   }
 }

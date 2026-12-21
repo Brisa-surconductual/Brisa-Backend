@@ -3,9 +3,7 @@ import { UnidadTemporalRepository } from "../../../domain/repositories/unidad-te
 import { ActualizarUnidadTemporalDtoRequest } from "../../dto/unidadTemporal/actualizar-unidad-temporal.dto-request";
 import { ActualizarUnidadTemporalDtoResponse } from "../../dto/unidadTemporal/actualizar-unidad-temporal.dto-response";
 import { UnidadTemporalNoEncontradaException } from '../../../domain/exeption/unidades-temporales/unidad-temporal-no-encotrada.exception';
-import { unidadTemporalEnEjecucionException } from '../../../domain/exeption/unidades-temporales/unidad-temporal-en-ejecucion.expetion';
-import { unidadTemporalFinalizadaException } from '../../../domain/exeption/unidades-temporales/unidad-temporal-finalizada.expetion';
-import { unidadTemporalUsadaPorUsuariosException } from '../../../domain/exeption/unidades-temporales/unidad-temporal-usada-por-usuarios.expetion';
+import { exigirUnidadEditable } from '../../../domain/policies/edicion-unidad-temporal.policy';
 import { UnidadTemporal } from "../../../domain/entities/unidad-temporal.entity";
 import { ConsistenciaFechasVO } from "../../../domain/value-objects/cosistencia-fechas.vo";
 import { ValidarSolapamientoTemporalService } from "../../service/validar-solapamiento-temporal.service";
@@ -29,23 +27,17 @@ export class ActualizarUnidadTemporalUseCase {
     ) {}
 
     async execute(dto: ActualizarUnidadTemporalDtoRequest): Promise<ActualizarUnidadTemporalDtoResponse> {
+        if (dto.tiene_historia !== undefined && dto.nombre === undefined && dto.fecha_inicio === undefined && dto.fecha_fin === undefined) {
+            const unidad = await this.unidadTemporalRepository.actualizarHistoria(dto.idUnidadTemporal, dto.tiene_historia);
+            return ActualizarUnidadTemporalDtoResponse.respuesta(dto.idUnidadTemporal, unidad);
+        }
 
         const unidadTemporal = await this.unidadTemporalRepository.obtenerPorIdUnidadTemporal(dto.idUnidadTemporal);
         if (!unidadTemporal) {
             throw new UnidadTemporalNoEncontradaException();
         }
 
-        if (unidadTemporal.utilizada_por_usuario === true) {
-            throw new unidadTemporalUsadaPorUsuariosException();
-        }
-
-        const ahora = new Date();
-        if (unidadTemporal.fecha_fin < ahora) {
-            throw new unidadTemporalFinalizadaException();
-        }
-        if (unidadTemporal.fecha_inicio <= ahora && unidadTemporal.fecha_fin >= ahora) {
-            throw new unidadTemporalEnEjecucionException();
-        }
+        exigirUnidadEditable(unidadTemporal, new Date());
 
         const nombreFinal = dto.nombre ?? unidadTemporal.nombre;
         const fechaInicioFinal = dto.fecha_inicio ?? unidadTemporal.fecha_inicio;
@@ -109,6 +101,7 @@ export class ActualizarUnidadTemporalUseCase {
             fechasConsistentes.fecha_inicio,
             fechasConsistentes.fecha_fin,
             unidadTemporal.orden_unidad, // provisional
+            dto.tiene_historia ?? unidadTemporal.tiene_historia,
         );
 
         // Recalcular orden de TODAS (hermanas + la editada) según fecha
@@ -127,11 +120,19 @@ export class ActualizarUnidadTemporalUseCase {
             fechasConsistentes.fecha_inicio,
             fechasConsistentes.fecha_fin,
             ordenFinalPropio,
+            dto.tiene_historia ?? unidadTemporal.tiene_historia,
         );
 
         const ordenParaHermanas = nuevoOrden.filter(
             (o) => o.id_unidad_temporal !== unidadActualizada.id_unidad_Temporal,
         );
+
+        if (dto.tiene_historia !== undefined) {
+            const unidad = await this.unidadTemporalRepository.actualizarConReordenamiento(
+                unidadConOrdenFinal, ordenParaHermanas, dto.tiene_historia,
+            );
+            return ActualizarUnidadTemporalDtoResponse.respuesta(dto.idUnidadTemporal, unidad);
+        }
 
         await this.unidadTemporalRepository.actualizarConReordenamiento(
             unidadConOrdenFinal,

@@ -1,9 +1,13 @@
-export class UnidadTemporalDtoResponse {
+import { UnidadTemporal } from '../../../domain/entities/unidad-temporal.entity';
+import { HistoriaUnidadDtoResponse } from '../unidadTemporal/actualizar-historia-unidad.dto';
+
+export class UnidadTemporalDtoResponse extends HistoriaUnidadDtoResponse {
   mensaje!: string;
 
-  static crear(): UnidadTemporalDtoResponse {
-    const dto = new UnidadTemporalDtoResponse();
-    dto.mensaje = 'Unidad temporal creada correctamente.';
-    return dto;
+  static crear(unidad: UnidadTemporal): UnidadTemporalDtoResponse {
+    return {
+      ...HistoriaUnidadDtoResponse.desde(unidad),
+      mensaje: 'Unidad temporal creada correctamente.',
+    };
   }
 }

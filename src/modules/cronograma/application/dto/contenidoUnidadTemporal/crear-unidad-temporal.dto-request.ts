@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsDate, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsDate, IsString, IsUUID, ValidateIf } from 'class-validator';
 
 function toDateWithMidnight({ value }: { value: unknown }): Date | undefined {
   if (typeof value !== 'string') return undefined;
@@ -23,4 +23,7 @@ export class UnidadTemporalDtoRequest {
   @IsDate()
   fecha_fin!: Date;
 
+  @ValidateIf((_objeto, valor: unknown) => valor !== undefined)
+  @IsBoolean()
+  tiene_historia?: boolean;
 }

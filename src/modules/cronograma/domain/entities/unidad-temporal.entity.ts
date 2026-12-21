@@ -12,6 +12,7 @@ export class UnidadTemporal {
     readonly utilizada_por_usuario: boolean,
     readonly fecha_creacion: Date,
     readonly fecha_actualizacion: Date,
+    readonly tiene_historia: boolean = false,
   ) {}
 
 
@@ -21,6 +22,7 @@ export class UnidadTemporal {
     orden_unidad: number,
     fecha_inicio: Date,
     fecha_fin: Date,
+    tieneHistoria: boolean = false,
   ): UnidadTemporal {
     return new UnidadTemporal(
       randomUUID(),
@@ -31,7 +33,8 @@ export class UnidadTemporal {
       fecha_fin,
       false,
       new Date(),
-      new Date
+      new Date(),
+      tieneHistoria,
     );
   }
 
@@ -40,7 +43,8 @@ export class UnidadTemporal {
     nuevoNombre: String,
     nuevaFechaInicio: Date,
     nuevaFechaFin: Date,
-    nuevoOrdenUnidad: number
+    nuevoOrdenUnidad: number,
+    tieneHistoria: boolean = unidadTemporal.tiene_historia,
   ): UnidadTemporal {
     return new UnidadTemporal(
       unidadTemporal.id_unidad_Temporal,
@@ -51,7 +55,8 @@ export class UnidadTemporal {
       nuevaFechaFin,
       unidadTemporal.utilizada_por_usuario,
       unidadTemporal.fecha_creacion,
-      new Date()
+      new Date(),
+      tieneHistoria,
     );
   }
   
