@@ -24,6 +24,9 @@ export class ObtenerUnidadesTemporalesDtoResponse {
   @IsBoolean()
   esUtilizadoPorUsuario!: boolean;
 
+  @IsBoolean()
+  tiene_historia!: boolean;
+
   @IsDate()
   fechaInicio!: Date;
 
@@ -52,6 +55,7 @@ export class ObtenerUnidadesTemporalesDtoResponse {
       response.idUnidadTemporal = unidadTemporal.id_unidad_Temporal;
       response.orden = unidadTemporal.orden_unidad;
       response.esUtilizadoPorUsuario = unidadTemporal.utilizada_por_usuario;
+      response.tiene_historia = unidadTemporal.tiene_historia;
       response.fechaInicio = unidadTemporal.fecha_inicio;
       response.fechaFin = unidadTemporal.fecha_fin;
       response.fechaCreacion = unidadTemporal.fecha_creacion;

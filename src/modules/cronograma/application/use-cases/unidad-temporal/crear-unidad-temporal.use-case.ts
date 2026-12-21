@@ -54,6 +54,7 @@ export class CreacionUnidadTemporalUseCase {
       0, // orden provisional, se recalcula abajo
       dto.fecha_inicio,
       dto.fecha_fin,
+      dto.tiene_historia ?? false,
     );
 
     const nuevoOrden = this.reordenarUnidadTemporalService.recalcularOrden([
@@ -71,6 +72,7 @@ export class CreacionUnidadTemporalUseCase {
       ordenAsignado,
       dto.fecha_inicio,
       dto.fecha_fin,
+      dto.tiene_historia ?? false,
     );
 
     const ordenParaHermanas = nuevoOrden.filter(
@@ -82,6 +84,6 @@ export class CreacionUnidadTemporalUseCase {
       ordenParaHermanas,
     );
 
-    return UnidadTemporalDtoResponse.crear();
+    return UnidadTemporalDtoResponse.crear(nuevaUnidadTemporal);
   }
 }
