@@ -401,6 +401,7 @@ model unidades_temporales {
   utilizada_por_usuarios                                           Boolean                      @default(false)
   fecha_creacion                                                   DateTime                     @default(now()) @db.Timestamptz(6)
   fecha_actualizacion                                              DateTime                     @default(now()) @db.Timestamptz(6)
+  tiene_historia                                                   Boolean                      @default(false)
   flujo_conversacion                                               flujo_conversacion?
   sincronizaciones                                                 sincronizaciones[]
   contenidos_cronograma                                            contenidos_cronograma[]
