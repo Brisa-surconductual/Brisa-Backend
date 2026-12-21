@@ -130,6 +130,7 @@ describe('ObtenerUnidadesTemporalesUseCase · contador de contenidos', () => {
       idUnidadTemporal: 'u-1',
       orden: 1,
       esUtilizadoPorUsuario: true,
+      tiene_historia: false,
       fechaInicio: new Date('2026-11-02T00:00:00.000Z'),
       fechaFin: new Date('2026-11-08T00:00:00.000Z'),
       fechaCreacion: new Date('2026-10-01T00:00:00.000Z'),

@@ -16,6 +16,7 @@ import { ReordenarRecursosContenidoUseCase } from './use-cases/recurso-contenido
 import { AsociarContenidoUnidadTemporalUseCase } from './use-cases/asociasion-unidad-temporal-contenido/asociar-contenido-unidad-temporal.use-case';
 import { ReordenarContenidoTemporalService } from './service/reordenar-contenido-temporal.service';
 import { ActualizarUnidadTemporalUseCase } from './use-cases/unidad-temporal/actualizar-unidad-temporal.use-case';
+import { ActualizarHistoriaUnidadUseCase } from './use-cases/unidad-temporal/actualizar-historia-unidad.use-case';
 import { ReordenarUnidadTemporalService } from './service/reordenar-unidad-temporal.service';
 import { EliminarAsociacionContenidoUnidadTemporalUseCase } from './use-cases/asociasion-unidad-temporal-contenido/eliminar-asosiacion-contenido-unidad-temporal.use-case';
 import { ValidarConsistenciaCronogramaService } from './service/validad-consistencia-global-cronograma.service';
@@ -62,6 +63,7 @@ export const CronogramaApplicationProviders = [
   AsociarContenidoUnidadTemporalUseCase,
   ReordenarContenidoTemporalService,
   ActualizarUnidadTemporalUseCase,
+  ActualizarHistoriaUnidadUseCase,
   ReordenarUnidadTemporalService,
   EliminarAsociacionContenidoUnidadTemporalUseCase,
   RegistrarPausaAdministrativaUseCase,

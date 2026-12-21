@@ -254,6 +254,7 @@ export class CronogramaController {
   }
 
   @Patch('/actualizar-unidad-temporal')
+  @AlcancesSesion(AlcanceSesion.COMPLETA)
   @Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, RolesGuard, CsrfSessionGuard)
   async actualizarUnidadTemporal(
