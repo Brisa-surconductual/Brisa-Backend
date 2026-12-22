@@ -2,6 +2,7 @@ import { ExcepcionDominio } from '../../../shared/domain/exceptions';
 import type {
   CAUSA_OPT_OUT_ACTIVO,
   CAUSA_GRADUACION_SIMBOLICA,
+  CAUSA_SOS_ACTIVO,
 } from './enums/causa-notificacion.enum';
 
 export type EstadoEnvioPush =
@@ -28,7 +29,8 @@ export type CausaEnvioPush =
   | 'TTL_EXPIRADO_EN_INVOCACION'
   | 'TTL_EXPIRADO_EN_REINTENTO'
   | typeof CAUSA_OPT_OUT_ACTIVO
-  | typeof CAUSA_GRADUACION_SIMBOLICA;
+  | typeof CAUSA_GRADUACION_SIMBOLICA
+  | typeof CAUSA_SOS_ACTIVO;
 
 /** Contenido variable de cada tipo; el título lo pone el sistema (RF-170). */
 export interface PayloadPush {

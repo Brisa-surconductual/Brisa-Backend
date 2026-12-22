@@ -19,6 +19,10 @@ export class GestionarParametrosNotificacionUseCase {
     return this.parametros.obtener();
   }
 
+  maximoBloqueoSos(): Promise<number> {
+    return this.parametros.maximoBloqueoSos();
+  }
+
   /** Solo cambia si quien guarda vio el valor que sigue vigente. */
   actualizar<T extends TipoParametro>(
     actor: string,

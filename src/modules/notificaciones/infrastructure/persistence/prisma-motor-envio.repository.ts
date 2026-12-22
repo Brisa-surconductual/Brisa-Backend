@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../prisma/prisma.service';
-import { CAUSA_GRADUACION_SIMBOLICA } from '../../domain/enums/causa-notificacion.enum';
+import {
+  CAUSA_GRADUACION_SIMBOLICA,
+  CAUSA_SOS_ACTIVO,
+} from '../../domain/enums/causa-notificacion.enum';
 import type { NuevaNotificacionHistorial } from '../../domain/entities/notificacion-historial.entity';
 import type { TipoMensaje } from '../../domain/mensajes.types';
 import type {
@@ -40,8 +43,8 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
     idUsuario: string,
   ): Promise<EstadoDestinatarioMotor | null> {
     const [estado] = await this.prisma.$queryRaw<EstadoDestinatarioMotor[]>`
-      SELECT activo, es_estudiante AS "esEstudiante", graduado, sos_activo AS "sosActivo"
-      FROM notificaciones.fn_estado_destinatario_motor(${idUsuario}::uuid)`;
+      SELECT activo, es_estudiante AS "esEstudiante", graduado
+      FROM notificaciones.fn_estado_usuario_motor(${idUsuario}::uuid)`;
     return estado ?? null;
   }
 
@@ -92,7 +95,7 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
     const filas = await this.prisma.$queryRaw<{ id_usuario: string }[]>`
       SELECT m.id_usuario FROM notificaciones.motor_envios m JOIN notificaciones.historial h USING(id_notificacion)
       WHERE h.estado_entrega='PENDIENTE' AND (m.proximo_intento_en<=now() OR m.expira_en<=now()
-        OR EXISTS (SELECT 1 FROM notificaciones.fn_estado_destinatario_motor(m.id_usuario) WHERE graduado))
+        OR EXISTS (SELECT 1 FROM notificaciones.fn_estado_usuario_motor(m.id_usuario) WHERE graduado))
       GROUP BY m.id_usuario ORDER BY MIN(m.prioridad), MIN(m.creado_en) LIMIT ${limite}::int`;
     return filas.map((f) => f.id_usuario);
   }
@@ -130,7 +133,7 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
         SELECT ${COLUMNAS_HISTORIAL} FROM notificaciones.historial WHERE id_notificacion=m.id_notificacion AND estado_entrega='PENDIENTE'
       ) h ON true
       WHERE m.id_usuario=$1::uuid AND (m.proximo_intento_en<=now() OR m.expira_en<=now()
-        OR EXISTS(SELECT 1 FROM notificaciones.fn_estado_destinatario_motor(m.id_usuario) WHERE graduado))
+        OR EXISTS(SELECT 1 FROM notificaciones.fn_estado_usuario_motor(m.id_usuario) WHERE graduado))
       ORDER BY (m.expira_en<=now()) DESC,m.prioridad,m.creado_en,m.id_notificacion LIMIT 1`,
       idUsuario,
     );
@@ -194,7 +197,10 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
 
   async aplazar(id: string, hasta: Date, causa: string | null): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`UPDATE notificaciones.motor_envios SET proximo_intento_en=${hasta}::timestamptz WHERE id_notificacion=${id}::uuid`;
+      await tx.$executeRaw`UPDATE notificaciones.motor_envios SET proximo_intento_en=${hasta}::timestamptz,
+        reservado_en=CASE WHEN ${causa}::text=${CAUSA_SOS_ACTIVO} AND NOT EXISTS(
+          SELECT 1 FROM notificaciones.envios_push WHERE id_notificacion=${id}::uuid AND intentos>0
+        ) THEN NULL ELSE reservado_en END WHERE id_notificacion=${id}::uuid`;
       await tx.$executeRaw`UPDATE notificaciones.historial SET causa=${causa} WHERE id_notificacion=${id}::uuid AND estado_entrega='PENDIENTE'`;
     });
   }

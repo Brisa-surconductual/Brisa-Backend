@@ -23,6 +23,21 @@ import {
 } from '../../src/modules/notificaciones/domain/ports/web-push.port';
 import type { SolicitudMotorEnvio } from '../../src/modules/notificaciones/domain/motor-envio.types';
 import { diaColombia } from '../../src/modules/notificaciones/domain/policies/motor-envio.policy';
+import { PrismaService } from '../../prisma/prisma.service';
+import { EstadoSosPort } from '../../src/modules/chat/application/ports/estado-sos.port';
+import { ActivarSosUseCase } from '../../src/modules/chat/application/use-cases/sos/activar-sos.use-case';
+import { FinalizarIntervencionSosUseCase } from '../../src/modules/chat/application/use-cases/sos/finalizar-intervencion-sos.use-case';
+import { MotivoFinalizacionSos } from '../../src/modules/chat/domain/enums/intervencion-sos.enum';
+import { PrismaIntervencionSosRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-intervencion-sos.repository';
+import { PrismaArbolConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-arbol-conversacional.repository';
+import { PrismaSesionConversacionalRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-sesion-conversacional.repository';
+import { PrismaPerfilClinicoVigenteAdapter } from '../../src/modules/chat/infrastructure/persistence/prisma-perfil-clinico-vigente.adapter';
+import { PrismaContextoRespuestaRepository } from '../../src/modules/chat/infrastructure/persistence/prisma-contexto-respuesta.repository';
+import { PresentarNodoActualService } from '../../src/modules/chat/application/services/presentar-nodo-actual.service';
+import { PresentarBloquesNodoActualService } from '../../src/modules/chat/application/services/presentar-bloques-nodo-actual.service';
+import { PrepararEntradaNodoActualService } from '../../src/modules/chat/application/services/preparar-entrada-nodo-actual.service';
+import { HabilitacionNodoService } from '../../src/modules/chat/application/services/habilitacion-nodo.service';
+import type { HabilitacionNodoChatRepository } from '../../src/modules/chat/domain/repositories/habilitacion-nodo-chat.repository';
 
 const url = process.env.MOTOR_RF97_TEST_DATABASE_URL;
 const urlApp = process.env.MOTOR_RF97_TEST_APP_DATABASE_URL;
@@ -38,6 +53,10 @@ conBd(
     let repo: MotorEnvioRepository;
     let tecnico: ProcesarEnviosPendientesUseCase;
     let graduacion: SimuladorEventoGraduacion;
+    let activarSos: ActivarSosUseCase;
+    let finalizarSos: FinalizarIntervencionSosUseCase;
+    let consultaSos: EstadoSosPort;
+    let prismaChat: PrismaService;
     let usuario: string;
     let autor: string;
     const anteriorUrl = process.env.DATABASE_URL;
@@ -110,6 +129,44 @@ conBd(
       );
     }
 
+    async function publicarFlujoSos() {
+      const { rowCount } = await db.query(
+        "SELECT id_flujo FROM chat.flujo_conversacion WHERE modalidad='SOS' AND estado='PUBLICADO'",
+      );
+      if (rowCount) return;
+      const flujo = randomUUID();
+      const inicial = randomUUID();
+      const medio = randomUUID();
+      const final = randomUUID();
+      const regla = randomUUID();
+      await db.query(
+        "INSERT INTO chat.tipo_nodo(nombre) VALUES('MENSAJE') ON CONFLICT(nombre) DO NOTHING",
+      );
+      await db.query(
+        "INSERT INTO chat.flujo_conversacion(id_flujo,nombre,modalidad,version,creado_por) SELECT $1,'RF161 fixture','SOS',COALESCE(MAX(version),0)+1,$2 FROM chat.flujo_conversacion WHERE modalidad='SOS'",
+        [flujo, autor],
+      );
+      await db.query(
+        `INSERT INTO chat.nodos(id_nodo,id_flujo,id_tipo_nodo,contenido,creado_por,es_nodo_inicial,es_nodo_final,orden)
+        SELECT $1::uuid,$4::uuid,id_tipo_nodo,'{"texto":"Del 0 al 10, ¿qué tan fuerte es tu deseo de vapear ahora?","entrada":{"tipo":"ESCALA","min":0,"max":10,"paso":1,"obligatorio":false},"variable":{"codigo":"NIVEL_CRAVING"}}'::jsonb,$5::uuid,true,false,1 FROM chat.tipo_nodo WHERE nombre='MENSAJE'
+        UNION ALL SELECT $2::uuid,$4::uuid,id_tipo_nodo,'{"texto":"Respira"}'::jsonb,$5::uuid,false,false,2 FROM chat.tipo_nodo WHERE nombre='MENSAJE'
+        UNION ALL SELECT $3::uuid,$4::uuid,id_tipo_nodo,'{"texto":"Lo lograste"}'::jsonb,$5::uuid,false,true,3 FROM chat.tipo_nodo WHERE nombre='MENSAJE'`,
+        [inicial, medio, final, flujo, autor],
+      );
+      await db.query(
+        "INSERT INTO chat.reglas_validaciones(id_regla_validacion,tipo_dato,obligatorio,mensaje_error,operador_condicion,valor_esperado) VALUES($1,'NUMERICO',false,'Selecciona un número o continúa','SIEMPRE','{}'::jsonb)",
+        [regla],
+      );
+      await db.query(
+        'INSERT INTO chat.reglas_nodos(id_flujo,id_nodo_origen,id_nodo_destino,id_regla_validacion,orden_evaluacion) VALUES($1,$2,$3,$4,1)',
+        [flujo, inicial, medio, regla],
+      );
+      await db.query(
+        "UPDATE chat.flujo_conversacion SET estado='PUBLICADO' WHERE id_flujo=$1",
+        [flujo],
+      );
+    }
+
     beforeAll(async () => {
       validar(url!);
       validar(urlApp ?? url!);
@@ -117,6 +174,7 @@ conBd(
       db = new Client({ connectionString: url });
       await db.connect();
       autor = await cuenta('ADMINISTRATIVO');
+      await publicarFlujoSos();
       // La migración de RF-84 no crea la semilla en una BD sin administrativos.
       await db.query(
         `INSERT INTO notificaciones.mensajes_notificacion(tipo,contenido,estado,momentos,validado_en,creado_por,actualizado_por)
@@ -147,6 +205,43 @@ conBd(
       graduacion = new SimuladorEventoGraduacion(
         modulo.get(GraduacionSimbolicaPort),
       );
+      // RF-43 depende de los permisos base de M03 provisionados en el despliegue.
+      // La base fresca usa el owner para las acciones reales de M03 y conserva
+      // brisa_app para M07 y para la lectura de solo estado de SOS.
+      const urlAnterior = process.env.DATABASE_URL;
+      process.env.DATABASE_URL = url!;
+      try {
+        prismaChat = new PrismaService();
+      } finally {
+        if (urlAnterior === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = urlAnterior;
+      }
+      await prismaChat.$connect();
+      const prisma = prismaChat;
+      const repositorioSos = new PrismaIntervencionSosRepository(prisma);
+      const contexto = new PrismaContextoRespuestaRepository(prisma);
+      const presentacion = new PresentarNodoActualService(
+        {
+          esTerminal: (idNodo, idFlujo) => contexto.esTerminal(idNodo, idFlujo),
+          consultarRecursos: () => Promise.resolve([]),
+        },
+        new PresentarBloquesNodoActualService({
+          lectura: () => Promise.reject(new Error('El fixture usa texto')),
+        }),
+        new PrepararEntradaNodoActualService(),
+        new HabilitacionNodoService({} as HabilitacionNodoChatRepository),
+      );
+      activarSos = new ActivarSosUseCase(
+        repositorioSos,
+        new PrismaArbolConversacionalRepository(prisma),
+        new PrismaPerfilClinicoVigenteAdapter(prisma),
+        presentacion,
+      );
+      finalizarSos = new FinalizarIntervencionSosUseCase(
+        repositorioSos,
+        new PrismaSesionConversacionalRepository(prisma),
+      );
+      consultaSos = modulo.get(EstadoSosPort);
     });
     beforeEach(async () => {
       usuario = await cuenta();
@@ -155,11 +250,13 @@ conBd(
       await parametro('LIMITE_DIARIO', { dias_habiles: 2, fines_semana: 3 });
       await parametro('INTERVALO_MINIMO', { horas: 3 });
       await parametro('FRANJAS_HORARIAS', franjas);
+      await parametro('BLOQUEO_SOS_MAXIMO', { minutos: 60 });
       await db.query(
         "UPDATE notificaciones.vigencias_mensaje SET horas=6 WHERE tipo='RECORDATORIO_USO'",
       );
     });
     afterAll(async () => {
+      await prismaChat?.$disconnect();
       await modulo?.close();
       await db?.end();
       if (anteriorUrl === undefined) delete process.env.DATABASE_URL;
@@ -383,52 +480,252 @@ conBd(
       expect(mensajes[0].urgencia).toBe('high');
     });
 
-    it('suspende la entrega durante SOS y reevalúa al cerrar la intervención', async () => {
-      const flujo = randomUUID();
-      const nodo = randomUUID();
-      const sesion = randomUUID();
-      const intervencion = randomUUID();
-      await db.query(
-        "INSERT INTO chat.tipo_nodo(nombre) VALUES('MENSAJE') ON CONFLICT(nombre) DO NOTHING",
+    it('RF-161: inicia un SOS real, suspende la prevención de recaída y entrega al cerrar', async () => {
+      expect(await consultaSos.consultar({ id_usuario: usuario })).toEqual({
+        en_curso: false,
+        iniciada_en: null,
+      });
+      const sos = await activarSos.execute(usuario);
+      expect(await consultaSos.consultar({ id_usuario: usuario })).toEqual({
+        en_curso: true,
+        iniciada_en: sos.inicio_servidor,
+      });
+      const r = await motor.execute(
+        evento({
+          tipo_mensaje: 'PREVENCION_RECAIDA',
+          evento: 'CRAVING_ELEVADO',
+        }),
       );
-      const { rows: versiones } = await db.query<{ version: number }>(
-        "INSERT INTO chat.flujo_conversacion(id_flujo,nombre,modalidad,version,creado_por) SELECT $1,'RF97 fixture','SOS',COALESCE(MAX(version),0)+1,$2 FROM chat.flujo_conversacion WHERE modalidad='SOS' RETURNING version",
-        [flujo, autor],
-      );
-      await db.query(
-        `INSERT INTO chat.nodos(id_nodo,id_flujo,id_tipo_nodo,contenido,creado_por,es_nodo_inicial,orden)
-        SELECT $1,$2,id_tipo_nodo,'{"texto":"Hola"}'::jsonb,$3,true,1 FROM chat.tipo_nodo WHERE nombre='MENSAJE'`,
-        [nodo, flujo, autor],
-      );
-      await db.query(
-        `INSERT INTO chat.sesiones(id_sesion,id_usuario,id_flujo_conversacional,version_arbol_utilizada,modalidad_activa,id_nodo_actual,fecha_inicio,fecha_ultima_interaccion)
-        VALUES($1,$2,$3,$5,'SOS',$4,now(),now())`,
-        [sesion, usuario, flujo, nodo, versiones[0].version],
-      );
-      await db.query(
-        "INSERT INTO chat.estado_sesiones(id_sesion,estado_actual) VALUES($1,'ACTIVA')",
-        [sesion],
-      );
-      await db.query(
-        "INSERT INTO chat.intervenciones_sos(id_intervencion,id_usuario,id_sesion_sos,estado_sesion_anterior) VALUES($1,$2,$3,'NINGUNA')",
-        [intervencion, usuario, sesion],
-      );
-      const r = await motor.execute(evento());
       expect(r).toMatchObject({
         estado_entrega: 'PENDIENTE',
         causa: 'SOS_ACTIVO',
       });
       expect(mensajes).toHaveLength(0);
-      await db.query(
-        "SELECT chat.fn_cerrar_intervencion_sos($1,'INCOMPLETA')",
-        [intervencion],
+      await finalizarSos.execute(
+        sos.id_intervencion,
+        usuario,
+        MotivoFinalizacionSos.CERRADA_POR_USUARIO,
       );
+      expect(await consultaSos.consultar({ id_usuario: usuario })).toEqual({
+        en_curso: false,
+        iniciada_en: null,
+      });
       await lista(r.id_notificacion);
       await motor.procesarPendientes();
       expect(await historial(r.id_notificacion)).toMatchObject({
         estado_entrega: 'ENTREGADA',
       });
       expect(mensajes).toHaveLength(1);
+      if (process.env.MOTOR_RF161_PUSH_EVIDENCE_FILE)
+        writeFileSync(
+          process.env.MOTOR_RF161_PUSH_EVIDENCE_FILE,
+          mensajes[0].cuerpo,
+        );
+    });
+
+    it('RF-161: vuelve a evaluar las franjas después de cerrar y conserva la vigencia', async () => {
+      const sos = await activarSos.execute(usuario);
+      const r = await motor.execute(evento());
+      expect(r).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+        causa: 'SOS_ACTIVO',
+      });
+      await finalizarSos.execute(
+        sos.id_intervencion,
+        usuario,
+        MotivoFinalizacionSos.CERRADA_POR_USUARIO,
+      );
+      await franjaCerrada();
+      await lista(r.id_notificacion);
+      await motor.procesarPendientes();
+      expect(await historial(r.id_notificacion)).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+        causa: 'FRANJA_HORARIA',
+      });
+      expect(mensajes).toHaveLength(0);
+      await parametro('FRANJAS_HORARIAS', franjas);
+      await lista(r.id_notificacion);
+      await motor.procesarPendientes();
+      expect(await historial(r.id_notificacion)).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+      });
+      expect(mensajes).toHaveLength(1);
+    });
+
+    it('RF-161: vence con TTL_SUPERADO si el SOS continúa', async () => {
+      await activarSos.execute(usuario);
+      const r = await motor.execute(evento());
+      expect(r).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+        causa: 'SOS_ACTIVO',
+      });
+      await db.query(
+        "UPDATE notificaciones.motor_envios SET expira_en=now()-interval '1 second' WHERE id_notificacion=$1",
+        [r.id_notificacion],
+      );
+      await lista(r.id_notificacion);
+      await motor.procesarPendientes();
+      expect(await historial(r.id_notificacion)).toMatchObject({
+        estado_entrega: 'EXPIRADA',
+        causa: 'TTL_SUPERADO',
+      });
+      expect(mensajes).toHaveLength(0);
+    });
+
+    it('RF-161: usa el máximo configurable y libera un SOS no cerrado tras superar el máximo', async () => {
+      const sos = await activarSos.execute(usuario);
+      await db.query(
+        "UPDATE chat.intervenciones_sos SET fecha_activacion=now()-interval '2 minutes', fecha_limite=now()-interval '1 minute' WHERE id_intervencion=$1",
+        [sos.id_intervencion],
+      );
+      expect(
+        (await consultaSos.consultar({ id_usuario: usuario })).en_curso,
+      ).toBe(true);
+      const r = await motor.execute(evento());
+      expect(r).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+        causa: 'SOS_ACTIVO',
+      });
+      await parametro('BLOQUEO_SOS_MAXIMO', { minutos: 1 });
+      await lista(r.id_notificacion);
+      await motor.procesarPendientes();
+      expect(await historial(r.id_notificacion)).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+      });
+      expect(mensajes).toHaveLength(1);
+      await expect(
+        parametro('BLOQUEO_SOS_MAXIMO', { minutos: 61 }),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('RF-161: el máximo predeterminado libera la entrega aunque M03 todavía indique EN_CURSO', async () => {
+      const sos = await activarSos.execute(usuario);
+      await db.query(
+        "UPDATE chat.intervenciones_sos SET fecha_activacion=now()-interval '61 minutes', fecha_limite=now()-interval '60 minutes' WHERE id_intervencion=$1",
+        [sos.id_intervencion],
+      );
+      expect(
+        (await consultaSos.consultar({ id_usuario: usuario })).en_curso,
+      ).toBe(true);
+      expect(await motor.execute(evento())).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+        causa: null,
+      });
+      expect(mensajes).toHaveLength(1);
+    });
+
+    it('RF-161: M03 no disponible conserva PENDIENTE y reintenta la consulta', async () => {
+      const fallo = jest
+        .spyOn(consultaSos, 'consultar')
+        .mockRejectedValueOnce(new Error('M03 no disponible'));
+      try {
+        const r = await motor.execute(evento());
+        expect(r).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+          causa: 'SOS_ACTIVO',
+        });
+        expect(mensajes).toHaveLength(0);
+        await lista(r.id_notificacion);
+        await motor.procesarPendientes();
+        expect(await historial(r.id_notificacion)).toMatchObject({
+          estado_entrega: 'ENTREGADA',
+        });
+        expect(mensajes).toHaveLength(1);
+      } finally {
+        fallo.mockRestore();
+      }
+    });
+
+    it('RF-161: la última lectura antes del proveedor detiene un SOS iniciado durante la preparación', async () => {
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      let intervencion: string | undefined;
+      const iniciar = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          intervencion = (await activarSos.execute(usuario)).id_intervencion;
+          return dispositivos;
+        });
+      try {
+        const r = await motor.execute(evento());
+        expect(r).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+          causa: 'SOS_ACTIVO',
+        });
+        expect(await repo.envio(r.id_notificacion)).toMatchObject({
+          estado: 'PENDIENTE',
+          causa: 'SOS_ACTIVO',
+          intentos: 0,
+        });
+        expect(mensajes).toHaveLength(0);
+        expect(intervencion).toBeDefined();
+        await finalizarSos.execute(
+          intervencion!,
+          usuario,
+          MotivoFinalizacionSos.CERRADA_POR_USUARIO,
+        );
+        await lista(r.id_notificacion);
+        await motor.procesarPendientes();
+        expect(await historial(r.id_notificacion)).toMatchObject({
+          estado_entrega: 'ENTREGADA',
+        });
+        expect(mensajes).toHaveLength(1);
+      } finally {
+        iniciar.mockRestore();
+      }
+    });
+
+    it('RF-161: un fallo SQL en la última consulta conserva PENDIENTE y el equipo sigue recibiendo avisos', async () => {
+      const { rows: funciones } = await db.query<{ definicion: string }>(
+        "SELECT pg_get_functiondef('chat.fn_estado_sos_notificaciones(uuid)'::regprocedure) AS definicion",
+      );
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      const fallo = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          await db.query(`CREATE OR REPLACE FUNCTION chat.fn_estado_sos_notificaciones(p_usuario uuid)
+          RETURNS TABLE(en_curso boolean,iniciada_en timestamptz) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+          BEGIN RAISE EXCEPTION 'M03 no disponible (fixture RF161)'; END $$`);
+          return dispositivos;
+        });
+      let idNotificacion: string;
+      try {
+        const r = await motor.execute(evento());
+        idNotificacion = r.id_notificacion;
+        expect(r).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+          causa: 'SOS_ACTIVO',
+        });
+        expect(await repo.envio(idNotificacion)).toMatchObject({
+          estado: 'PENDIENTE',
+          causa: 'SOS_ACTIVO',
+          intentos: 0,
+        });
+        expect(mensajes).toHaveLength(0);
+        const admin = await cuenta('ADMINISTRATIVO');
+        const directo = modulo.get(EnviarNotificacionPushUseCase);
+        const avisoEquipo = await directo.execute({
+          idUsuario: admin,
+          idNotificacion: randomUUID(),
+          ttlSegundos: 60,
+          payload: {
+            cuerpo: 'Nuevo estudiante.',
+            destino: 'PARTICIPANTES',
+          },
+        });
+        expect(avisoEquipo).toMatchObject({ estado: 'ENTREGADA' });
+        expect(mensajes).toHaveLength(1);
+      } finally {
+        fallo.mockRestore();
+        await db.query(funciones[0].definicion);
+      }
+      await lista(idNotificacion!);
+      await motor.procesarPendientes();
+      expect(await historial(idNotificacion!)).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+      });
+      expect(mensajes).toHaveLength(2);
     });
 
     it('respeta el opt-out, cancela lo pendiente y no lo recupera al reactivar', async () => {
