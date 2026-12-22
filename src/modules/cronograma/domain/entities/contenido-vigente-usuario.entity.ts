@@ -14,5 +14,7 @@ export class ContenidoVigenteUsuario {
     readonly fechaInicioDisponibilidad: Date,
     readonly fechaFinDisponibilidad: Date,
     readonly estadoDisponibilidad: EstadoContenido,
+    // Marca administrativa de la unidad (RF-09/RF-20); no indica publicación en M-06.
+    readonly tieneHistoria: boolean,
   ) {}
 }
