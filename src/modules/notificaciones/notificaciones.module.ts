@@ -7,6 +7,7 @@ import { EnviarNotificacionPushUseCase } from './application/use-cases/enviar-no
 import { ActualizarEstadoNotificacionUseCase } from './application/use-cases/actualizar-estado-notificacion.use-case';
 import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/registrar-notificacion-historial.use-case';
 import { AvisarNuevoEstudianteUseCase } from './application/use-cases/avisar-nuevo-estudiante.use-case';
+import { SeleccionarMensajeUseCase } from './application/use-cases/seleccionar-mensaje.use-case';
 import { NotificacionesInfrastructureProviders } from './infrastructure/notificaciones.providers';
 import { NotificacionesPresentationProviders } from './presentation/notificaciones.providers';
 
@@ -24,6 +25,7 @@ import { NotificacionesPresentationProviders } from './presentation/notificacion
     RegistrarNotificacionHistorialUseCase,
     ActualizarEstadoNotificacionUseCase,
     AvisarNuevoEstudianteUseCase,
+    SeleccionarMensajeUseCase,
   ],
 })
 export class NotificacionesModule {}
