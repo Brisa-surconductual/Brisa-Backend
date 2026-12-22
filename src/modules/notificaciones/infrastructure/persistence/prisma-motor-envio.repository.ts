@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../prisma/prisma.service';
+import { CAUSA_GRADUACION_SIMBOLICA } from '../../domain/enums/causa-notificacion.enum';
 import type { NuevaNotificacionHistorial } from '../../domain/entities/notificacion-historial.entity';
 import type { TipoMensaje } from '../../domain/mensajes.types';
 import type {
@@ -55,24 +56,36 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
     ocurrido: Date,
     expira: Date,
     prioridad: number,
-  ): Promise<string> {
-    return this.prisma.$transaction(async (tx) => {
-      const [nueva] = await tx.$queryRaw<{ id_notificacion: string }[]>`
+    programado = false,
+  ): Promise<string | null> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT notificaciones.fn_bloquear_silencio(${n.idUsuario}::uuid)`;
+        const [silencio] = await tx.$queryRaw<{ silenciado: boolean }[]>`
+        SELECT notificaciones.fn_usuario_silenciado(${n.idUsuario}::uuid) AS silenciado`;
+        if (silencio.silenciado && programado) return null;
+        const estado = silencio.silenciado ? 'NO_ENVIADA' : n.estadoEntrega;
+        const causa = silencio.silenciado
+          ? CAUSA_GRADUACION_SIMBOLICA
+          : n.causa;
+        const [nueva] = await tx.$queryRaw<{ id_notificacion: string }[]>`
         INSERT INTO notificaciones.historial(id_notificacion,id_usuario,rol_destinatario,tipo_mensaje,id_mensaje,texto,evento,id_evento,destino,estado_entrega,causa)
         VALUES(${n.idNotificacion}::uuid,${n.idUsuario}::uuid,${n.rolDestinatario}::usuario.rol_enum,
           ${n.tipoMensaje}::notificaciones.tipo_notificacion_enum,${n.idMensaje}::uuid,${n.texto},${n.evento},${n.idEvento},${n.destino},
-          ${n.estadoEntrega}::notificaciones.estado_entrega_enum,${n.causa})
+          ${estado}::notificaciones.estado_entrega_enum,${causa})
         ON CONFLICT (id_usuario,evento,id_evento) DO NOTHING RETURNING id_notificacion`;
-      if (!nueva) {
-        const [existente] = await tx.$queryRaw<{ id_notificacion: string }[]>`
+        if (!nueva) {
+          const [existente] = await tx.$queryRaw<{ id_notificacion: string }[]>`
           SELECT id_notificacion FROM notificaciones.historial WHERE id_usuario=${n.idUsuario}::uuid AND evento=${n.evento} AND id_evento=${n.idEvento}`;
-        return existente.id_notificacion;
-      }
-      await tx.$executeRaw`
+          return existente.id_notificacion;
+        }
+        await tx.$executeRaw`
         INSERT INTO notificaciones.motor_envios(id_notificacion,id_usuario,ocurrido_en,expira_en,prioridad)
         VALUES(${n.idNotificacion}::uuid,${n.idUsuario}::uuid,${ocurrido}::timestamptz,${expira}::timestamptz,${prioridad}::smallint)`;
-      return n.idNotificacion;
-    });
+        return n.idNotificacion;
+      },
+      { timeout: 30_000, maxWait: 15_000 },
+    );
   }
 
   async usuariosListos(limite: number): Promise<string[]> {
@@ -105,16 +118,8 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
   }
 
   async cancelarPorGraduacion(idUsuario: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      // Las entregas ya aceptadas se concilian; no se reescribe su historia.
-      await tx.$executeRaw`UPDATE notificaciones.historial h SET estado_entrega='CANCELADA',causa='GRADUACION_SIMBOLICA'
-        WHERE h.id_usuario=${idUsuario}::uuid AND h.rol_destinatario='ESTUDIANTE'
-          AND h.estado_entrega IN ('GENERADA','PENDIENTE')
-          AND NOT EXISTS(SELECT 1 FROM notificaciones.envios_push e WHERE e.id_notificacion=h.id_notificacion AND e.estado='ENTREGADA')`;
-      await tx.$executeRaw`UPDATE notificaciones.envios_push e SET estado='CANCELADA',causa='GRADUACION_SIMBOLICA'
-        FROM notificaciones.historial h WHERE h.id_notificacion=e.id_notificacion AND h.id_usuario=${idUsuario}::uuid
-          AND h.estado_entrega='CANCELADA' AND h.causa='GRADUACION_SIMBOLICA' AND e.estado IN ('PENDIENTE','EN_PROCESO')`;
-    });
+    await this.prisma
+      .$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${idUsuario}::uuid)`;
   }
 
   async siguiente(idUsuario: string): Promise<SolicitudMotorPersistida | null> {

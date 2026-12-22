@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { CAUSA_GRADUACION_SIMBOLICA } from '../domain/enums/causa-notificacion.enum';
 import type {
   CausaEnvioPush,
   EnvioPush,
@@ -82,11 +83,45 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
     return { creado: false, envio: aEnvio(existentes[0]) };
   }
 
-  async guardarResultado(
-    idEnvio: string,
-    r: ResultadoIntentoEnvio,
-  ): Promise<void> {
-    await this.prisma.$executeRaw`
+  async intentarProtegido(
+    envio: EnvioPush,
+    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+  ): Promise<ResultadoIntentoEnvio> {
+    // Solo la llamada al proveedor y su resultado quedan dentro de la transacción.
+    // Las lecturas de suscripciones ocurren fuera para no ocupar otra conexión.
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT notificaciones.fn_bloquear_silencio(${envio.idUsuario}::uuid)`;
+        const [silencio] = await tx.$queryRaw<{ silenciado: boolean }[]>`
+          SELECT notificaciones.fn_usuario_silenciado(${envio.idUsuario}::uuid) AS silenciado`;
+        if (silencio.silenciado) {
+          await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
+        }
+        const [actual] = await tx.$queryRaw<FilaEnvio[]>`
+        SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en
+        FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
+        if (!actual) throw new Error('El envío reclamado ya no existe.');
+        if (actual.estado !== 'EN_PROCESO') {
+          return {
+            estado: actual.estado,
+            causa: actual.causa,
+            intentos: actual.intentos,
+            entregadoEn: actual.entregado_en,
+            proximoIntentoEn: null,
+            ultimoError: null,
+          };
+        }
+        const r: ResultadoIntentoEnvio = silencio.silenciado
+          ? {
+              estado: 'CANCELADA',
+              causa: CAUSA_GRADUACION_SIMBOLICA,
+              intentos: actual.intentos,
+              proximoIntentoEn: null,
+              ultimoError: null,
+              entregadoEn: null,
+            }
+          : await ejecutar();
+        await tx.$executeRaw`
       UPDATE notificaciones.envios_push SET
         estado = ${r.estado}::notificaciones.estado_envio_push_enum,
         intentos = ${r.intentos},
@@ -94,8 +129,12 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
         causa = ${r.causa},
         ultimo_error = ${r.ultimoError},
         entregado_en = ${r.entregadoEn}::timestamptz
-      WHERE id_envio = ${idEnvio}::uuid
-    `;
+      WHERE id_envio = ${envio.idEnvio}::uuid
+      `;
+        return r;
+      },
+      { timeout: 30_000, maxWait: 15_000 },
+    );
   }
 
   async expirarVencidos(): Promise<number> {
@@ -103,6 +142,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       UPDATE notificaciones.envios_push
       SET estado = 'EXPIRADA', causa = 'TTL_EXPIRADO_EN_REINTENTO'
       WHERE estado = 'PENDIENTE' AND expira_en <= now()
+        AND NOT notificaciones.fn_usuario_silenciado(id_usuario)
         AND NOT EXISTS (
           SELECT 1 FROM notificaciones.motor_envios m
           JOIN notificaciones.historial h USING (id_notificacion)

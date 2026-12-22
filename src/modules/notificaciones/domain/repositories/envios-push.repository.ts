@@ -23,10 +23,11 @@ export abstract class EnviosPushRepository {
     envio: NuevoEnvioPush,
   ): Promise<{ creado: boolean; envio: EnvioPush }>;
 
-  abstract guardarResultado(
-    idEnvio: string,
-    resultado: ResultadoIntentoEnvio,
-  ): Promise<void>;
+  /** Revalida el silencio y guarda el resultado bajo la misma exclusión por usuario. */
+  abstract intentarProtegido(
+    envio: EnvioPush,
+    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+  ): Promise<ResultadoIntentoEnvio>;
 
   /** Pasa a EXPIRADA los PENDIENTE cuyo tiempo de vida terminó. */
   abstract expirarVencidos(): Promise<number>;

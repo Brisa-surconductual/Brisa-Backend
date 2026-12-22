@@ -20,6 +20,8 @@ import { PreferenciaNotificacionesRepository } from '../domain/repositories/pref
 import { AvisarNuevoEstudianteUseCase } from './use-cases/avisar-nuevo-estudiante.use-case';
 import { SeleccionarMensajeUseCase } from './use-cases/seleccionar-mensaje.use-case';
 import { MotorEnvioNotificacionUseCase } from './use-cases/motor-envio-notificacion.use-case';
+import { SilenciarPorGraduacionUseCase } from './use-cases/silenciar-por-graduacion.use-case';
+import { ExcluirSilenciadosUseCase } from './use-cases/excluir-silenciados.use-case';
 
 export const NotificacionesApplicationProviders = [
   ConfiguracionPush,
@@ -40,6 +42,8 @@ export const NotificacionesApplicationProviders = [
   AvisarNuevoEstudianteUseCase,
   SeleccionarMensajeUseCase,
   MotorEnvioNotificacionUseCase,
+  SilenciarPorGraduacionUseCase,
+  ExcluirSilenciadosUseCase,
   {
     provide: OptOutNotificacionesRepository,
     useExisting: PreferenciaNotificacionesRepository,

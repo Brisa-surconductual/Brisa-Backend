@@ -100,12 +100,13 @@ function montar() {
       envios.push(envio);
       return Promise.resolve({ creado: true, envio: { ...envio } });
     },
-    guardarResultado: (id, r) => {
+    intentarProtegido: async (actual, ejecutar) => {
+      const r = await ejecutar();
       Object.assign(
-        envios.find((e) => e.idEnvio === id)!,
+        envios.find((e) => e.idEnvio === actual.idEnvio)!,
         r,
       );
-      return Promise.resolve();
+      return r;
     },
     expirarVencidos: () => {
       const vencidos = envios.filter(
@@ -117,8 +118,13 @@ function montar() {
       });
       return Promise.resolve(vencidos.length);
     },
-    reclamarListos: () =>
-      Promise.resolve(envios.filter((e) => e.estado === 'PENDIENTE')),
+    reclamarListos: () => {
+      const listos = envios.filter((e) => e.estado === 'PENDIENTE');
+      listos.forEach((e) => {
+        e.estado = 'EN_PROCESO';
+      });
+      return Promise.resolve(listos.map((e) => ({ ...e })));
+    },
   };
 
   const suscripciones = {

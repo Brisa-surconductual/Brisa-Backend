@@ -43,6 +43,14 @@ function crearCaso(
   const envios = {
     crear: jest.fn().mockResolvedValue({ creado: true, envio }),
     guardarResultado: jest.fn().mockResolvedValue(undefined),
+    intentarProtegido: async (
+      e: EnvioPush,
+      ejecutar: () => Promise<ResultadoIntentoEnvio>,
+    ) => {
+      const resultado = await ejecutar();
+      await envios.guardarResultado(e.idEnvio, resultado);
+      return resultado;
+    },
   };
   const repositorioSuscripciones = {
     listarDeUsuario: jest.fn().mockResolvedValue(suscripciones),

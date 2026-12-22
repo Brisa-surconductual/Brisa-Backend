@@ -5,6 +5,13 @@ import { writeFileSync } from 'node:fs';
 import { Client } from 'pg';
 import { MotorEnvioNotificacionUseCase } from '../../src/modules/notificaciones/application/use-cases/motor-envio-notificacion.use-case';
 import { ActualizarPreferenciaNotificacionesUseCase } from '../../src/modules/notificaciones/application/use-cases/actualizar-preferencia-notificaciones.use-case';
+import { GamificacionModule } from '../../src/modules/gamificacion/gamificacion.module';
+import { GraduacionSimbolicaPort } from '../../src/modules/gamificacion/application/ports/graduacion-simbolica.port';
+import { SilenciarPorGraduacionUseCase } from '../../src/modules/notificaciones/application/use-cases/silenciar-por-graduacion.use-case';
+import { ExcluirSilenciadosUseCase } from '../../src/modules/notificaciones/application/use-cases/excluir-silenciados.use-case';
+import { SilencioNotificacionesRepository } from '../../src/modules/notificaciones/domain/repositories/silencio-notificaciones.repository';
+import { SuscripcionesPushRepository } from '../../src/modules/notificaciones/domain/repositories/suscripciones-push.repository';
+import { SimuladorEventoGraduacion } from '../support/simulador-evento-graduacion';
 import { EnviarNotificacionPushUseCase } from '../../src/modules/notificaciones/application/use-cases/enviar-notificacion-push.use-case';
 import { NotificacionesModule } from '../../src/modules/notificaciones/notificaciones.module';
 import { ProcesarEnviosPendientesUseCase } from '../../src/modules/notificaciones/application/use-cases/procesar-envios-pendientes.use-case';
@@ -30,6 +37,7 @@ conBd(
     let motor: MotorEnvioNotificacionUseCase;
     let repo: MotorEnvioRepository;
     let tecnico: ProcesarEnviosPendientesUseCase;
+    let graduacion: SimuladorEventoGraduacion;
     let usuario: string;
     let autor: string;
     const anteriorUrl = process.env.DATABASE_URL;
@@ -120,6 +128,7 @@ conBd(
         imports: [
           EventEmitterModule.forRoot({ global: true }),
           NotificacionesModule,
+          GamificacionModule,
         ],
       })
         .overrideProvider(WebPushPort)
@@ -135,6 +144,9 @@ conBd(
       motor = modulo.get(MotorEnvioNotificacionUseCase);
       repo = modulo.get(MotorEnvioRepository);
       tecnico = modulo.get(ProcesarEnviosPendientesUseCase);
+      graduacion = new SimuladorEventoGraduacion(
+        modulo.get(GraduacionSimbolicaPort),
+      );
     });
     beforeEach(async () => {
       usuario = await cuenta();
@@ -379,8 +391,8 @@ conBd(
       await db.query(
         "INSERT INTO chat.tipo_nodo(nombre) VALUES('MENSAJE') ON CONFLICT(nombre) DO NOTHING",
       );
-      await db.query(
-        "INSERT INTO chat.flujo_conversacion(id_flujo,nombre,modalidad,version,creado_por) VALUES($1,'RF97 fixture','SOS',1,$2)",
+      const { rows: versiones } = await db.query<{ version: number }>(
+        "INSERT INTO chat.flujo_conversacion(id_flujo,nombre,modalidad,version,creado_por) SELECT $1,'RF97 fixture','SOS',COALESCE(MAX(version),0)+1,$2 FROM chat.flujo_conversacion WHERE modalidad='SOS' RETURNING version",
         [flujo, autor],
       );
       await db.query(
@@ -390,8 +402,8 @@ conBd(
       );
       await db.query(
         `INSERT INTO chat.sesiones(id_sesion,id_usuario,id_flujo_conversacional,version_arbol_utilizada,modalidad_activa,id_nodo_actual,fecha_inicio,fecha_ultima_interaccion)
-        VALUES($1,$2,$3,1,'SOS',$4,now(),now())`,
-        [sesion, usuario, flujo, nodo],
+        VALUES($1,$2,$3,$5,'SOS',$4,now(),now())`,
+        [sesion, usuario, flujo, nodo, versiones[0].version],
       );
       await db.query(
         "INSERT INTO chat.estado_sesiones(id_sesion,estado_actual) VALUES($1,'ACTIVA')",
@@ -542,6 +554,288 @@ conBd(
           },
         }),
       ).resolves.toMatchObject({ estado: 'ENTREGADA' });
+      expect(mensajes).toHaveLength(1);
+    });
+
+    it('RF-171: M06 silencia una sola vez, cancela historial y cola, conserva entregas y excluye los ciclos', async () => {
+      await entregaPrevia(new Date());
+      await franjaCerrada();
+      const pendiente = await motor.execute(evento());
+      expect(pendiente.estado_entrega).toBe('PENDIENTE');
+      const directo = modulo.get(EnviarNotificacionPushUseCase);
+      respuesta = { tipo: 'TRANSITORIO', detalle: 'HTTP_503' };
+      const idTecnico = randomUUID();
+      await directo.execute({
+        idUsuario: usuario,
+        idNotificacion: idTecnico,
+        ttlSegundos: 3600,
+        payload: { cuerpo: 'Brisa te acompaña.', destino: 'DIARIO' },
+      });
+      expect(mensajes).toHaveLength(1);
+      const e = graduacion.crear(usuario);
+      const resultados = await Promise.all([
+        graduacion.emitir(e),
+        graduacion.emitir(e),
+        graduacion.emitir(e),
+      ]);
+      expect(resultados).toEqual(
+        Array(3).fill({ silenciado: true, canceladas: 2 }),
+      );
+      expect(await historial(pendiente.id_notificacion)).toMatchObject({
+        estado_entrega: 'CANCELADA',
+        causa: 'GRADUACION_SIMBOLICA',
+      });
+      expect(await repo.envio(idTecnico)).toMatchObject({
+        estado: 'CANCELADA',
+        causa: 'GRADUACION_SIMBOLICA',
+      });
+      const { rows } = await db.query<{ total: number }>(
+        "SELECT count(*)::int total FROM notificaciones.historial WHERE id_usuario=$1 AND estado_entrega='ENTREGADA'",
+        [usuario],
+      );
+      expect(rows[0].total).toBe(1);
+      const otro = await cuenta();
+      const elegibles = modulo.get(ExcluirSilenciadosUseCase);
+      expect(await elegibles.execute([usuario, otro])).toEqual([otro]);
+      expect(await elegibles.execute([usuario])).toEqual([]);
+      const previo = await db.query<{ total: number }>(
+        'SELECT count(*)::int total FROM notificaciones.historial WHERE id_usuario=$1',
+        [usuario],
+      );
+      expect(await motor.executeProgramado(evento())).toBeNull();
+      expect(
+        await motor.executeProgramado(
+          evento({
+            tipo_mensaje: 'ACOMPANAMIENTO_EMOCIONAL',
+            evento: 'INICIO_UNIDAD_TEMPORAL',
+          }),
+        ),
+      ).toBeNull();
+      const posterior = await db.query<{ total: number }>(
+        'SELECT count(*)::int total FROM notificaciones.historial WHERE id_usuario=$1',
+        [usuario],
+      );
+      expect(posterior.rows[0].total).toBe(previo.rows[0].total);
+      await expect(
+        graduacion.emitir({ ...e, id_usuario: otro }),
+      ).rejects.toMatchObject({ codigo: 'EVENTO_GRADUACION_AJENO' });
+      expect(await elegibles.execute([otro])).toEqual([otro]);
+      const preferencia = modulo.get(
+        ActualizarPreferenciaNotificacionesUseCase,
+      );
+      await preferencia.execute(usuario, false);
+      await preferencia.execute(usuario, true);
+      respuesta = { tipo: 'ACEPTADA' };
+      await parametro('FRANJAS_HORARIAS', franjas);
+      await lista(pendiente.id_notificacion);
+      await lista(idTecnico);
+      await motor.procesarPendientes();
+      await tecnico.execute();
+      expect(
+        await motor.execute(
+          evento({
+            tipo_mensaje: 'CELEBRACION_LOGRO',
+            evento: 'CELEBRACION_NARRATIVA',
+          }),
+        ),
+      ).toMatchObject({
+        estado_entrega: 'NO_ENVIADA',
+        causa: 'GRADUACION_SIMBOLICA',
+      });
+      expect(
+        await directo.execute({
+          idUsuario: usuario,
+          idNotificacion: randomUUID(),
+          ttlSegundos: 3600,
+          payload: { cuerpo: 'Brisa te acompaña.', destino: 'CHAT' },
+        }),
+      ).toMatchObject({ estado: 'CANCELADA', causa: 'GRADUACION_SIMBOLICA' });
+      expect(mensajes).toHaveLength(1);
+      const marca = await db.query<{ total: number }>(
+        'SELECT count(*)::int total FROM notificaciones.usuarios_silenciados WHERE id_usuario=$1',
+        [usuario],
+      );
+      expect(marca.rows[0].total).toBe(1);
+    });
+
+    it('RF-171: rechaza origen ajeno y usuario inexistente sin crear una marca', async () => {
+      const e = graduacion.crear(usuario);
+      const caso = modulo.get(SilenciarPorGraduacionUseCase);
+      await expect(caso.execute(e, 'M06')).rejects.toMatchObject({
+        tipo: 'PROHIBIDO',
+        codigo: 'ORIGEN_GRADUACION_NO_AUTORIZADO',
+      });
+      await expect(
+        graduacion.emitir(graduacion.crear(randomUUID())),
+      ).rejects.toMatchObject({
+        tipo: 'NO_ENCONTRADO',
+        codigo: 'USUARIO_NO_ENCONTRADO',
+      });
+      expect(
+        await modulo.get(ExcluirSilenciadosUseCase).execute([usuario]),
+      ).toEqual([usuario]);
+    });
+
+    it('RF-171: confirma la marca antes de cancelar y recupera una cancelación fallida al repetir el evento', async () => {
+      await franjaCerrada();
+      const pendiente = await motor.execute(evento());
+      const silencio = modulo.get(SilencioNotificacionesRepository);
+      const fallo = jest
+        .spyOn(silencio, 'cancelarPendientes')
+        .mockRejectedValueOnce(new Error('Fallo simulado de cancelación'));
+      const e = graduacion.crear(usuario);
+      try {
+        await expect(graduacion.emitir(e)).rejects.toThrow('Fallo simulado');
+        expect(await silencio.silenciados([usuario])).toEqual(
+          new Set([usuario]),
+        );
+        expect(await historial(pendiente.id_notificacion)).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+        });
+        const directo = modulo.get(EnviarNotificacionPushUseCase);
+        expect(
+          await directo.execute({
+            idUsuario: usuario,
+            idNotificacion: randomUUID(),
+            ttlSegundos: 3600,
+            payload: { cuerpo: 'Cuenta con Brisa.', destino: 'CHAT' },
+          }),
+        ).toMatchObject({ estado: 'CANCELADA', causa: 'GRADUACION_SIMBOLICA' });
+        expect(mensajes).toHaveLength(0);
+        expect(await graduacion.emitir(e)).toEqual({
+          silenciado: true,
+          canceladas: 1,
+        });
+        expect(await historial(pendiente.id_notificacion)).toMatchObject({
+          estado_entrega: 'CANCELADA',
+          causa: 'GRADUACION_SIMBOLICA',
+        });
+      } finally {
+        fallo.mockRestore();
+      }
+    });
+
+    it('RF-171: una entrega reclamada antes de graduación se detiene si el proveedor todavía no fue llamado', async () => {
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      let liberar!: () => void;
+      let preparada!: () => void;
+      const espera = new Promise<void>((resolve) => {
+        liberar = resolve;
+      });
+      const listaDispositivos = new Promise<void>((resolve) => {
+        preparada = resolve;
+      });
+      const pausa = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          preparada();
+          await espera;
+          return dispositivos;
+        });
+      const directo = modulo.get(EnviarNotificacionPushUseCase);
+      const idNotificacion = randomUUID();
+      const envio = directo.execute({
+        idUsuario: usuario,
+        idNotificacion,
+        ttlSegundos: 3600,
+        payload: { cuerpo: 'Cuenta con Brisa.', destino: 'CHAT' },
+      });
+      try {
+        await listaDispositivos;
+        expect(await graduacion.emitir(graduacion.crear(usuario))).toEqual({
+          silenciado: true,
+          canceladas: 1,
+        });
+      } finally {
+        liberar();
+        pausa.mockRestore();
+      }
+      expect(await envio).toMatchObject({
+        estado: 'CANCELADA',
+        causa: 'GRADUACION_SIMBOLICA',
+      });
+      expect(mensajes).toHaveLength(0);
+    });
+
+    it('RF-171: una generación programada concurrente con la marca omite el historial', async () => {
+      const horas = await repo.vigenciaHoras('RECORDATORIO_USO');
+      let liberar!: () => void;
+      let leido!: () => void;
+      const espera = new Promise<void>((resolve) => {
+        liberar = resolve;
+      });
+      const generando = new Promise<void>((resolve) => {
+        leido = resolve;
+      });
+      const pausa = jest
+        .spyOn(repo, 'vigenciaHoras')
+        .mockImplementationOnce(async () => {
+          leido();
+          await espera;
+          return horas;
+        });
+      const intento = motor.executeProgramado(evento());
+      try {
+        await generando;
+        expect(await graduacion.emitir(graduacion.crear(usuario))).toEqual({
+          silenciado: true,
+          canceladas: 0,
+        });
+      } finally {
+        liberar();
+        pausa.mockRestore();
+      }
+      expect(await intento).toBeNull();
+      const { rows } = await db.query<{ total: number }>(
+        'SELECT count(*)::int total FROM notificaciones.historial WHERE id_usuario=$1',
+        [usuario],
+      );
+      expect(rows[0].total).toBe(0);
+      expect(mensajes).toHaveLength(0);
+    });
+
+    it('RF-171: una entrega ya iniciada termina antes de confirmar la graduación y conserva su resultado', async () => {
+      let liberar!: () => void;
+      let comenzado!: () => void;
+      const espera = new Promise<void>((resolve) => {
+        liberar = resolve;
+      });
+      const llamado = new Promise<void>((resolve) => {
+        comenzado = resolve;
+      });
+      const proveedor = modulo.get(WebPushPort);
+      const demora = jest
+        .spyOn(proveedor, 'enviar')
+        .mockImplementationOnce(async (_s, mensaje) => {
+          mensajes.push(mensaje);
+          comenzado();
+          await espera;
+          return { tipo: 'ACEPTADA' };
+        });
+      const envio = motor.execute(evento());
+      let marca: ReturnType<SimuladorEventoGraduacion['emitir']> | undefined;
+      try {
+        await llamado;
+        marca = graduacion.emitir(graduacion.crear(usuario));
+        expect(
+          await Promise.race([
+            marca.then(() => true),
+            new Promise<boolean>((resolve) =>
+              setTimeout(() => resolve(false), 50),
+            ),
+          ]),
+        ).toBe(false);
+      } finally {
+        liberar();
+        demora.mockRestore();
+      }
+      const resultado = await envio;
+      expect(await marca).toEqual({ silenciado: true, canceladas: 0 });
+      expect(await historial(resultado.id_notificacion)).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+      });
+      expect(await motor.executeProgramado(evento())).toBeNull();
       expect(mensajes).toHaveLength(1);
     });
   },
