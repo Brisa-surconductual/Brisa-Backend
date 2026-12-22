@@ -18,7 +18,8 @@ export abstract class MotorEnvioRepository {
     ocurridoEn: Date,
     expiraEn: Date,
     prioridad: number,
-  ): Promise<string>;
+    programado?: boolean,
+  ): Promise<string | null>;
   abstract usuariosListos(limite: number): Promise<string[]>;
   abstract reclamarUsuario(idUsuario: string, token: string): Promise<boolean>;
   abstract liberarUsuario(idUsuario: string, token: string): Promise<void>;

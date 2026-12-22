@@ -18,8 +18,14 @@ import { PrismaSeleccionMensajesRepository } from './persistence/prisma-seleccio
 import { MotorEnvioRepository } from '../domain/repositories/motor-envio.repository';
 import { PrismaMotorEnvioRepository } from './persistence/prisma-motor-envio.repository';
 import { ProcesarMotorEnvioCron } from './procesar-motor-envio.cron';
+import { SilencioNotificacionesRepository } from '../domain/repositories/silencio-notificaciones.repository';
+import { PrismaSilencioNotificacionesRepository } from './persistence/prisma-silencio-notificaciones.repository';
 
 export const NotificacionesInfrastructureProviders = [
+  {
+    provide: SilencioNotificacionesRepository,
+    useClass: PrismaSilencioNotificacionesRepository,
+  },
   { provide: MotorEnvioRepository, useClass: PrismaMotorEnvioRepository },
   ProcesarMotorEnvioCron,
   {

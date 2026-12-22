@@ -3,6 +3,7 @@ import { isISO8601, isUUID } from 'class-validator';
 import { randomInt, randomUUID } from 'node:crypto';
 import { EVENTOS_NOTIFICACION } from '../../domain/enums/evento-notificacion.enum';
 import {
+  CAUSA_GRADUACION_SIMBOLICA,
   CAUSA_OPT_OUT_ACTIVO,
   CAUSA_SIN_MENSAJE_DISPONIBLE,
   CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
@@ -57,6 +58,22 @@ export class MotorEnvioNotificacionUseCase {
   ) {}
 
   async execute(entrada: SolicitudMotorEnvio): Promise<ResultadoMotorEnvio> {
+    const resultado = await this.procesarEntrada(entrada, false);
+    if (!resultado) throw new Error('No se registró el evento puntual.');
+    return resultado;
+  }
+
+  /** Los ciclos programados omiten al graduado sin generar historial. */
+  executeProgramado(
+    entrada: SolicitudMotorEnvio,
+  ): Promise<ResultadoMotorEnvio | null> {
+    return this.procesarEntrada(entrada, true);
+  }
+
+  private async procesarEntrada(
+    entrada: SolicitudMotorEnvio,
+    programado: boolean,
+  ): Promise<ResultadoMotorEnvio | null> {
     const ahora = new Date();
     const ocurrido = new Date(entrada?.ocurrido_en);
     const evento = EVENTOS_NOTIFICACION[entrada?.evento];
@@ -79,7 +96,8 @@ export class MotorEnvioNotificacionUseCase {
     if (!estado?.esEstudiante)
       throw new HistorialDatosInvalidosException('DESTINATARIO_MOTOR_INVALIDO');
     let causa: string | null = null;
-    if (estado.graduado) causa = 'GRADUACION_SIMBOLICA';
+    if (estado.graduado && programado) return null;
+    if (estado.graduado) causa = CAUSA_GRADUACION_SIMBOLICA;
     else if (
       (await this.optOut.desactivadas([entrada.id_usuario])).has(
         entrada.id_usuario,
@@ -108,7 +126,9 @@ export class MotorEnvioNotificacionUseCase {
       ocurrido,
       vigenciaEvento(entrada.tipo_mensaje, ocurrido, horas, ahora),
       PRIORIDAD_MENSAJE[entrada.tipo_mensaje],
+      programado,
     );
+    if (!id) return null;
     await this.procesarUsuario(entrada.id_usuario);
     const historial = await this.historial.buscarPorId(id);
     if (!historial)
