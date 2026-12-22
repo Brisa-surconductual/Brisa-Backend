@@ -15,8 +15,13 @@ import { DatosAvisoNuevoEstudiantePort } from '../application/ports/datos-aviso-
 import { PrismaDatosAvisoNuevoEstudianteAdapter } from './persistence/prisma-datos-aviso-nuevo-estudiante.adapter';
 import { SeleccionMensajesRepository } from '../domain/repositories/seleccion-mensajes.repository';
 import { PrismaSeleccionMensajesRepository } from './persistence/prisma-seleccion-mensajes.repository';
+import { MotorEnvioRepository } from '../domain/repositories/motor-envio.repository';
+import { PrismaMotorEnvioRepository } from './persistence/prisma-motor-envio.repository';
+import { ProcesarMotorEnvioCron } from './procesar-motor-envio.cron';
 
 export const NotificacionesInfrastructureProviders = [
+  { provide: MotorEnvioRepository, useClass: PrismaMotorEnvioRepository },
+  ProcesarMotorEnvioCron,
   {
     provide: SeleccionMensajesRepository,
     useClass: PrismaSeleccionMensajesRepository,
