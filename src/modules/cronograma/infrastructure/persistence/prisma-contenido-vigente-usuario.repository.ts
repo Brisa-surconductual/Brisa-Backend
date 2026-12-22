@@ -21,6 +21,7 @@ interface ContenidoVigenteRow {
   fecha_inicio_disponibilidad: Date;
   fecha_fin_disponibilidad: Date;
   estado_disponibilidad: EstadoContenido;
+  tiene_historia: boolean;
 }
 
 @Injectable()
@@ -34,11 +35,13 @@ export class PrismaContenidoVigenteUsuarioRepository implements ContenidoVigente
     try {
       const filas = await this.prisma.$queryRaw<ContenidoVigenteRow[]>(
         Prisma.sql`
-          SELECT *
+          SELECT contenido.*, unidad.tiene_historia
           FROM cronograma.fn_contenido_vigente_usuario(
             ${idUsuario}::uuid,
             ${fechaConsulta}::timestamptz
-          )
+          ) AS contenido
+          INNER JOIN cronograma.unidades_temporales AS unidad
+            ON unidad.id_unidad_temporal = contenido.id_unidad_temporal
         `,
       );
 
@@ -56,6 +59,7 @@ export class PrismaContenidoVigenteUsuarioRepository implements ContenidoVigente
             fila.fecha_inicio_disponibilidad,
             fila.fecha_fin_disponibilidad,
             fila.estado_disponibilidad,
+            fila.tiene_historia,
           ),
       );
     } catch (error: unknown) {

@@ -31,6 +31,7 @@ interface InformacionTemporalRow {
   contenido_fecha_inicio_disponibilidad: Date | null;
   contenido_fecha_fin_disponibilidad: Date | null;
   contenido_estado_disponibilidad: EstadoContenido | null;
+  contenido_tiene_historia: boolean | null;
 }
 
 @Injectable()
@@ -44,11 +45,13 @@ export class PrismaInformacionTemporalUsuarioRepository implements InformacionTe
     try {
       const filas = await this.prisma.$queryRaw<InformacionTemporalRow[]>(
         Prisma.sql`
-          SELECT *
+          SELECT informacion.*, unidad.tiene_historia AS contenido_tiene_historia
           FROM cronograma.fn_informacion_temporal_usuario(
             ${idUsuario}::uuid,
             ${fechaConsulta}::timestamptz
-          )
+          ) AS informacion
+          LEFT JOIN cronograma.unidades_temporales AS unidad
+            ON unidad.id_unidad_temporal = informacion.contenido_id_unidad_temporal
         `,
       );
       const primeraFila = filas[0];
@@ -117,7 +120,8 @@ export class PrismaInformacionTemporalUsuarioRepository implements InformacionTe
       fila.contenido_orden_unidad === null ||
       fila.contenido_fecha_inicio_disponibilidad === null ||
       fila.contenido_fecha_fin_disponibilidad === null ||
-      fila.contenido_estado_disponibilidad === null
+      fila.contenido_estado_disponibilidad === null ||
+      fila.contenido_tiene_historia === null
     ) {
       throw new Error(
         'La función de información temporal retornó un contenido incompleto.',
@@ -136,6 +140,7 @@ export class PrismaInformacionTemporalUsuarioRepository implements InformacionTe
       fila.contenido_fecha_inicio_disponibilidad,
       fila.contenido_fecha_fin_disponibilidad,
       fila.contenido_estado_disponibilidad,
+      fila.contenido_tiene_historia,
     );
   }
 
