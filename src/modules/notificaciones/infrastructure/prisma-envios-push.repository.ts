@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { CAUSA_GRADUACION_SIMBOLICA } from '../domain/enums/causa-notificacion.enum';
+import { consultarEstadoSos } from '../../chat/infrastructure/persistence/prisma-estado-sos.adapter';
+import { bloqueadoPorSos } from '../domain/policies/bloqueo-sos.policy';
+import { leerMaximoBloqueoSos } from './prisma-parametros-notificacion.repository';
 import type {
   CausaEnvioPush,
   EnvioPush,
@@ -85,15 +89,19 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
 
   async intentarProtegido(
     envio: EnvioPush,
-    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+    ejecutar: (sosActivo: boolean) => Promise<ResultadoIntentoEnvio>,
   ): Promise<ResultadoIntentoEnvio> {
     // Solo la llamada al proveedor y su resultado quedan dentro de la transacción.
     // Las lecturas de suscripciones ocurren fuera para no ocupar otra conexión.
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT notificaciones.fn_bloquear_silencio(${envio.idUsuario}::uuid)`;
-        const [silencio] = await tx.$queryRaw<{ silenciado: boolean }[]>`
-          SELECT notificaciones.fn_usuario_silenciado(${envio.idUsuario}::uuid) AS silenciado`;
+        const [silencio] = await tx.$queryRaw<
+          { silenciado: boolean; es_estudiante: boolean }[]
+        >`
+          SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
+        if (!silencio)
+          throw new Error('El destinatario del envío ya no existe.');
         if (silencio.silenciado) {
           await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
         }
@@ -120,7 +128,10 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
               ultimoError: null,
               entregadoEn: null,
             }
-          : await ejecutar();
+          : await ejecutar(
+              silencio.es_estudiante &&
+                (await this.consultarBloqueoSos(tx, envio.idUsuario)),
+            );
         await tx.$executeRaw`
       UPDATE notificaciones.envios_push SET
         estado = ${r.estado}::notificaciones.estado_envio_push_enum,
@@ -135,6 +146,27 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       },
       { timeout: 30_000, maxWait: 15_000 },
     );
+  }
+
+  /** Última lectura de M03 en la misma conexión, inmediatamente antes del proveedor. */
+  private async consultarBloqueoSos(
+    tx: Prisma.TransactionClient,
+    idUsuario: string,
+  ): Promise<boolean> {
+    await tx.$executeRaw`SAVEPOINT consulta_sos`;
+    try {
+      const estado = await consultarEstadoSos(tx, { id_usuario: idUsuario });
+      const bloqueado =
+        estado.en_curso !== false &&
+        bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx));
+      await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
+      return bloqueado;
+    } catch {
+      // Una consulta fallida no autoriza el envío ni impide guardar PENDIENTE.
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT consulta_sos`;
+      await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
+      return true;
+    }
   }
 
   async expirarVencidos(): Promise<number> {

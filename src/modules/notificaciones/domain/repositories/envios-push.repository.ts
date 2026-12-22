@@ -26,7 +26,7 @@ export abstract class EnviosPushRepository {
   /** Revalida el silencio y guarda el resultado bajo la misma exclusión por usuario. */
   abstract intentarProtegido(
     envio: EnvioPush,
-    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+    ejecutar: (sosActivo: boolean) => Promise<ResultadoIntentoEnvio>,
   ): Promise<ResultadoIntentoEnvio>;
 
   /** Pasa a EXPIRADA los PENDIENTE cuyo tiempo de vida terminó. */

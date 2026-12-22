@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CAUSA_OPT_OUT_ACTIVO } from '../../domain/enums/causa-notificacion.enum';
+import {
+  CAUSA_OPT_OUT_ACTIVO,
+  CAUSA_SOS_ACTIVO,
+} from '../../domain/enums/causa-notificacion.enum';
+import { proximaRevisionSos } from '../../domain/policies/bloqueo-sos.policy';
 import { construirNotificacion } from '../../domain/policies/notificacion.policy';
 import { decidirReintento } from '../../domain/policies/politica-reintentos';
 import { WebPushPort } from '../../domain/ports/web-push.port';
@@ -84,14 +88,17 @@ export class EnviarNotificacionPushUseCase {
     const expiradas: string[] = [];
     // RF-171: el repositorio vuelve a consultar el silencio con exclusión respecto
     // a la marca de M06 y persiste el resultado antes de liberar el bloqueo.
-    const resultadoIntento = await this.envios.intentarProtegido(envio, () =>
-      this.ejecutarIntento(
-        envio,
-        apagada,
-        disponible,
-        suscripciones,
-        expiradas,
-      ),
+    const resultadoIntento = await this.envios.intentarProtegido(
+      envio,
+      (sosActivo) =>
+        this.ejecutarIntento(
+          envio,
+          apagada,
+          disponible,
+          suscripciones,
+          expiradas,
+          sosActivo,
+        ),
     );
     await Promise.all(
       expiradas.map((endpoint) =>
@@ -113,6 +120,7 @@ export class EnviarNotificacionPushUseCase {
     disponible: boolean,
     suscripciones: SuscripcionPush[],
     expiradas: string[],
+    sosActivo: boolean,
   ): Promise<ResultadoIntentoEnvio> {
     const intentos = envio.intentos + 1;
     const segundosRestantes = Math.floor(
@@ -137,6 +145,13 @@ export class EnviarNotificacionPushUseCase {
     // RF-96: con las notificaciones desactivadas no sale nada, tampoco en reintentos.
     if (apagada) {
       return final('CANCELADA', CAUSA_OPT_OUT_ACTIVO);
+    }
+    if (sosActivo) {
+      return {
+        ...final('PENDIENTE', CAUSA_SOS_ACTIVO),
+        intentos: envio.intentos,
+        proximoIntentoEn: proximaRevisionSos(envio.expiraEn),
+      };
     }
     if (!disponible) {
       return final('FALLIDA', 'PUSH_NO_CONFIGURADO');

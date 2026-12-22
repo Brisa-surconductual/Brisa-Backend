@@ -101,7 +101,7 @@ function montar() {
       return Promise.resolve({ creado: true, envio: { ...envio } });
     },
     intentarProtegido: async (actual, ejecutar) => {
-      const r = await ejecutar();
+      const r = await ejecutar(false);
       Object.assign(
         envios.find((e) => e.idEnvio === actual.idEnvio)!,
         r,

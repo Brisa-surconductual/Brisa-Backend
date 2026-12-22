@@ -11,6 +11,7 @@ export interface CambioParametro<T extends TipoParametro = TipoParametro> {
 
 export abstract class ParametrosNotificacionRepository {
   abstract obtener(): Promise<ParametrosNotificacion>;
+  abstract maximoBloqueoSos(): Promise<number>;
 
   /**
    * Lee el valor vigente con la fila bloqueada, pide a `decidir` el nuevo y

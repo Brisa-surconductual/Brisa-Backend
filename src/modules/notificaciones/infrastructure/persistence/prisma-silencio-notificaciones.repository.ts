@@ -17,7 +17,7 @@ export class PrismaSilencioNotificacionesRepository implements SilencioNotificac
       async (tx) => {
         await tx.$queryRaw`SELECT notificaciones.fn_bloquear_silencio(${evento.id_usuario}::uuid)`;
         const [usuario] = await tx.$queryRaw<{ es_estudiante: boolean }[]>`
-        SELECT es_estudiante FROM notificaciones.fn_estado_destinatario_motor(${evento.id_usuario}::uuid)`;
+        SELECT es_estudiante FROM notificaciones.fn_estado_usuario_motor(${evento.id_usuario}::uuid)`;
         if (!usuario) return 'NO_ENCONTRADO';
         if (!usuario.es_estudiante) return 'NO_ESTUDIANTE';
         await tx.$executeRaw`INSERT INTO notificaciones.usuarios_silenciados(id_usuario,id_evento_graduacion,fecha_graduacion)

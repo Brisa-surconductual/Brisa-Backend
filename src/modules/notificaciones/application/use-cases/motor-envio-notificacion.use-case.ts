@@ -4,6 +4,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { EVENTOS_NOTIFICACION } from '../../domain/enums/evento-notificacion.enum';
 import {
   CAUSA_GRADUACION_SIMBOLICA,
+  CAUSA_SOS_ACTIVO,
   CAUSA_OPT_OUT_ACTIVO,
   CAUSA_SIN_MENSAJE_DISPONIBLE,
   CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
@@ -36,6 +37,8 @@ import { EnviarNotificacionPushUseCase } from './enviar-notificacion-push.use-ca
 import { GestionarParametrosNotificacionUseCase } from './gestionar-parametros-notificacion.use-case';
 import { SeleccionarMensajeUseCase } from './seleccionar-mensaje.use-case';
 import { SincronizarHistorialEnvioUseCase } from './sincronizar-historial-envio.use-case';
+import { BloqueoSosService } from '../services/bloqueo-sos.service';
+import { proximaRevisionSos } from '../../domain/policies/bloqueo-sos.policy';
 
 const REEVALUACION_MS = 15_000;
 const DESTINOS_ESTUDIANTE = ['CHAT', 'DIARIO', 'GAMIFICACION'];
@@ -55,6 +58,7 @@ export class MotorEnvioNotificacionUseCase {
     private readonly enviar: EnviarNotificacionPushUseCase,
     private readonly actualizar: ActualizarEstadoNotificacionUseCase,
     private readonly sincronizar: SincronizarHistorialEnvioUseCase,
+    private readonly bloqueoSos: BloqueoSosService,
   ) {}
 
   async execute(entrada: SolicitudMotorEnvio): Promise<ResultadoMotorEnvio> {
@@ -197,8 +201,12 @@ export class MotorEnvioNotificacionUseCase {
       return this.terminar(s, 'NO_ENVIADA', 'USUARIO_INACTIVO');
     if (ahora >= s.expiraEn)
       return this.terminar(s, 'EXPIRADA', causaVigencia(ahora, s.creadoEn));
-    if (estado.sosActivo)
-      return this.motor.aplazar(id, this.revision(s.expiraEn), 'SOS_ACTIVO');
+    if (await this.bloqueoSos.bloqueado(h.idUsuario))
+      return this.motor.aplazar(
+        id,
+        proximaRevisionSos(s.expiraEn),
+        CAUSA_SOS_ACTIVO,
+      );
 
     const parametros = await this.obtenerParametros();
     if (!parametros)
@@ -264,7 +272,9 @@ export class MotorEnvioNotificacionUseCase {
         new Date(
           Math.min(envio.proximoIntentoEn.getTime(), s.expiraEn.getTime()),
         ),
-        CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
+        envio.causa === CAUSA_SOS_ACTIVO
+          ? CAUSA_SOS_ACTIVO
+          : CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
       );
     }
     let texto = h.texto;
@@ -292,8 +302,12 @@ export class MotorEnvioNotificacionUseCase {
       return this.terminar(s, 'CANCELADA', CAUSA_OPT_OUT_ACTIVO);
     if (!vigente?.activo || !vigente.esEstudiante)
       return this.terminar(s, 'NO_ENVIADA', 'USUARIO_INACTIVO');
-    if (vigente.sosActivo)
-      return this.motor.aplazar(id, this.revision(s.expiraEn), 'SOS_ACTIVO');
+    if (await this.bloqueoSos.bloqueado(h.idUsuario))
+      return this.motor.aplazar(
+        id,
+        proximaRevisionSos(s.expiraEn),
+        CAUSA_SOS_ACTIVO,
+      );
     const ttl = Math.floor((s.expiraEn.getTime() - instante.getTime()) / 1000);
     if (ttl <= 0)
       return this.terminar(s, 'EXPIRADA', causaVigencia(instante, s.creadoEn));
@@ -344,6 +358,13 @@ export class MotorEnvioNotificacionUseCase {
   ): Promise<void> {
     await this.sincronizar.execute(resultado);
     if (resultado.estado === 'PENDIENTE' || resultado.estado === 'EN_PROCESO') {
+      if (resultado.causa === CAUSA_SOS_ACTIVO) {
+        return this.motor.aplazar(
+          resultado.idNotificacion,
+          proximaRevisionSos(s.expiraEn),
+          CAUSA_SOS_ACTIVO,
+        );
+      }
       const envio = await this.motor.envio(resultado.idNotificacion);
       const base =
         envio?.proximoIntentoEn.getTime() ?? Date.now() + REEVALUACION_MS;
