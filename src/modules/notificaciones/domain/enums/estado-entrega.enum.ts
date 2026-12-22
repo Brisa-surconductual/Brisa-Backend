@@ -31,5 +31,5 @@ export const TRANSICIONES_ESTADO: Readonly<
   Partial<Record<EstadoEntrega, readonly EstadoEntrega[]>>
 > = {
   GENERADA: ['PENDIENTE', 'NO_ENVIADA', 'CANCELADA'],
-  PENDIENTE: ['ENTREGADA', 'FALLIDA', 'EXPIRADA', 'CANCELADA'],
+  PENDIENTE: ['ENTREGADA', 'FALLIDA', 'EXPIRADA', 'NO_ENVIADA', 'CANCELADA'],
 };

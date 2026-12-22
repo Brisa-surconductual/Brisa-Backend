@@ -8,11 +8,17 @@ import { ActualizarEstadoNotificacionUseCase } from './application/use-cases/act
 import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/registrar-notificacion-historial.use-case';
 import { AvisarNuevoEstudianteUseCase } from './application/use-cases/avisar-nuevo-estudiante.use-case';
 import { SeleccionarMensajeUseCase } from './application/use-cases/seleccionar-mensaje.use-case';
+import { MotorEnvioNotificacionUseCase } from './application/use-cases/motor-envio-notificacion.use-case';
+import { ParametrosNotificacionModule } from './parametros-notificacion.module';
 import { NotificacionesInfrastructureProviders } from './infrastructure/notificaciones.providers';
 import { NotificacionesPresentationProviders } from './presentation/notificaciones.providers';
 
 @Module({
-  imports: [PrismaModule, forwardRef(() => UsuariosModule)],
+  imports: [
+    PrismaModule,
+    forwardRef(() => UsuariosModule),
+    ParametrosNotificacionModule,
+  ],
   controllers: [...NotificacionesPresentationProviders],
   providers: [
     RolesGuard,
@@ -26,6 +32,7 @@ import { NotificacionesPresentationProviders } from './presentation/notificacion
     ActualizarEstadoNotificacionUseCase,
     AvisarNuevoEstudianteUseCase,
     SeleccionarMensajeUseCase,
+    MotorEnvioNotificacionUseCase,
   ],
 })
 export class NotificacionesModule {}

@@ -41,7 +41,12 @@ export function validarNuevaNotificacion(n: NuevaNotificacionHistorial): void {
   if ((definicion.destinatario === 'EQUIPO_PSICOLOGIA') !== esEquipo)
     throw new HistorialDatosInvalidosException('ROL_NO_CORRESPONDE_AL_EVENTO');
 
-  if (n.texto.trim() === '')
+  const sinSeleccion =
+    n.texto === '' &&
+    n.idMensaje === null &&
+    !esEquipo &&
+    (n.estadoEntrega === 'PENDIENTE' || n.estadoEntrega === 'NO_ENVIADA');
+  if (n.texto.trim() === '' && !sinSeleccion)
     throw new HistorialDatosInvalidosException('TEXTO_VACIO');
   const idEvento = n.idEvento.trim();
   if (idEvento === '' || idEvento.length > LONGITUD_MAXIMA_ID_EVENTO)

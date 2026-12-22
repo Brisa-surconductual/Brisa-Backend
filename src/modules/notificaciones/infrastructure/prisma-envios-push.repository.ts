@@ -13,7 +13,7 @@ import {
   type NuevoEnvioPush,
 } from '../domain/repositories/envios-push.repository';
 
-interface FilaEnvio {
+export interface FilaEnvio {
   id_envio: string;
   id_notificacion: string;
   id_usuario: string;
@@ -27,13 +27,13 @@ interface FilaEnvio {
   entregado_en: Date | null;
 }
 
-const COLUMNAS = `id_envio, id_notificacion, id_usuario, payload, urgencia, topic,
+export const COLUMNAS_ENVIO = `id_envio, id_notificacion, id_usuario, payload, urgencia, topic,
   expira_en, estado::text AS estado, intentos, causa, entregado_en`;
 
 /** Minutos tras los que un EN_PROCESO sin resultado se considera abandonado. */
 const MINUTOS_EN_PROCESO_ABANDONADO = 5;
 
-function aEnvio(f: FilaEnvio): EnvioPush {
+export function aEnvio(f: FilaEnvio): EnvioPush {
   return {
     idEnvio: f.id_envio,
     idNotificacion: f.id_notificacion,
@@ -64,7 +64,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
                now() + make_interval(secs => $6::double precision),
                'EN_PROCESO')
        ON CONFLICT (id_notificacion) DO NOTHING
-       RETURNING ${COLUMNAS}`,
+       RETURNING ${COLUMNAS_ENVIO}`,
       e.idNotificacion,
       e.idUsuario,
       payload,
@@ -76,7 +76,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       return { creado: true, envio: aEnvio(insertadas[0]) };
 
     const existentes = await this.prisma.$queryRawUnsafe<FilaEnvio[]>(
-      `SELECT ${COLUMNAS} FROM notificaciones.envios_push WHERE id_notificacion = $1::uuid`,
+      `SELECT ${COLUMNAS_ENVIO} FROM notificaciones.envios_push WHERE id_notificacion = $1::uuid`,
       e.idNotificacion,
     );
     return { creado: false, envio: aEnvio(existentes[0]) };
@@ -103,6 +103,11 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       UPDATE notificaciones.envios_push
       SET estado = 'EXPIRADA', causa = 'TTL_EXPIRADO_EN_REINTENTO'
       WHERE estado = 'PENDIENTE' AND expira_en <= now()
+        AND NOT EXISTS (
+          SELECT 1 FROM notificaciones.motor_envios m
+          JOIN notificaciones.historial h USING (id_notificacion)
+          WHERE m.id_notificacion=envios_push.id_notificacion AND h.estado_entrega='PENDIENTE'
+        )
     `;
   }
 
@@ -111,13 +116,14 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       `UPDATE notificaciones.envios_push SET estado = 'EN_PROCESO', proximo_intento_en = now()
        WHERE id_envio IN (
          SELECT id_envio FROM notificaciones.envios_push
-         WHERE (estado = 'PENDIENTE' AND proximo_intento_en <= now())
+         WHERE NOT EXISTS (SELECT 1 FROM notificaciones.motor_envios m WHERE m.id_notificacion=envios_push.id_notificacion)
+           AND ((estado = 'PENDIENTE' AND proximo_intento_en <= now())
             OR (estado = 'EN_PROCESO'
-                AND proximo_intento_en <= now() - make_interval(mins => $2::int))
+                AND proximo_intento_en <= now() - make_interval(mins => $2::int)))
          ORDER BY proximo_intento_en
          LIMIT $1::int
          FOR UPDATE SKIP LOCKED)
-       RETURNING ${COLUMNAS}`,
+       RETURNING ${COLUMNAS_ENVIO}`,
       limite,
       MINUTOS_EN_PROCESO_ABANDONADO,
     );
