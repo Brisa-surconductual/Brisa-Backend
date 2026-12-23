@@ -19,6 +19,7 @@ import {
 import { estadoErrorHttp } from '../../src/shared/presentation/filters/estado-error-http';
 import { serializarExcepcionAdministrativo } from '../../src/modules/administrativo/presentation/filters/contrato-excepciones';
 import { serializarExcepcionChat } from '../../src/modules/chat/presentation/filters/contrato-excepciones';
+import { serializarExcepcionGamificacion } from '../../src/modules/gamificacion/presentation/filters/contrato-excepciones';
 import { serializarExcepcionCronograma } from '../../src/modules/cronograma/presentation/filters/contrato-excepciones';
 import { serializarExcepcionUsuarios } from '../../src/modules/usuarios/presentation/filters/contrato-excepciones';
 
@@ -26,6 +27,7 @@ const contratos = [
   serializarExcepcionAdministrativo,
   serializarExcepcionChat,
   serializarExcepcionCronograma,
+  serializarExcepcionGamificacion,
   serializarExcepcionUsuarios,
 ];
 

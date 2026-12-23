@@ -5,7 +5,10 @@
  * Los valores son los de los enumerados de la base de datos; aquí solo se
  * declaran los que usa hoy el backend.
  */
-export type AccionAuditoriaAdministrativa = 'CONSULTA_PARTICIPANTE';
+export type AccionAuditoriaAdministrativa =
+  'CONSULTA_PARTICIPANTE' | 'INTENTO_ACCESO_NO_AUTORIZADO';
+
+export type SeveridadAuditoriaAdministrativa = 'BAJA' | 'MEDIA' | 'ALTA';
 
 export type EstadoAccionAuditoria = 'EXITOSA' | 'FALLIDA' | 'DENEGADA';
 
@@ -35,6 +38,8 @@ export interface EventoAuditoriaAdministrativa {
   idRecurso: string | null;
   idParticipante: string | null;
   estado: EstadoAccionAuditoria;
+  /** Por defecto `BAJA`, el valor de la función de la base de datos. */
+  severidad?: SeveridadAuditoriaAdministrativa;
   detalle: DetalleAuditoria;
 }
 
