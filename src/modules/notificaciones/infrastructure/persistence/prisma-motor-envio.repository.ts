@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../prisma/prisma.service';
+import { resumenCupoEn } from './cupo-motor';
 import type { NuevaNotificacionHistorial } from '../../domain/entities/notificacion-historial.entity';
 import type { TipoMensaje } from '../../domain/mensajes.types';
 import type {
@@ -145,22 +146,15 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
     desde: Date,
     hasta: Date,
     excluir: string,
+    limite: number,
   ): Promise<ResumenCupoMotor> {
-    const [f] = await this.prisma.$queryRaw<
-      { cantidad: number; ultima: Date | null }[]
-    >`
-      WITH estados AS (
-        SELECT h.id_notificacion,h.estado_entrega,m.reservado_en,e.estado AS estado_push,
-          CASE WHEN h.estado_entrega='ENTREGADA' THEN h.entregado_en WHEN e.estado='ENTREGADA' THEN e.entregado_en END AS entrega
-        FROM notificaciones.historial h LEFT JOIN notificaciones.motor_envios m USING(id_notificacion)
-        LEFT JOIN notificaciones.envios_push e USING(id_notificacion)
-        WHERE h.id_usuario=${idUsuario}::uuid AND h.rol_destinatario='ESTUDIANTE'
-      ) SELECT (count(*) FILTER(WHERE entrega >= ${desde}::timestamptz AND entrega < ${hasta}::timestamptz)
-        + count(*) FILTER(WHERE id_notificacion<>${excluir}::uuid AND estado_entrega='PENDIENTE'
-          AND (estado_push IS NULL OR estado_push IN ('PENDIENTE','EN_PROCESO'))
-          AND reservado_en>=${desde}::timestamptz AND reservado_en<${hasta}::timestamptz))::int AS cantidad,
-        MAX(entrega) AS ultima FROM estados`;
-    return { cantidad: f.cantidad, ultimaEntrega: f.ultima };
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${idUsuario}::uuid)`;
+        return resumenCupoEn(tx, idUsuario, desde, hasta, excluir, limite);
+      },
+      { timeout: 30000, maxWait: 15000 },
+    );
   }
 
   async seleccionar(
@@ -204,7 +198,10 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
 
   async reclamarEnvio(id: string): Promise<EnvioMotor | null> {
     const [fila] = await this.prisma.$queryRawUnsafe<FilaEnvioMotor[]>(
-      `UPDATE notificaciones.envios_push SET estado='EN_PROCESO',proximo_intento_en=now()
+      `UPDATE notificaciones.envios_push SET estado=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'FALLIDA'::notificaciones.estado_envio_push_enum ELSE 'EN_PROCESO'::notificaciones.estado_envio_push_enum END,
+       causa=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'SERVICIO_PUSH_NO_DISPONIBLE' ELSE causa END,
+       ultimo_error=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'RESULTADO_ENTREGA_INCIERTO' ELSE ultimo_error END,
+       proximo_intento_en=now()
       WHERE id_notificacion=$1::uuid AND ((estado='PENDIENTE' AND proximo_intento_en<=now()) OR
         (estado='EN_PROCESO' AND proximo_intento_en<=now()-interval '5 minutes')) RETURNING ${COLUMNAS_ENVIO},proximo_intento_en`,
       id,
