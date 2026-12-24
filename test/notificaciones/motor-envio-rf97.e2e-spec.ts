@@ -1,3 +1,5 @@
+import { SuscripcionesPushRepository } from '../../src/modules/notificaciones/domain/repositories/suscripciones-push.repository';
+import { EnviosPushRepository } from '../../src/modules/notificaciones/domain/repositories/envios-push.repository';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
@@ -543,6 +545,253 @@ conBd(
         }),
       ).resolves.toMatchObject({ estado: 'ENTREGADA' });
       expect(mensajes).toHaveLength(1);
+    });
+    it('Regresión: RF-96 protege si la preferencia cambia durante la preparación de la entrega', async () => {
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      const preferencia = modulo.get(
+        ActualizarPreferenciaNotificacionesUseCase,
+      );
+      const pausa = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          await preferencia.execute(usuario, false);
+          return dispositivos;
+        });
+      try {
+        const r = await motor.execute(evento());
+        expect(r.estado_entrega).toBe('CANCELADA');
+        expect(mensajes).toHaveLength(0);
+      } finally {
+        pausa.mockRestore();
+      }
+    });
+
+    it('Regresión: RF-89 protege si la franja se deshabilita durante la preparación de la entrega', async () => {
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      const pausa = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          await franjaCerrada();
+          return dispositivos;
+        });
+      try {
+        const r = await motor.execute(evento());
+        expect(mensajes).toHaveLength(0);
+      } finally {
+        pausa.mockRestore();
+      }
+    });
+
+    it('Regresión: RF-90 evita entregar un mensaje desactivado antes de un reintento técnico', async () => {
+      respuesta = { tipo: 'TRANSITORIO', detalle: 'HTTP_503' };
+      const e = evento();
+      const inicial = await motor.execute(e);
+      expect(inicial.estado_entrega).toBe('PENDIENTE');
+      const anterior = await historial(inicial.id_notificacion);
+      expect(anterior.id_mensaje).not.toBeNull();
+      await db.query(
+        "UPDATE notificaciones.mensajes_notificacion SET estado='INACTIVO' WHERE id_mensaje=$1",
+        [anterior.id_mensaje],
+      );
+      try {
+        respuesta = { tipo: 'ACEPTADA' };
+        await lista(inicial.id_notificacion);
+        const final = await motor.execute(e);
+        const ultimo = await historial(final.id_notificacion);
+        expect(final.estado_entrega).toBe('NO_ENVIADA');
+        expect(ultimo.id_mensaje).toBe(anterior.id_mensaje);
+        expect(mensajes).toHaveLength(1);
+      } finally {
+        await db.query(
+          "UPDATE notificaciones.mensajes_notificacion SET estado='ACTIVO' WHERE id_mensaje=$1",
+          [anterior.id_mensaje],
+        );
+      }
+    });
+
+    it('Regresión: RF-88 conserva intervalo si un trabajador queda suspendido hasta perder su reserva', async () => {
+      await parametro('LIMITE_DIARIO', { dias_habiles: 2, fines_semana: 2 });
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      let liberar!: () => void;
+      let listo!: () => void;
+      const espera = new Promise<void>((r) => {
+        liberar = r;
+      });
+      const preparado = new Promise<void>((r) => {
+        listo = r;
+      });
+      const pausa = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          listo();
+          await espera;
+          return dispositivos;
+        });
+      const primero = motor.execute(evento());
+
+      try {
+        await preparado;
+        // Emula la caída/suspensión de cinco minutos de un worker antes del envío.
+        await db.query(
+          "UPDATE notificaciones.motor_reclamos SET hasta=now()-interval '1 second' WHERE id_usuario=$1",
+          [usuario],
+        );
+        await motor.execute(
+          evento({
+            tipo_mensaje: 'PREVENCION_RECAIDA',
+            evento: 'CRAVING_ELEVADO',
+          }),
+        );
+      } finally {
+        liberar();
+        pausa.mockRestore();
+      }
+      await primero;
+      expect(mensajes.length).toBeLessThanOrEqual(1);
+    });
+
+    it('Regresión: RF-97 no duplica una entrega aceptada si falla la escritura del resultado', async () => {
+      const e = evento();
+      await db.query(
+        `CREATE FUNCTION notificaciones.fn_auditoria_fallo_entrega() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'Fallo simulado al persistir el resultado'; END $`,
+      );
+      await db.query(
+        `CREATE TRIGGER tr_auditoria_fallo_entrega BEFORE UPDATE ON notificaciones.envios_push FOR EACH ROW WHEN (NEW.id_usuario='${usuario}'::uuid AND NEW.estado='ENTREGADA') EXECUTE FUNCTION notificaciones.fn_auditoria_fallo_entrega()`,
+      );
+      let id: string;
+      try {
+        const r = await motor.execute(e);
+        id = r.id_notificacion;
+        expect(r.estado_entrega).toBe('PENDIENTE');
+        expect(mensajes).toHaveLength(1);
+      } finally {
+        await db.query(
+          'DROP TRIGGER tr_auditoria_fallo_entrega ON notificaciones.envios_push',
+        );
+        await db.query(
+          'DROP FUNCTION notificaciones.fn_auditoria_fallo_entrega()',
+        );
+      }
+      await db.query(
+        "UPDATE notificaciones.envios_push SET proximo_intento_en=now()-interval '6 minutes' WHERE id_notificacion=$1",
+        [id!],
+      );
+      await lista(id!);
+      const final = await motor.execute(e);
+      expect(final.estado_entrega).toBe('FALLIDA');
+      expect(mensajes).toHaveLength(1);
+    });
+
+    it('Regresión: RF-97 conserva la expiración absoluta si la creación técnica se retrasa', async () => {
+      const repositorio = modulo.get(EnviosPushRepository);
+      const crear = repositorio.crear.bind(
+        repositorio,
+      ) as EnviosPushRepository['crear'];
+      const expira = Date.now() + 15000;
+      const origen = new Date(expira - 6 * 3600000);
+      let invocado = false;
+      const demora = jest
+        .spyOn(repositorio, 'crear')
+        .mockImplementationOnce(async (datos) => {
+          invocado = true;
+          await new Promise<void>((resolve) =>
+            setTimeout(resolve, Math.max(0, expira - Date.now()) + 1000),
+          );
+          return crear(datos);
+        });
+      try {
+        const r = await motor.execute(
+          evento({ ocurrido_en: origen.toISOString() }),
+        );
+        expect(invocado).toBe(true);
+        expect(r.estado_entrega).toBe('EXPIRADA');
+        expect(mensajes).toHaveLength(0);
+      } finally {
+        demora.mockRestore();
+      }
+    });
+
+    it('Regresión: RF-87 respeta un nuevo límite diario antes de enviar', async () => {
+      await parametro('LIMITE_DIARIO', { dias_habiles: 2, fines_semana: 2 });
+      respuesta = { tipo: 'TRANSITORIO', detalle: 'HTTP_503' };
+      const pendiente = await motor.execute(evento());
+      expect(pendiente.estado_entrega).toBe('PENDIENTE');
+      respuesta = { tipo: 'ACEPTADA' };
+      const suscripciones = modulo.get(SuscripcionesPushRepository);
+      const dispositivos = await suscripciones.listarDeUsuario(usuario);
+      const pausa = jest
+        .spyOn(suscripciones, 'listarDeUsuario')
+        .mockImplementationOnce(async () => {
+          await parametro('LIMITE_DIARIO', {
+            dias_habiles: 1,
+            fines_semana: 1,
+          });
+          return dispositivos;
+        });
+      try {
+        const segundo = await motor.execute(
+          evento({
+            tipo_mensaje: 'PREVENCION_RECAIDA',
+            evento: 'CRAVING_ELEVADO',
+          }),
+        );
+        expect(segundo.estado_entrega).toBe('ENTREGADA');
+        const dia = diaColombia(new Date());
+        expect(
+          await repo.resumenCupo(usuario, dia.inicio, dia.fin, randomUUID(), 1),
+        ).toMatchObject({ cantidad: 1 });
+      } finally {
+        pausa.mockRestore();
+      }
+    });
+
+    it('Regresión: RF-87 y RF-97 permiten la entrega prioritaria al reducir el cupo de una cola pendiente', async () => {
+      await parametro('LIMITE_DIARIO', { dias_habiles: 2, fines_semana: 2 });
+      respuesta = { tipo: 'TRANSITORIO', detalle: 'HTTP_503' };
+      const bajaEvento = evento();
+      const altaEvento = evento({
+        tipo_mensaje: 'PREVENCION_RECAIDA',
+        evento: 'CRAVING_ELEVADO',
+      });
+      const baja = await motor.execute(bajaEvento);
+      const alta = await motor.execute(altaEvento);
+      expect(baja.estado_entrega).toBe('PENDIENTE');
+      expect(alta.estado_entrega).toBe('PENDIENTE');
+      expect(mensajes).toHaveLength(2);
+      await parametro('LIMITE_DIARIO', { dias_habiles: 1, fines_semana: 1 });
+      respuesta = { tipo: 'ACEPTADA' };
+      await lista(baja.id_notificacion);
+      await lista(alta.id_notificacion);
+      await motor.execute(altaEvento);
+      await motor.execute(bajaEvento);
+      const bajaFinal = await historial(baja.id_notificacion);
+      const altaFinal = await historial(alta.id_notificacion);
+      expect(altaFinal.estado_entrega).toBe('ENTREGADA');
+      expect(mensajes).toHaveLength(3);
+    });
+    it('RF-97: mantiene en cola los errores transitorios durante la vigencia del mensaje', async () => {
+      const e = evento({
+        tipo_mensaje: 'PREVENCION_RECAIDA',
+        evento: 'CRAVING_ELEVADO',
+      });
+      respuesta = { tipo: 'TRANSITORIO', detalle: 'HTTP_503' };
+      const inicial = await motor.execute(e);
+      expect(inicial.estado_entrega).toBe('PENDIENTE');
+      for (let i = 0; i < 4; i++) {
+        await lista(inicial.id_notificacion);
+        expect(await motor.execute(e)).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+        });
+      }
+      respuesta = { tipo: 'ACEPTADA' };
+      await lista(inicial.id_notificacion);
+      expect(await motor.execute(e)).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+      });
+      expect(mensajes).toHaveLength(6);
     });
   },
 );

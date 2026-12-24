@@ -32,6 +32,7 @@ export abstract class MotorEnvioRepository {
     desde: Date,
     hasta: Date,
     excluir: string,
+    limite: number,
   ): Promise<ResumenCupoMotor>;
   abstract seleccionar(
     idNotificacion: string,
