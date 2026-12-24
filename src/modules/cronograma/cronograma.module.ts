@@ -22,6 +22,8 @@ import { GuiasDiarioPort } from './application/ports/guias-diario.port';
 import { PrismaGuiasDiarioAdapter } from './infrastructure/persistence/prisma-guias-diario.adapter';
 import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
 
+import { UnidadesConHistoriaPort } from './application/ports/unidades-con-historia.port';
+
 @Module({
   imports: [PrismaModule, UsuariosModule],
 
@@ -59,6 +61,7 @@ import { S3_CLIENT } from './infrastructure/storage/s3-client.provider';
     CronogramaUbicacionPort,
     UnidadVigenteDiarioPort,
     GuiasDiarioPort,
+    UnidadesConHistoriaPort,
   ],
 })
 export class CronogramaModule {}
