@@ -28,8 +28,13 @@ export abstract class PrismaDelEstudianteRepository {
     if (typeof idUsuario !== 'string' || !UUID.test(idUsuario)) {
       throw new Error('Consulta de M-06 sin un id_usuario válido.');
     }
+    return this.degradable(() => consulta({ id_usuario: idUsuario }));
+  }
+
+  /** Consultas de M-06 que no son de un estudiante: solo el modo degradado. */
+  protected async degradable<T>(consulta: () => Promise<T>): Promise<T> {
     try {
-      return await consulta({ id_usuario: idUsuario });
+      return await consulta();
     } catch (error: unknown) {
       if (error instanceof ExcepcionDominio) throw error;
       // Sin el mensaje: el de Prisma puede incluir datos del estudiante.
