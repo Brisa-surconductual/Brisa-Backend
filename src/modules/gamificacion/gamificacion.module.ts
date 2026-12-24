@@ -3,6 +3,8 @@ import { PrismaModule } from '../../../prisma/prisma.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
 import { UsuariosModule } from '../usuarios/usuarios.module';
 import { GamificacionApplicationProviders } from './application/gamificacion.providers';
+import { RegistroNarrativoPort } from './application/ports/registro-narrativo.port';
+import { ConsultaBitacoraNarrativaPort } from './application/ports/consulta-bitacora-narrativa.port';
 import { GamificacionInfrastructureProviders } from './infrastructure/gamificacion.providers';
 import {
   GamificacionGuardProviders,
@@ -19,5 +21,6 @@ import {
     ...GamificacionGuardProviders,
     RolesGuard,
   ],
+  exports: [RegistroNarrativoPort, ConsultaBitacoraNarrativaPort],
 })
 export class GamificacionModule {}

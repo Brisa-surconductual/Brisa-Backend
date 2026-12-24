@@ -1,4 +1,8 @@
 import type { Provider, Type } from '@nestjs/common';
+import {
+  HistorialBrisaController,
+  HistorialNarrativoController,
+} from './controllers/seguimiento-individual/historial-narrativo.controller';
 import { RolesGuard } from '../../../shared/presentation/guards/role-guard';
 import { ConfiguracionAccesoIndividualController } from './controllers/acceso-individual/configuracion-acceso-individual.controller';
 import { DiarioAdministrativoController } from './controllers/diario-administrativo.controller';
@@ -46,6 +50,8 @@ export const AdministrativoPresentationControllers: Type[] = [
   ConfiguracionAccesoIndividualController,
   SeguimientoIndividualController,
   ProgresionNarrativaController,
+  HistorialNarrativoController,
+  HistorialBrisaController,
   InteraccionNotificacionesController,
   ExportacionIndividualController,
   VistaConductualController,
