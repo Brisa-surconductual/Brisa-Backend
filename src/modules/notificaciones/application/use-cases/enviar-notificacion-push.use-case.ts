@@ -67,11 +67,11 @@ export class EnviarNotificacionPushUseCase {
     // Invocación repetida: se devuelve el estado actual sin enviar otra vez.
     if (!creado) return aResultado(envio);
 
-    return aResultado(await this.intentar(envio));
+    return aResultado(await this.intentar(envio, solicitud.tokenMotor));
   }
 
   /** Ejecuta un intento de un envío ya reclamado (EN_PROCESO) y guarda el resultado. */
-  async intentar(envio: EnvioPush): Promise<EnvioPush> {
+  async intentar(envio: EnvioPush, tokenMotor?: string): Promise<EnvioPush> {
     if (envio.estado !== 'EN_PROCESO') return envio;
     const vigente = envio.expiraEn.getTime() - Date.now() >= 1000;
     const apagada =
@@ -82,16 +82,18 @@ export class EnviarNotificacionPushUseCase {
       ? await this.suscripciones.listarDeUsuario(envio.idUsuario)
       : [];
     const expiradas: string[] = [];
-    // RF-171: el repositorio vuelve a consultar el silencio con exclusión respecto
-    // a la marca de M06 y persiste el resultado antes de liberar el bloqueo.
-    const resultadoIntento = await this.envios.intentarProtegido(envio, () =>
-      this.ejecutarIntento(
-        envio,
-        apagada,
-        disponible,
-        suscripciones,
-        expiradas,
-      ),
+    const resultadoIntento = await this.envios.intentarProtegido(
+      envio,
+      (gestionado) =>
+        this.ejecutarIntento(
+          envio,
+          apagada,
+          disponible,
+          suscripciones,
+          expiradas,
+          gestionado,
+        ),
+      tokenMotor,
     );
     await Promise.all(
       expiradas.map((endpoint) =>
@@ -113,6 +115,7 @@ export class EnviarNotificacionPushUseCase {
     disponible: boolean,
     suscripciones: SuscripcionPush[],
     expiradas: string[],
+    gestionado: boolean,
   ): Promise<ResultadoIntentoEnvio> {
     const intentos = envio.intentos + 1;
     const segundosRestantes = Math.floor(
@@ -180,6 +183,24 @@ export class EnviarNotificacionPushUseCase {
         r.tipo === 'TRANSITORIO',
     );
     if (transitorio) {
+      if (gestionado) {
+        const base = this.configuracion.reintentos().retardoBaseSegundos;
+        // RF-97: la vigencia individual, no un límite técnico de cuatro intentos, gobierna la cola.
+        const retardo = Math.min(
+          Math.max(base, 900),
+          base * 2 ** Math.min(intentos - 1, 20),
+        );
+        return {
+          estado: 'PENDIENTE',
+          intentos,
+          causa: null,
+          ultimoError: transitorio.detalle.slice(0, 500),
+          entregadoEn: null,
+          proximoIntentoEn: new Date(
+            Math.min(envio.expiraEn.getTime(), Date.now() + retardo * 1000),
+          ),
+        };
+      }
       const decision = decidirReintento(
         intentos,
         segundosRestantes,

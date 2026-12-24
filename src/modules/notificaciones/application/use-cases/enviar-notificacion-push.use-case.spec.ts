@@ -45,9 +45,9 @@ function crearCaso(
     guardarResultado: jest.fn().mockResolvedValue(undefined),
     intentarProtegido: async (
       e: EnvioPush,
-      ejecutar: () => Promise<ResultadoIntentoEnvio>,
+      ejecutar: (sosActivo: boolean) => Promise<ResultadoIntentoEnvio>,
     ) => {
-      const resultado = await ejecutar();
+      const resultado = await ejecutar(false);
       await envios.guardarResultado(e.idEnvio, resultado);
       return resultado;
     },

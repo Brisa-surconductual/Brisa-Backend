@@ -224,6 +224,7 @@ export class MotorEnvioNotificacionUseCase {
       dia.inicio,
       dia.fin,
       id,
+      limiteDia(ahora, parametros),
     );
     if (cupo.cantidad >= limiteDia(ahora, parametros)) {
       if (!envio && !s.reservadoEn)
@@ -321,7 +322,7 @@ export class MotorEnvioNotificacionUseCase {
           this.revision(s.expiraEn),
           CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
         );
-      const resultado = await this.enviar.intentar(reclamado);
+      const resultado = await this.enviar.intentar(reclamado, token);
       await this.procesarResultado(s, resultado);
     } else {
       const resultado = await this.enviar.execute({
@@ -329,6 +330,7 @@ export class MotorEnvioNotificacionUseCase {
         idUsuario: h.idUsuario,
         payload: { cuerpo: texto, destino: h.destino ?? undefined },
         ttlSegundos: ttl,
+        tokenMotor: token,
         urgencia: h.tipoMensaje === 'PREVENCION_RECAIDA' ? 'high' : 'normal',
       });
       await this.procesarResultado(s, resultado);
@@ -344,6 +346,21 @@ export class MotorEnvioNotificacionUseCase {
   ): Promise<void> {
     await this.sincronizar.execute(resultado);
     if (resultado.estado === 'PENDIENTE' || resultado.estado === 'EN_PROCESO') {
+      if (
+        resultado.causa &&
+        [
+          'LIMITE_DIARIO',
+          'INTERVALO_MINIMO',
+          'FRANJA_HORARIA',
+          'SOS_ACTIVO',
+        ].includes(resultado.causa)
+      ) {
+        return this.motor.aplazar(
+          resultado.idNotificacion,
+          this.revision(s.expiraEn),
+          resultado.causa,
+        );
+      }
       const envio = await this.motor.envio(resultado.idNotificacion);
       const base =
         envio?.proximoIntentoEn.getTime() ?? Date.now() + REEVALUACION_MS;
