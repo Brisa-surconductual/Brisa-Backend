@@ -15,6 +15,7 @@ export type ConsultaIndividual =
   | 'PERFIL_SEGUIMIENTO'
   | 'HISTORIAL_ALERTAS'
   | 'PROGRESION_NARRATIVA'
+  | 'HISTORIAL_NARRATIVO'
   | 'INTERACCION_NOTIFICACIONES';
 
 /** Cambio efectivo de una configuración global (RF-136, RF-137). */

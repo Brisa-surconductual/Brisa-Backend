@@ -19,6 +19,7 @@ import {
   AdministrativoPresentationControllers,
   AdministrativoPresentationProviders,
 } from './presentation/administrativo.providers';
+import { GamificacionModule } from '../gamificacion/gamificacion.module';
 import { PermisoIndividualGuard } from './presentation/guards/permiso-individual.guard';
 import { AuditoriaGeneralInterceptor } from './presentation/interceptors/auditoria-general.interceptor';
 import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/solo-lectura-participantes.middleware';
@@ -31,6 +32,7 @@ import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/so
     SeguimientoModule,
     BancoMensajesModule,
     ParametrosNotificacionModule,
+    GamificacionModule,
   ],
   controllers: [...AdministrativoPresentationControllers],
   providers: [
