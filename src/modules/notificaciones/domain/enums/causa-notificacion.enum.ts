@@ -6,3 +6,5 @@ export const CAUSA_TTL_SUPERADO = 'TTL_SUPERADO';
 export const CAUSA_SERVICIO_PUSH_NO_DISPONIBLE = 'SERVICIO_PUSH_NO_DISPONIBLE';
 /** El banco carece de mensajes elegibles para el tipo y momento (RF-90). */
 export const CAUSA_SIN_MENSAJE_DISPONIBLE = 'SIN_MENSAJE_DISPONIBLE';
+/** RF-171: silencio definitivo por graduación simbólica. */
+export const CAUSA_GRADUACION_SIMBOLICA = 'GRADUACION_SIMBOLICA';
