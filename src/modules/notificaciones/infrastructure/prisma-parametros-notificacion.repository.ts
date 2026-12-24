@@ -1,10 +1,22 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import type {
   ParametrosNotificacion,
   TipoParametro,
 } from '../domain/parametros.types';
 import { ParametrosNotificacionRepository } from '../domain/repositories/parametros-notificacion.repository';
+import { maximoBloqueoSos } from '../domain/policies/bloqueo-sos.policy';
+
+export async function leerMaximoBloqueoSos(
+  lector: Pick<Prisma.TransactionClient, '$queryRaw'>,
+): Promise<number> {
+  const [fila] = await lector.$queryRaw<{ minutos: unknown }[]>`
+    SELECT valor->'minutos' AS minutos FROM notificaciones.parametros_notificacion WHERE tipo='BLOQUEO_SOS_MAXIMO'`;
+  if (!fila)
+    throw new Error('La configuración de bloqueo SOS está incompleta.');
+  return maximoBloqueoSos(fila.minutos);
+}
 
 @Injectable()
 export class PrismaParametrosNotificacionRepository implements ParametrosNotificacionRepository {
@@ -13,13 +25,18 @@ export class PrismaParametrosNotificacionRepository implements ParametrosNotific
   async obtener(): Promise<ParametrosNotificacion> {
     const filas = await this.prisma.$queryRaw<
       { tipo: TipoParametro; valor: unknown }[]
-    >`SELECT tipo, valor FROM notificaciones.parametros_notificacion`;
+    >`SELECT tipo, valor FROM notificaciones.parametros_notificacion
+        WHERE tipo IN ('LIMITE_DIARIO','INTERVALO_MINIMO','FRANJAS_HORARIAS')`;
     // La migración siembra las tres filas; sin ellas no se asume nada.
     if (filas.length !== 3)
       throw new Error('La configuración de notificaciones está incompleta.');
     return Object.fromEntries(
       filas.map((f) => [f.tipo, f.valor]),
     ) as ParametrosNotificacion;
+  }
+
+  maximoBloqueoSos(): Promise<number> {
+    return leerMaximoBloqueoSos(this.prisma);
   }
 
   async actualizar<T extends TipoParametro>(
