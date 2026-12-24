@@ -109,6 +109,7 @@ describe('ConsultarInformacionTemporalUsuarioUseCase (RF-23)', () => {
       new Date('2026-01-08T00:00:00.000Z'),
       new Date('2026-01-15T00:00:00.000Z'),
       EstadoContenido.ACTIVO,
+      true,
     );
   }
 });
