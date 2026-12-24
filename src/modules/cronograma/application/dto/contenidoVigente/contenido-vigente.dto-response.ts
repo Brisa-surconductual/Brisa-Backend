@@ -14,6 +14,7 @@ export class ContenidoVigenteDtoResponse {
   fecha_inicio_disponibilidad!: Date;
   fecha_fin_disponibilidad!: Date;
   estado_disponibilidad!: EstadoContenido;
+  tiene_historia!: boolean;
 
   static crear(
     contenido: ContenidoVigenteUsuario,
@@ -30,6 +31,7 @@ export class ContenidoVigenteDtoResponse {
       fecha_inicio_disponibilidad: contenido.fechaInicioDisponibilidad,
       fecha_fin_disponibilidad: contenido.fechaFinDisponibilidad,
       estado_disponibilidad: contenido.estadoDisponibilidad,
+      tiene_historia: contenido.tieneHistoria,
     };
   }
 }

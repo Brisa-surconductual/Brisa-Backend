@@ -549,6 +549,7 @@ describe('Contenido vigente - sesiones PWA de estudiante y administrativo (e2e)'
       new Date('2026-10-01T00:00:00.000Z'),
       new Date('2026-10-15T00:00:00.000Z'),
       EstadoContenido.ACTIVO,
+      true,
     );
   }
 

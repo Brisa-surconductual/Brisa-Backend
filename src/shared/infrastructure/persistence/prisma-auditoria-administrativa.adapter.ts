@@ -11,8 +11,8 @@ import {
  * tablas ni escribe directamente en la bitácora; la inmutabilidad la garantizan
  * los triggers trg_bitacora_inmutable y trg_bitacora_no_truncate.
  *
- * La severidad no se envía: RF-123 no la define para estas consultas y se
- * aplica el valor por defecto de la función.
+ * Sin severidad explícita se usa `BAJA`, el valor por defecto de la función
+ * (RF-123 no la define para las consultas).
  */
 @Injectable()
 export class PrismaAuditoriaAdministrativaAdapter extends AuditoriaAdministrativaPort {
@@ -31,6 +31,7 @@ export class PrismaAuditoriaAdministrativaAdapter extends AuditoriaAdministrativ
         p_id_participante => ${evento.idParticipante}::uuid,
         p_ip => ${evento.actor.direccionIp}::varchar,
         p_estado => ${evento.estado}::administrativo.estado_accion_enum,
+        p_severidad => ${evento.severidad ?? 'BAJA'}::administrativo.severidad_auditoria_enum,
         p_detalle => ${JSON.stringify(evento.detalle)}::jsonb,
         p_diferido => false
       )::text AS id_auditoria`;

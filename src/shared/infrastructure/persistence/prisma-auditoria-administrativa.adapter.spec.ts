@@ -40,8 +40,9 @@ describe('PrismaAuditoriaAdministrativaAdapter (RF-123)', () => {
     expect(sql).toContain('p_accion => ?::administrativo.accion_admin_enum');
     expect(sql).toContain('p_estado => ?::administrativo.estado_accion_enum');
     expect(sql).toContain('p_diferido => false');
-    // Severidad: la de la función (RF-123 no la define).
-    expect(sql).not.toContain('p_severidad');
+    expect(sql).toContain(
+      'p_severidad => ?::administrativo.severidad_auditoria_enum',
+    );
     expect(llamada.slice(1)).toEqual([
       evento.actor.idUsuario,
       evento.actor.idSesionAutenticacion,
@@ -51,8 +52,16 @@ describe('PrismaAuditoriaAdministrativaAdapter (RF-123)', () => {
       evento.idParticipante,
       '203.0.113.7',
       'EXITOSA',
+      // Sin severidad en el evento: la de la función (RF-123 no la define).
+      'BAJA',
       '{"operacion":"CONSULTAR_TRAZABILIDAD_SESION"}',
     ]);
+  });
+
+  it('envía la severidad del evento (acceso denegado de M-06)', async () => {
+    await adapter.registrar({ ...evento, severidad: 'ALTA' });
+
+    expect(queryRaw.mock.calls[0]).toContain('ALTA');
   });
 
   it('propaga el error de la base de datos', async () => {
