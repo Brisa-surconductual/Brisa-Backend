@@ -656,7 +656,7 @@ conBd(
     it('Regresión: RF-97 no duplica una entrega aceptada si falla la escritura del resultado', async () => {
       const e = evento();
       await db.query(
-        `CREATE FUNCTION notificaciones.fn_auditoria_fallo_entrega() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'Fallo simulado al persistir el resultado'; END $`,
+        `CREATE FUNCTION notificaciones.fn_auditoria_fallo_entrega() RETURNS trigger LANGUAGE plpgsql AS $auditoria$ BEGIN RAISE EXCEPTION 'Fallo simulado al persistir el resultado'; END $auditoria$`,
       );
       await db.query(
         `CREATE TRIGGER tr_auditoria_fallo_entrega BEFORE UPDATE ON notificaciones.envios_push FOR EACH ROW WHEN (NEW.id_usuario='${usuario}'::uuid AND NEW.estado='ENTREGADA') EXECUTE FUNCTION notificaciones.fn_auditoria_fallo_entrega()`,
