@@ -20,6 +20,7 @@ import {
 } from './shared/presentation/filters/excepciones-global.filter';
 import { serializarExcepcionAdministrativo } from './modules/administrativo/presentation/filters/contrato-excepciones';
 import { serializarExcepcionChat } from './modules/chat/presentation/filters/contrato-excepciones';
+import { serializarExcepcionGamificacion } from './modules/gamificacion/presentation/filters/contrato-excepciones';
 import { serializarExcepcionCronograma } from './modules/cronograma/presentation/filters/contrato-excepciones';
 import { serializarExcepcionUsuarios } from './modules/usuarios/presentation/filters/contrato-excepciones';
 
@@ -32,6 +33,7 @@ import { serializarExcepcionUsuarios } from './modules/usuarios/presentation/fil
         serializarExcepcionAdministrativo,
         serializarExcepcionChat,
         serializarExcepcionCronograma,
+        serializarExcepcionGamificacion,
         serializarExcepcionUsuarios,
       ],
     },
