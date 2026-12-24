@@ -52,7 +52,14 @@ import { UbicacionesTemporalesParticipantesRepository } from '../domain/reposito
 import { PrismaUbicacionesTemporalesParticipantesRepository } from './persistence/prisma-ubicaciones-temporales-participantes.repository';
 import { LimpiarObjetosRecursoCron } from './cron/limpiar-objetos-recurso.cron';
 
+import { UnidadesConHistoriaPort } from '../application/ports/unidades-con-historia.port';
+import { PrismaUnidadesConHistoriaAdapter } from './persistence/prisma-unidades-con-historia.adapter';
+
 export const CronogramaInfrastructureProviders = [
+  {
+    provide: UnidadesConHistoriaPort,
+    useClass: PrismaUnidadesConHistoriaAdapter,
+  },
   {
     provide: CohorteParticipantePort,
     useClass: PrismaCohorteParticipanteAdapter,
