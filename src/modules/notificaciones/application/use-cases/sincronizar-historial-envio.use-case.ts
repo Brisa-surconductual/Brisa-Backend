@@ -31,7 +31,11 @@ export class SincronizarHistorialEnvioUseCase {
     if (aviso?.estadoEntrega !== 'PENDIENTE') return;
     await this.actualizar.execute({
       idNotificacion,
-      estado,
+      estado:
+        estado === 'CANCELADA' &&
+        (causa === 'SIN_MENSAJE_DISPONIBLE' || causa === 'USUARIO_INACTIVO')
+          ? 'NO_ENVIADA'
+          : estado,
       causa: causaParaHistorial(causa),
       entregadoEn: entregadoEn ?? undefined,
     });

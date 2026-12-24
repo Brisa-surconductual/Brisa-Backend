@@ -38,15 +38,17 @@ export class PrismaPreferenciaNotificacionesRepository
     activas: boolean,
   ): Promise<ResultadoCambioPreferencia> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        // Solo se escribe si el valor cambia; la fila queda bloqueada hasta el final.
-        const cambiadas = activas
-          ? await tx.$queryRaw<FilaPreferencia[]>`
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${idUsuario}::uuid)`;
+          // Solo se escribe si el valor cambia; la fila queda bloqueada hasta el final.
+          const cambiadas = activas
+            ? await tx.$queryRaw<FilaPreferencia[]>`
               UPDATE notificaciones.preferencias_usuario
                  SET activas = true, actualizado_en = clock_timestamp()
                WHERE id_usuario = ${idUsuario}::uuid AND activas = false
               RETURNING activas, actualizado_en`
-          : await tx.$queryRaw<FilaPreferencia[]>`
+            : await tx.$queryRaw<FilaPreferencia[]>`
               INSERT INTO notificaciones.preferencias_usuario (id_usuario, activas)
               VALUES (${idUsuario}::uuid, false)
               ON CONFLICT (id_usuario) DO UPDATE
@@ -54,22 +56,24 @@ export class PrismaPreferenciaNotificacionesRepository
                WHERE notificaciones.preferencias_usuario.activas = true
               RETURNING activas, actualizado_en`;
 
-        if (cambiadas.length === 0) {
-          const vigentes = await tx.$queryRaw<FilaPreferencia[]>`
+          if (cambiadas.length === 0) {
+            const vigentes = await tx.$queryRaw<FilaPreferencia[]>`
             SELECT activas, actualizado_en FROM notificaciones.preferencias_usuario
              WHERE id_usuario = ${idUsuario}::uuid`;
-          return { ...aPreferencia(vigentes[0]), canceladas: 0 };
-        }
+            return { ...aPreferencia(vigentes[0]), canceladas: 0 };
+          }
 
-        const canceladas = activas
-          ? 0
-          : await cancelarPendientes(tx, idUsuario);
-        await tx.$executeRaw`
+          const canceladas = activas
+            ? 0
+            : await cancelarPendientes(tx, idUsuario);
+          await tx.$executeRaw`
           INSERT INTO notificaciones.preferencias_historial
             (id_usuario, activas, canceladas, cambiado_en)
           VALUES (${idUsuario}::uuid, ${activas}, ${canceladas}, ${cambiadas[0].actualizado_en})`;
-        return { ...aPreferencia(cambiadas[0]), canceladas };
-      });
+          return { ...aPreferencia(cambiadas[0]), canceladas };
+        },
+        { timeout: 30000, maxWait: 15000 },
+      );
     } catch (error: unknown) {
       throw new PersistenciaPreferenciaNoDisponibleException(error);
     }
@@ -106,6 +110,7 @@ async function cancelarPendientes(
   tx: Transaccion,
   idUsuario: string,
 ): Promise<number> {
+  await tx.$executeRaw`UPDATE notificaciones.historial h SET estado_entrega='ENTREGADA',causa=NULL,entregado_en=e.entregado_en FROM notificaciones.envios_push e WHERE h.id_notificacion=e.id_notificacion AND h.id_usuario=${idUsuario}::uuid AND h.estado_entrega='PENDIENTE' AND e.estado='ENTREGADA'`;
   const filas = await tx.$queryRaw<{ canceladas: bigint }[]>`
     WITH h AS (
       UPDATE notificaciones.historial
@@ -118,7 +123,7 @@ async function cancelarPendientes(
       UPDATE notificaciones.envios_push
          SET estado = 'CANCELADA'::notificaciones.estado_envio_push_enum,
              causa = ${CAUSA_OPT_OUT_ACTIVO}
-       WHERE id_usuario = ${idUsuario}::uuid AND estado = 'PENDIENTE'
+       WHERE id_usuario = ${idUsuario}::uuid AND estado IN ('PENDIENTE','EN_PROCESO')
       RETURNING id_notificacion
     )
     SELECT (SELECT count(*) FROM h)

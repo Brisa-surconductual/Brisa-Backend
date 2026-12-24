@@ -2084,6 +2084,7 @@ model mensajes_notificacion {
   usuarios_mensajes_notificacion_creado_porTousuarios      usuarios               @relation("mensajes_notificacion_creado_porTousuarios", fields: [creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_mensajes_notificacion_creado_por")
 
   @@index([tipo, estado], map: "ix_mensajes_notificacion_tipo_estado")
+  @@index([momentos], map: "ix_mensajes_notificacion_momentos_activos", type: Gin, where: raw("((estado = 'ACTIVO'::notificaciones.estado_mensaje_enum) AND (validado_en IS NOT NULL))"))
   @@schema("notificaciones")
 }
 
@@ -2185,6 +2186,7 @@ model historial {
   @@unique([id_usuario, evento, id_evento], map: "uq_historial_usuario_evento")
   @@index([creado_en], map: "ix_historial_fecha")
   @@index([id_usuario, creado_en(sort: Desc)], map: "ix_historial_usuario_fecha")
+  @@index([id_usuario, entregado_en, id_mensaje], map: "ix_historial_usuario_entrega_mensaje", where: raw("((estado_entrega = 'ENTREGADA'::notificaciones.estado_entrega_enum) AND (id_mensaje IS NOT NULL))"))
   @@schema("notificaciones")
 }
 

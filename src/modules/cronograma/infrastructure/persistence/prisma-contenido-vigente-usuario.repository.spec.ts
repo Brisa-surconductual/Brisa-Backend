@@ -38,6 +38,7 @@ describe('PrismaContenidoVigenteUsuarioRepository (RF-21)', () => {
         nombreContenido: 'Prevención de recaídas',
         ordenUnidad: 2,
         estadoDisponibilidad: EstadoContenido.ACTIVO,
+        tieneHistoria: true,
       }),
     ]);
 
@@ -47,6 +48,9 @@ describe('PrismaContenidoVigenteUsuarioRepository (RF-21)', () => {
     };
     expect(consulta.strings.join('')).toContain(
       'cronograma.fn_contenido_vigente_usuario',
+    );
+    expect(consulta.strings.join('')).toContain(
+      'cronograma.unidades_temporales',
     );
     expect(consulta.values).toEqual([idUsuario, fechaConsulta]);
   });
@@ -88,6 +92,7 @@ describe('PrismaContenidoVigenteUsuarioRepository (RF-21)', () => {
       fecha_inicio_disponibilidad: new Date('2026-01-08T00:00:00.000Z'),
       fecha_fin_disponibilidad: new Date('2026-01-15T00:00:00.000Z'),
       estado_disponibilidad: EstadoContenido.ACTIVO,
+      tiene_historia: true,
     };
   }
 });
