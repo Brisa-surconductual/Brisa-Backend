@@ -1,9 +1,5 @@
 import { ExcepcionDominio } from '../../../shared/domain/exceptions';
-import type {
-  CAUSA_OPT_OUT_ACTIVO,
-  CAUSA_GRADUACION_SIMBOLICA,
-  CAUSA_SOS_ACTIVO,
-} from './enums/causa-notificacion.enum';
+import type { CAUSA_OPT_OUT_ACTIVO } from './enums/causa-notificacion.enum';
 
 export type EstadoEnvioPush =
   | 'PENDIENTE'
@@ -28,9 +24,15 @@ export type CausaEnvioPush =
   | 'PUSH_RECHAZADO'
   | 'TTL_EXPIRADO_EN_INVOCACION'
   | 'TTL_EXPIRADO_EN_REINTENTO'
-  | typeof CAUSA_OPT_OUT_ACTIVO
-  | typeof CAUSA_GRADUACION_SIMBOLICA
-  | typeof CAUSA_SOS_ACTIVO;
+  | 'GRADUACION_SIMBOLICA'
+  | 'SOS_ACTIVO'
+  | 'USUARIO_INACTIVO'
+  | 'SERVICIO_PUSH_NO_DISPONIBLE'
+  | 'FRANJA_HORARIA'
+  | 'LIMITE_DIARIO'
+  | 'INTERVALO_MINIMO'
+  | 'SIN_MENSAJE_DISPONIBLE'
+  | typeof CAUSA_OPT_OUT_ACTIVO;
 
 /** Contenido variable de cada tipo; el título lo pone el sistema (RF-170). */
 export interface PayloadPush {
@@ -44,6 +46,7 @@ export interface SolicitudEnvioPush {
   payload: PayloadPush;
   /** Tiempo de vida restante del mensaje, en segundos. */
   ttlSegundos: number;
+  tokenMotor?: string;
   urgencia?: UrgenciaPush;
   /** Solo letras, números, "-" y "_" (máximo 32). Por omisión, el id sin guiones. */
   topic?: string;

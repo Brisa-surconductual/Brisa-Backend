@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { CAUSA_GRADUACION_SIMBOLICA } from '../domain/enums/causa-notificacion.enum';
 import { consultarEstadoSos } from '../../chat/infrastructure/persistence/prisma-estado-sos.adapter';
-import { bloqueadoPorSos } from '../domain/policies/bloqueo-sos.policy';
+import {
+  bloqueadoPorSos,
+  proximaRevisionSos,
+} from '../domain/policies/bloqueo-sos.policy';
 import { leerMaximoBloqueoSos } from './prisma-parametros-notificacion.repository';
+import {
+  autorizarEntregaMotor,
+  resultadoProteccion,
+} from './persistence/autorizar-entrega-motor';
 import type {
   CausaEnvioPush,
   EnvioPush,
@@ -66,7 +72,8 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       `INSERT INTO notificaciones.envios_push
          (id_notificacion, id_usuario, payload, urgencia, topic, expira_en, estado)
        VALUES ($1::uuid, $2::uuid, $3::jsonb, $4, $5,
-               now() + make_interval(secs => $6::double precision),
+               LEAST(now() + make_interval(secs => $6::double precision),
+                 (SELECT expira_en FROM notificaciones.motor_envios WHERE id_notificacion=$1::uuid)),
                'EN_PROCESO')
        ON CONFLICT (id_notificacion) DO NOTHING
        RETURNING ${COLUMNAS_ENVIO}`,
@@ -89,63 +96,97 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
 
   async intentarProtegido(
     envio: EnvioPush,
-    ejecutar: (sosActivo: boolean) => Promise<ResultadoIntentoEnvio>,
+    ejecutar: (gestionado: boolean) => Promise<ResultadoIntentoEnvio>,
+    tokenMotor?: string,
   ): Promise<ResultadoIntentoEnvio> {
-    // Solo la llamada al proveedor y su resultado quedan dentro de la transacción.
-    // Las lecturas de suscripciones ocurren fuera para no ocupar otra conexión.
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT notificaciones.fn_bloquear_silencio(${envio.idUsuario}::uuid)`;
-        const [silencio] = await tx.$queryRaw<
-          { silenciado: boolean; es_estudiante: boolean }[]
-        >`
-          SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
-        if (!silencio)
-          throw new Error('El destinatario del envío ya no existe.');
-        if (silencio.silenciado) {
-          await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
-        }
-        const [actual] = await tx.$queryRaw<FilaEnvio[]>`
-        SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en
-        FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
-        if (!actual) throw new Error('El envío reclamado ya no existe.');
-        if (actual.estado !== 'EN_PROCESO') {
-          return {
-            estado: actual.estado,
-            causa: actual.causa,
-            intentos: actual.intentos,
-            entregadoEn: actual.entregado_en,
-            proximoIntentoEn: null,
-            ultimoError: null,
-          };
-        }
-        const r: ResultadoIntentoEnvio = silencio.silenciado
-          ? {
-              estado: 'CANCELADA',
-              causa: CAUSA_GRADUACION_SIMBOLICA,
+    const marcadas = await this.prisma
+      .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=clock_timestamp() WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO' AND despacho_iniciado_en IS NULL`;
+    let invocado = false;
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${envio.idUsuario}::uuid)`;
+          const [silencio] = await tx.$queryRaw<
+            { silenciado: boolean; es_estudiante: boolean }[]
+          >`SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
+          if (!silencio)
+            throw new Error('El destinatario del envío ya no existe.');
+          if (silencio.silenciado)
+            await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
+          const [actual] = await tx.$queryRaw<
+            FilaEnvio[]
+          >`SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
+          if (!actual) throw new Error('El envío reclamado ya no existe.');
+          if (!marcadas || actual.estado !== 'EN_PROCESO')
+            return {
+              estado: actual.estado,
               intentos: actual.intentos,
+              causa: actual.causa,
+              entregadoEn: actual.entregado_en,
               proximoIntentoEn: null,
               ultimoError: null,
-              entregadoEn: null,
-            }
-          : await ejecutar(
-              silencio.es_estudiante &&
-                (await this.consultarBloqueoSos(tx, envio.idUsuario)),
-            );
-        await tx.$executeRaw`
+            };
+          const autorizacion = await autorizarEntregaMotor(
+            tx,
+            aEnvio(actual),
+            tokenMotor,
+          );
+          let r = autorizacion.rechazo;
+          if (!r) {
+            const lanzar = () => {
+              invocado = true;
+              return ejecutar(autorizacion.gestionado);
+            };
+            r = silencio.es_estudiante
+              ? await this.entregarSiSosPermite(tx, aEnvio(actual), lanzar)
+              : await lanzar();
+          }
+          await tx.$executeRaw`
       UPDATE notificaciones.envios_push SET
         estado = ${r.estado}::notificaciones.estado_envio_push_enum,
         intentos = ${r.intentos},
         proximo_intento_en = COALESCE(${r.proximoIntentoEn}::timestamptz, proximo_intento_en),
         causa = ${r.causa},
         ultimo_error = ${r.ultimoError},
-        entregado_en = ${r.entregadoEn}::timestamptz
+        entregado_en = ${r.entregadoEn}::timestamptz,
+        despacho_iniciado_en=NULL
       WHERE id_envio = ${envio.idEnvio}::uuid
-      `;
-        return r;
-      },
-      { timeout: 30_000, maxWait: 15_000 },
-    );
+    `;
+          return r;
+        },
+        { timeout: 30000, maxWait: 15000 },
+      );
+    } catch (error) {
+      if (marcadas && !invocado)
+        await this.prisma
+          .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=NULL,estado='PENDIENTE',proximo_intento_en=clock_timestamp()+interval '15 seconds' WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO'`;
+      throw error;
+    }
+  }
+
+  /** Mantiene la exclusión de M03 hasta iniciar la petición, sin esperar a la red. */
+  private async entregarSiSosPermite(
+    tx: Prisma.TransactionClient,
+    envio: EnvioPush,
+    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+  ): Promise<ResultadoIntentoEnvio> {
+    await tx.$executeRaw`SAVEPOINT despacho_sos`;
+    try {
+      if (await this.consultarBloqueoSos(tx, envio.idUsuario))
+        return resultadoProteccion(
+          envio,
+          'PENDIENTE',
+          'SOS_ACTIVO',
+          proximaRevisionSos(envio.expiraEn),
+        );
+      const despacho = ejecutar();
+      // La promesa se devuelve después de liberar el candado de M03.
+      void despacho.catch(() => undefined);
+      return despacho;
+    } finally {
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT despacho_sos`;
+      await tx.$executeRaw`RELEASE SAVEPOINT despacho_sos`;
+    }
   }
 
   /** Última lectura de M03 en la misma conexión, inmediatamente antes del proveedor. */
@@ -153,6 +194,12 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
     tx: Prisma.TransactionClient,
     idUsuario: string,
   ): Promise<boolean> {
+    // Comparte el candado de activación de M03. Si una activación ya comenzó,
+    // se difiere la entrega sin esperar a que acabe su transacción.
+    const [gate] = await tx.$queryRaw<
+      { adquirido: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${idUsuario}::uuid::text, 0)) AS adquirido`;
+    if (!gate.adquirido) return true;
     await tx.$executeRaw`SAVEPOINT consulta_sos`;
     try {
       const estado = await consultarEstadoSos(tx, { id_usuario: idUsuario });
@@ -185,7 +232,11 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
 
   async reclamarListos(limite: number): Promise<EnvioPush[]> {
     const filas = await this.prisma.$queryRawUnsafe<FilaEnvio[]>(
-      `UPDATE notificaciones.envios_push SET estado = 'EN_PROCESO', proximo_intento_en = now()
+      `UPDATE notificaciones.envios_push SET
+       estado = CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'FALLIDA'::notificaciones.estado_envio_push_enum ELSE 'EN_PROCESO'::notificaciones.estado_envio_push_enum END,
+       causa=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'SERVICIO_PUSH_NO_DISPONIBLE' ELSE causa END,
+       ultimo_error=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'RESULTADO_ENTREGA_INCIERTO' ELSE ultimo_error END,
+       proximo_intento_en = now()
        WHERE id_envio IN (
          SELECT id_envio FROM notificaciones.envios_push
          WHERE NOT EXISTS (SELECT 1 FROM notificaciones.motor_envios m WHERE m.id_notificacion=envios_push.id_notificacion)

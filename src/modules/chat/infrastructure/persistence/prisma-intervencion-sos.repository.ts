@@ -80,6 +80,9 @@ class PrismaIntervencionSosTransaccion implements IntervencionSosTransaccion {
   async bloquearUsuario(idUsuario: string): Promise<void> {
     await this.tx
       .$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${idUsuario}))`;
+    // Serializa la activación y el inicio de una entrega a dicho estudiante.
+    await this.tx
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${idUsuario}::uuid::text, 0))`;
   }
 
   async buscarEnCurso(idUsuario: string): Promise<IntervencionSos | null> {
