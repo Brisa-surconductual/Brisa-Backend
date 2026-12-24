@@ -713,6 +713,42 @@ conBd(
       expect(mensajes).toHaveLength(1);
     });
 
+    it('RF-161: iniciar un SOS no espera el resultado de una petición push ya iniciada', async () => {
+      let iniciada!: () => void;
+      let liberar!: () => void;
+      const peticionIniciada = new Promise<void>((resolve) => {
+        iniciada = resolve;
+      });
+      const respuestaPendiente = new Promise<void>((resolve) => {
+        liberar = resolve;
+      });
+      const proveedor = jest
+        .spyOn(modulo.get(WebPushPort), 'enviar')
+        .mockImplementationOnce(async (_suscripcion, mensaje) => {
+          mensajes.push(mensaje);
+          iniciada();
+          await respuestaPendiente;
+          return { tipo: 'ACEPTADA' };
+        });
+      const entrega = motor.execute(evento());
+      try {
+        await peticionIniciada;
+        await activarSos.execute(usuario);
+        expect(
+          (await consultaSos.consultar({ id_usuario: usuario })).en_curso,
+        ).toBe(true);
+      } finally {
+        liberar();
+        proveedor.mockRestore();
+      }
+      expect(await entrega).toMatchObject({ estado_entrega: 'ENTREGADA' });
+      expect(await motor.execute(evento())).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+        causa: 'SOS_ACTIVO',
+      });
+      expect(mensajes).toHaveLength(1);
+    });
+
     it('RF-161: un fallo SQL en la última consulta conserva PENDIENTE y el equipo sigue recibiendo avisos', async () => {
       const { rows: funciones } = await db.query<{ definicion: string }>(
         "SELECT pg_get_functiondef('chat.fn_estado_sos_notificaciones(uuid)'::regprocedure) AS definicion",
