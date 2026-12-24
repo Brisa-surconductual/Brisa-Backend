@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
+import { CronogramaModule } from '../cronograma/cronograma.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
 import { GamificacionApplicationProviders } from './application/gamificacion.providers';
 import { RegistroNarrativoPort } from './application/ports/registro-narrativo.port';
@@ -11,9 +12,9 @@ import {
   GamificacionPresentationProviders,
 } from './presentation/gamificacion.providers';
 
-/** M-06 Gamificación y storytelling. Sus rutas llegan con sus HU. */
+/** M-06 Gamificación y storytelling. */
 @Module({
-  imports: [PrismaModule, UsuariosModule],
+  imports: [PrismaModule, UsuariosModule, CronogramaModule],
   controllers: [...GamificacionPresentationProviders],
   providers: [
     ...GamificacionApplicationProviders,
