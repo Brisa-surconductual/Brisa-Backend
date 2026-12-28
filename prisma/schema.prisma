@@ -153,6 +153,8 @@ model usuarios {
   historial                                                                         historial[]
   mensajes_notificacion_mensajes_notificacion_actualizado_porTousuarios             mensajes_notificacion[]          @relation("mensajes_notificacion_actualizado_porTousuarios")
   mensajes_notificacion_mensajes_notificacion_creado_porTousuarios                  mensajes_notificacion[]          @relation("mensajes_notificacion_creado_porTousuarios")
+  motor_envios                                                                      motor_envios[]
+  motor_reclamos                                                                    motor_reclamos?
   parametros_notificacion                                                           parametros_notificacion[]
   preferencias_historial                                                            preferencias_historial[]
   preferencias_usuario                                                              preferencias_usuario?
@@ -2021,21 +2023,22 @@ model vista_cohorte {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model envios_push {
-  id_envio           String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  id_notificacion    String                 @unique(map: "uq_envios_push_notificacion") @db.Uuid
-  id_usuario         String                 @db.Uuid
-  payload            Json
-  urgencia           String                 @default("normal") @db.VarChar(10)
-  topic              String?                @db.VarChar(32)
-  expira_en          DateTime               @db.Timestamptz(6)
-  estado             estado_envio_push_enum @default(PENDIENTE)
-  intentos           Int                    @default(0)
-  proximo_intento_en DateTime               @default(now()) @db.Timestamptz(6)
-  causa              String?                @db.VarChar(60)
-  ultimo_error       String?
-  creado_en          DateTime               @default(now()) @db.Timestamptz(6)
-  entregado_en       DateTime?              @db.Timestamptz(6)
-  usuarios           usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_envios_push_usuario")
+  id_envio             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_notificacion      String                 @unique(map: "uq_envios_push_notificacion") @db.Uuid
+  id_usuario           String                 @db.Uuid
+  payload              Json
+  urgencia             String                 @default("normal") @db.VarChar(10)
+  topic                String?                @db.VarChar(32)
+  expira_en            DateTime               @db.Timestamptz(6)
+  estado               estado_envio_push_enum @default(PENDIENTE)
+  intentos             Int                    @default(0)
+  proximo_intento_en   DateTime               @default(now()) @db.Timestamptz(6)
+  causa                String?                @db.VarChar(60)
+  ultimo_error         String?
+  creado_en            DateTime               @default(now()) @db.Timestamptz(6)
+  entregado_en         DateTime?              @db.Timestamptz(6)
+  despacho_iniciado_en DateTime?              @db.Timestamptz(6)
+  usuarios             usuarios               @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_envios_push_usuario")
 
   @@index([proximo_intento_en], map: "ix_envios_push_pendientes", where: raw("(estado = ANY (ARRAY['PENDIENTE'::notificaciones.estado_envio_push_enum, 'EN_PROCESO'::notificaciones.estado_envio_push_enum]))"))
   @@schema("notificaciones")
@@ -2182,6 +2185,7 @@ model historial {
   catalogo_evento       catalogo_evento         @relation(fields: [evento, tipo_mensaje], references: [evento, tipo], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_evento_tipo")
   mensajes_notificacion mensajes_notificacion?  @relation(fields: [id_mensaje], references: [id_mensaje], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_mensaje")
   usuarios              usuarios                @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_historial_usuario")
+  motor_envios          motor_envios?
 
   @@unique([id_usuario, evento, id_evento], map: "uq_historial_usuario_evento")
   @@index([creado_en], map: "ix_historial_fecha")
@@ -2546,6 +2550,42 @@ model texto_brisa {
   @@unique([id_serie, version], map: "uq_texto_brisa_version")
   @@index([situacion, canal, estado], map: "ix_texto_brisa_situacion")
   @@schema("gamificacion")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model motor_envios {
+  id_notificacion    String    @id @db.Uuid
+  id_usuario         String    @db.Uuid
+  ocurrido_en        DateTime  @db.Timestamptz(6)
+  expira_en          DateTime  @db.Timestamptz(6)
+  creado_en          DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  proximo_intento_en DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  reservado_en       DateTime? @db.Timestamptz(6)
+  prioridad          Int       @db.SmallInt
+  historial          historial @relation(fields: [id_notificacion], references: [id_notificacion], onDelete: Cascade, onUpdate: NoAction)
+  usuarios           usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expira_en], map: "ix_motor_envios_expira")
+  @@index([proximo_intento_en, prioridad], map: "ix_motor_envios_listos")
+  @@index([id_usuario, proximo_intento_en, prioridad, creado_en], map: "ix_motor_envios_usuario_listos")
+  @@schema("notificaciones")
+}
+
+model motor_reclamos {
+  id_usuario String   @id @db.Uuid
+  token      String   @db.Uuid
+  hasta      DateTime @db.Timestamptz(6)
+  usuarios   usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model vigencias_mensaje {
+  tipo  tipo_mensaje_enum @id
+  horas Int
+
+  @@schema("notificaciones")
 }
 
 enum estado_aplicacion_enum {
