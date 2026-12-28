@@ -1,6 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { autorizarEntregaMotor } from './persistence/autorizar-entrega-motor';
+import { consultarEstadoSos } from '../../chat/infrastructure/persistence/prisma-estado-sos.adapter';
+import {
+  bloqueadoPorSos,
+  proximaRevisionSos,
+} from '../domain/policies/bloqueo-sos.policy';
+import { leerMaximoBloqueoSos } from './prisma-parametros-notificacion.repository';
+import {
+  autorizarEntregaMotor,
+  resultadoProteccion,
+} from './persistence/autorizar-entrega-motor';
 import type {
   CausaEnvioPush,
   EnvioPush,
@@ -97,8 +107,10 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
         async (tx) => {
           await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${envio.idUsuario}::uuid)`;
           const [silencio] = await tx.$queryRaw<
-            { silenciado: boolean }[]
-          >`SELECT notificaciones.fn_usuario_silenciado(${envio.idUsuario}::uuid) silenciado`;
+            { silenciado: boolean; es_estudiante: boolean }[]
+          >`SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
+          if (!silencio)
+            throw new Error('El destinatario del envío ya no existe.');
           if (silencio.silenciado)
             await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
           const [actual] = await tx.$queryRaw<
@@ -119,12 +131,16 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
             aEnvio(actual),
             tokenMotor,
           );
-          const r =
-            autorizacion.rechazo ??
-            (await (async () => {
+          let r = autorizacion.rechazo;
+          if (!r) {
+            const lanzar = () => {
               invocado = true;
               return ejecutar(autorizacion.gestionado);
-            })());
+            };
+            r = silencio.es_estudiante
+              ? await this.entregarSiSosPermite(tx, aEnvio(actual), lanzar)
+              : await lanzar();
+          }
           await tx.$executeRaw`
       UPDATE notificaciones.envios_push SET
         estado = ${r.estado}::notificaciones.estado_envio_push_enum,
@@ -145,6 +161,58 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
         await this.prisma
           .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=NULL,estado='PENDIENTE',proximo_intento_en=clock_timestamp()+interval '15 seconds' WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO'`;
       throw error;
+    }
+  }
+
+  /** Mantiene la exclusión de M03 hasta iniciar la petición, sin esperar a la red. */
+  private async entregarSiSosPermite(
+    tx: Prisma.TransactionClient,
+    envio: EnvioPush,
+    ejecutar: () => Promise<ResultadoIntentoEnvio>,
+  ): Promise<ResultadoIntentoEnvio> {
+    await tx.$executeRaw`SAVEPOINT despacho_sos`;
+    try {
+      if (await this.consultarBloqueoSos(tx, envio.idUsuario))
+        return resultadoProteccion(
+          envio,
+          'PENDIENTE',
+          'SOS_ACTIVO',
+          proximaRevisionSos(envio.expiraEn),
+        );
+      const despacho = ejecutar();
+      // La promesa se devuelve después de liberar el candado de M03.
+      void despacho.catch(() => undefined);
+      return despacho;
+    } finally {
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT despacho_sos`;
+      await tx.$executeRaw`RELEASE SAVEPOINT despacho_sos`;
+    }
+  }
+
+  /** Última lectura de M03 en la misma conexión, inmediatamente antes del proveedor. */
+  private async consultarBloqueoSos(
+    tx: Prisma.TransactionClient,
+    idUsuario: string,
+  ): Promise<boolean> {
+    // Comparte el candado de activación de M03. Si una activación ya comenzó,
+    // se difiere la entrega sin esperar a que acabe su transacción.
+    const [gate] = await tx.$queryRaw<
+      { adquirido: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${idUsuario}::uuid::text, 0)) AS adquirido`;
+    if (!gate.adquirido) return true;
+    await tx.$executeRaw`SAVEPOINT consulta_sos`;
+    try {
+      const estado = await consultarEstadoSos(tx, { id_usuario: idUsuario });
+      const bloqueado =
+        estado.en_curso !== false &&
+        bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx));
+      await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
+      return bloqueado;
+    } catch {
+      // Una consulta fallida no autoriza el envío ni impide guardar PENDIENTE.
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT consulta_sos`;
+      await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
+      return true;
     }
   }
 

@@ -22,6 +22,7 @@ import { SeleccionarMensajeUseCase } from './use-cases/seleccionar-mensaje.use-c
 import { MotorEnvioNotificacionUseCase } from './use-cases/motor-envio-notificacion.use-case';
 import { SilenciarPorGraduacionUseCase } from './use-cases/silenciar-por-graduacion.use-case';
 import { ExcluirSilenciadosUseCase } from './use-cases/excluir-silenciados.use-case';
+import { BloqueoSosService } from './services/bloqueo-sos.service';
 
 export const NotificacionesApplicationProviders = [
   ConfiguracionPush,
@@ -42,6 +43,7 @@ export const NotificacionesApplicationProviders = [
   AvisarNuevoEstudianteUseCase,
   SeleccionarMensajeUseCase,
   MotorEnvioNotificacionUseCase,
+  BloqueoSosService,
   SilenciarPorGraduacionUseCase,
   ExcluirSilenciadosUseCase,
   {

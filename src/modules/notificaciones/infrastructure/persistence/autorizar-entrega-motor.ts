@@ -67,9 +67,8 @@ export async function autorizarEntregaMotor(
       activo: boolean;
       es_estudiante: boolean;
       graduado: boolean;
-      sos_activo: boolean;
     }[]
-  >`SELECT activo,es_estudiante,graduado,sos_activo FROM notificaciones.fn_estado_destinatario_motor(${envio.idUsuario}::uuid)`;
+  >`SELECT activo,es_estudiante,graduado FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
   const expira = new Date(
     Math.min(envio.expiraEn.getTime(), fila?.expira_en.getTime() ?? Infinity),
   );
@@ -79,13 +78,7 @@ export async function autorizarEntregaMotor(
   if (preferencia.apagada) return rechazar('CANCELADA', 'OPT_OUT_ACTIVO');
   if (Date.now() >= expira.getTime())
     return rechazar('EXPIRADA', 'TTL_EXPIRADO_EN_REINTENTO');
-  if (!fila)
-    return {
-      gestionado,
-      rechazo: usuario?.sos_activo
-        ? resultadoProteccion(envio, 'PENDIENTE', 'SOS_ACTIVO', revision())
-        : null,
-    };
+  if (!fila) return { gestionado, rechazo: null };
   if (fila.estado_entrega !== 'PENDIENTE')
     return rechazar(
       'CANCELADA',
@@ -95,8 +88,6 @@ export async function autorizarEntregaMotor(
     );
   if (!usuario?.activo || !usuario.es_estudiante)
     return rechazar('CANCELADA', 'USUARIO_INACTIVO');
-  if (usuario.sos_activo)
-    return rechazar('PENDIENTE', 'SOS_ACTIVO', revision());
   const [lease] = await tx.$queryRaw<
     { vigente: boolean }[]
   >`SELECT hasta>clock_timestamp() AS vigente FROM notificaciones.motor_reclamos WHERE id_usuario=${envio.idUsuario}::uuid AND token=${token ?? null}::uuid FOR UPDATE`;

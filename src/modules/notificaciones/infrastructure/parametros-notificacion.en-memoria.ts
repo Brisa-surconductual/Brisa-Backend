@@ -3,6 +3,7 @@ import type {
   TipoParametro,
 } from '../domain/parametros.types';
 import { PARAMETROS_POR_DEFECTO } from '../domain/policies/parametros.policy';
+import { MAXIMO_BLOQUEO_SOS_MINUTOS } from '../domain/policies/bloqueo-sos.policy';
 import { ParametrosNotificacionRepository } from '../domain/repositories/parametros-notificacion.repository';
 
 /** Doble de prueba del repositorio. */
@@ -11,6 +12,10 @@ export class ParametrosNotificacionEnMemoria extends ParametrosNotificacionRepos
 
   obtener() {
     return Promise.resolve(structuredClone(this.valores));
+  }
+
+  maximoBloqueoSos(): Promise<number> {
+    return Promise.resolve(MAXIMO_BLOQUEO_SOS_MINUTOS);
   }
 
   actualizar<T extends TipoParametro>(
