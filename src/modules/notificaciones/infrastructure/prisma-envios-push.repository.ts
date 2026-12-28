@@ -96,9 +96,14 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       return await this.prisma.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${envio.idUsuario}::uuid)`;
+          const [silencio] = await tx.$queryRaw<
+            { silenciado: boolean }[]
+          >`SELECT notificaciones.fn_usuario_silenciado(${envio.idUsuario}::uuid) silenciado`;
+          if (silencio.silenciado)
+            await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
           const [actual] = await tx.$queryRaw<
             FilaEnvio[]
-          >`SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid FOR UPDATE`;
+          >`SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
           if (!actual) throw new Error('El envío reclamado ya no existe.');
           if (!marcadas || actual.estado !== 'EN_PROCESO')
             return {
@@ -148,6 +153,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
       UPDATE notificaciones.envios_push
       SET estado = 'EXPIRADA', causa = 'TTL_EXPIRADO_EN_REINTENTO'
       WHERE estado = 'PENDIENTE' AND expira_en <= now()
+        AND NOT notificaciones.fn_usuario_silenciado(id_usuario)
         AND NOT EXISTS (
           SELECT 1 FROM notificaciones.motor_envios m
           JOIN notificaciones.historial h USING (id_notificacion)
