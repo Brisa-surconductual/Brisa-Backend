@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { EstadoCuenta } from '../../domain/enums/estado-cuenta';
 import { Rol } from '../../domain/enums/rol.enum';
 import { AuthenticatedSessionRequest } from '../http/authenticated-session-request';
 import type { Request } from 'express';
+import { DISENO_BRISA } from '../decorators/permitir-diseno-brisa.decorator';
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -30,6 +32,11 @@ export class SessionAuthGuard implements CanActivate {
       .switchToHttp()
       .getRequest<AuthenticatedSessionRequest>();
     const { sesion, usuario, ahora } = await this.validarSesion(request, true);
+    if (usuario.disenoBrisa != null &&
+      !Reflect.getMetadata(DISENO_BRISA, context.getHandler()) &&
+      !Reflect.getMetadata(DISENO_BRISA, context.getClass())) {
+      throw new ForbiddenException('La cuenta de diseño solo puede gestionar piezas de Brisa.');
+    }
     const actualizada = await this.sesionRepository.registrarActividad(
       sesion.id_sesion,
       ahora,
@@ -47,6 +54,7 @@ export class SessionAuthGuard implements CanActivate {
     request: Request,
   ): Promise<AuthenticatedSessionRequest['autenticacion']> {
     const { sesion, usuario } = await this.validarSesion(request, false);
+    if (usuario.disenoBrisa != null) throw new ForbiddenException('Acceso restringido a Diseño.');
     return { sesion, usuario };
   }
 
