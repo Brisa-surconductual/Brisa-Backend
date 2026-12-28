@@ -9,6 +9,8 @@ import { RegistrarNotificacionHistorialUseCase } from './application/use-cases/r
 import { AvisarNuevoEstudianteUseCase } from './application/use-cases/avisar-nuevo-estudiante.use-case';
 import { SeleccionarMensajeUseCase } from './application/use-cases/seleccionar-mensaje.use-case';
 import { MotorEnvioNotificacionUseCase } from './application/use-cases/motor-envio-notificacion.use-case';
+import { SilenciarPorGraduacionUseCase } from './application/use-cases/silenciar-por-graduacion.use-case';
+import { ExcluirSilenciadosUseCase } from './application/use-cases/excluir-silenciados.use-case';
 import { ParametrosNotificacionModule } from './parametros-notificacion.module';
 import { NotificacionesInfrastructureProviders } from './infrastructure/notificaciones.providers';
 import { NotificacionesPresentationProviders } from './presentation/notificaciones.providers';
@@ -33,6 +35,8 @@ import { NotificacionesPresentationProviders } from './presentation/notificacion
     AvisarNuevoEstudianteUseCase,
     SeleccionarMensajeUseCase,
     MotorEnvioNotificacionUseCase,
+    SilenciarPorGraduacionUseCase,
+    ExcluirSilenciadosUseCase,
   ],
 })
 export class NotificacionesModule {}
