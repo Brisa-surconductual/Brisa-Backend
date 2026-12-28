@@ -3,11 +3,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import type { ActorAuditoria } from '../../../../shared/application/ports/auditoria-administrativa.port';
 import { PrismaAuditoriaAdministrativaAdapter } from '../../../../shared/infrastructure/persistence/prisma-auditoria-administrativa.adapter';
-import { TipoEventoNarrativo } from '../../domain/enums/tipo-evento-narrativo.enum';
+import { registrarGestionBrisa } from './auditoria-brisa';
 import { TipoRecursoBrisa as Tipo } from '../../domain/enums/tipo-recurso-brisa.enum';
 import { EstadoRecursoBrisa as Estado } from '../../domain/enums/estado-recurso-brisa.enum';
 import type { EtapaBrisa } from '../../domain/enums/etapa-brisa.enum';
-import { crearRegistroBitacora } from '../../domain/policies/evento-narrativo.policy';
 import {
   comprobarPublicacion,
   ErrorRecurso,
@@ -313,34 +312,11 @@ export class PrismaRecursosBrisaRepository implements RecursosBrisaRepository {
       estado_recurso: r.estado,
       ...(r.version && { id_version: r.version.id, version: r.version.numero }),
     });
-    const { datos } = crearRegistroBitacora({
-      tipo_evento: TipoEventoNarrativo.GESTION_RECURSO_BRISA,
-      id_usuario: actor.idUsuario,
-      id_sesion: actor.idSesionAutenticacion,
-      id_recurso_narrativo: nuevo.id,
-      estado_anterior: estado(anterior),
-      estado_nuevo: estado(nuevo),
-      marca_temporal: new Date().toISOString(),
-    });
-    await tx.bitacora.create({
-      data: {
-        id_registro: datos.idRegistro,
-        id_usuario: datos.idUsuario,
-        id_sesion: datos.idSesion,
-        id_recurso_narrativo: datos.idRecursoNarrativo,
-        tipo_evento: datos.tipoEvento,
-        estado_anterior: datos.estadoAnterior as Prisma.InputJsonObject,
-        estado_nuevo: datos.estadoNuevo as Prisma.InputJsonObject,
-        marca_temporal: datos.marcaTemporal,
-      },
-    });
-    await this.auditoria.registrarEn(tx, {
-      actor,
-      accion: 'GESTION_CONTENIDO_NARRATIVO',
-      recursoAfectado: 'RECURSO_BRISA',
-      idRecurso: nuevo.id,
-      idParticipante: null,
-      estado: 'EXITOSA',
+    await registrarGestionBrisa(tx, this.auditoria, actor, {
+      id: nuevo.id,
+      recurso: 'RECURSO_BRISA',
+      anterior: estado(anterior),
+      nuevo: estado(nuevo),
       detalle: {
         accion,
         tipo: nuevo.tipo,

@@ -1,4 +1,8 @@
 import type { Provider } from '@nestjs/common';
+import { TerminosNotificacionPort } from '../application/ports/terminos-notificacion.port';
+import { TextosBrisaRepository } from '../domain/repositories/textos-brisa.repository';
+import { M07TerminosNotificacionAdapter } from './notificaciones/m07-terminos-notificacion.adapter';
+import { PrismaTextosBrisaRepository } from './persistence/prisma-textos-brisa.repository';
 import {
   AlmacenamientoBrisaPort,
   ValidarArchivosBrisaPort,
@@ -20,6 +24,11 @@ import { CapituloRepository } from '../domain/repositories/capitulo.repository';
 import { PrismaCapituloRepository } from './persistence/prisma-capitulo.repository';
 
 export const GamificacionInfrastructureProviders: Provider[] = [
+  {
+    provide: TerminosNotificacionPort,
+    useClass: M07TerminosNotificacionAdapter,
+  },
+  { provide: TextosBrisaRepository, useClass: PrismaTextosBrisaRepository },
   { provide: RecursosBrisaRepository, useClass: PrismaRecursosBrisaRepository },
   { provide: AlmacenamientoBrisaPort, useClass: S3AlmacenamientoBrisaAdapter },
   { provide: ValidarArchivosBrisaPort, useClass: ValidarArchivosBrisaAdapter },

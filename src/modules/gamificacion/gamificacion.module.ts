@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { BancoMensajesModule } from '../notificaciones/banco-mensajes.module';
+import { ConsultaVozBrisaPort } from './application/ports/consulta-voz-brisa.port';
 import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { GraduacionSimbolicaPort } from './application/ports/graduacion-simbolica.port';
 import { M07GraduacionSimbolicaAdapter } from './infrastructure/notificaciones/m07-graduacion-simbolica.adapter';
@@ -17,7 +19,13 @@ import {
 
 /** M-06 Gamificación y storytelling. */
 @Module({
-  imports: [PrismaModule, UsuariosModule, CronogramaModule, NotificacionesModule],
+  imports: [
+    PrismaModule,
+    UsuariosModule,
+    CronogramaModule,
+    NotificacionesModule,
+    BancoMensajesModule,
+  ],
   controllers: [...GamificacionPresentationProviders],
   providers: [
     {
@@ -29,6 +37,10 @@ import {
     ...GamificacionGuardProviders,
     RolesGuard,
   ],
-  exports: [RegistroNarrativoPort, ConsultaBitacoraNarrativaPort],
+  exports: [
+    RegistroNarrativoPort,
+    ConsultaBitacoraNarrativaPort,
+    ConsultaVozBrisaPort,
+  ],
 })
 export class GamificacionModule {}
