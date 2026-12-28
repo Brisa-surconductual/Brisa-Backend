@@ -10,6 +10,7 @@ import type {
   ResultadoEnvioPush,
   ResultadoIntentoEnvio,
   SolicitudEnvioPush,
+  SuscripcionPush,
 } from '../../domain/push.types';
 import { EnviosPushRepository } from '../../domain/repositories/envios-push.repository';
 import { OptOutNotificacionesRepository } from '../../domain/repositories/opt-out-notificaciones.repository';
@@ -66,13 +67,39 @@ export class EnviarNotificacionPushUseCase {
     // Invocación repetida: se devuelve el estado actual sin enviar otra vez.
     if (!creado) return aResultado(envio);
 
-    return aResultado(await this.intentar(envio));
+    return aResultado(await this.intentar(envio, solicitud.tokenMotor));
   }
 
   /** Ejecuta un intento de un envío ya reclamado (EN_PROCESO) y guarda el resultado. */
-  async intentar(envio: EnvioPush): Promise<EnvioPush> {
-    const resultadoIntento = await this.ejecutarIntento(envio);
-    await this.envios.guardarResultado(envio.idEnvio, resultadoIntento);
+  async intentar(envio: EnvioPush, tokenMotor?: string): Promise<EnvioPush> {
+    if (envio.estado !== 'EN_PROCESO') return envio;
+    const vigente = envio.expiraEn.getTime() - Date.now() >= 1000;
+    const apagada =
+      vigente &&
+      (await this.optOut.desactivadas([envio.idUsuario])).has(envio.idUsuario);
+    const disponible = vigente && !apagada && this.webPush.disponible();
+    const suscripciones = disponible
+      ? await this.suscripciones.listarDeUsuario(envio.idUsuario)
+      : [];
+    const expiradas: string[] = [];
+    const resultadoIntento = await this.envios.intentarProtegido(
+      envio,
+      (gestionado) =>
+        this.ejecutarIntento(
+          envio,
+          apagada,
+          disponible,
+          suscripciones,
+          expiradas,
+          gestionado,
+        ),
+      tokenMotor,
+    );
+    await Promise.all(
+      expiradas.map((endpoint) =>
+        this.suscripciones.eliminarPorEndpoint(endpoint),
+      ),
+    );
     return {
       ...envio,
       estado: resultadoIntento.estado,
@@ -84,6 +111,11 @@ export class EnviarNotificacionPushUseCase {
 
   private async ejecutarIntento(
     envio: EnvioPush,
+    apagada: boolean,
+    disponible: boolean,
+    suscripciones: SuscripcionPush[],
+    expiradas: string[],
+    gestionado: boolean,
   ): Promise<ResultadoIntentoEnvio> {
     const intentos = envio.intentos + 1;
     const segundosRestantes = Math.floor(
@@ -106,16 +138,12 @@ export class EnviarNotificacionPushUseCase {
       return final('EXPIRADA', 'TTL_EXPIRADO_EN_REINTENTO');
     }
     // RF-96: con las notificaciones desactivadas no sale nada, tampoco en reintentos.
-    const apagadas = await this.optOut.desactivadas([envio.idUsuario]);
-    if (apagadas.has(envio.idUsuario)) {
+    if (apagada) {
       return final('CANCELADA', CAUSA_OPT_OUT_ACTIVO);
     }
-    if (!this.webPush.disponible()) {
+    if (!disponible) {
       return final('FALLIDA', 'PUSH_NO_CONFIGURADO');
     }
-    const suscripciones = await this.suscripciones.listarDeUsuario(
-      envio.idUsuario,
-    );
     if (suscripciones.length === 0) {
       return final('FALLIDA', 'SUSCRIPCION_NO_REGISTRADA');
     }
@@ -140,13 +168,10 @@ export class EnviarNotificacionPushUseCase {
     );
 
     // Las suscripciones que el servicio push dio de baja se eliminan.
-    await Promise.all(
-      respuestas.flatMap((respuesta, i) =>
-        respuesta.tipo === 'SUSCRIPCION_EXPIRADA'
-          ? [this.suscripciones.eliminarPorEndpoint(suscripciones[i].endpoint)]
-          : [],
-      ),
-    );
+    respuestas.forEach((respuesta, i) => {
+      if (respuesta.tipo === 'SUSCRIPCION_EXPIRADA')
+        expiradas.push(suscripciones[i].endpoint);
+    });
 
     // ENTREGADA = al menos un servicio push aceptó la notificación.
     if (respuestas.some(({ tipo }) => tipo === 'ACEPTADA')) {
@@ -158,6 +183,24 @@ export class EnviarNotificacionPushUseCase {
         r.tipo === 'TRANSITORIO',
     );
     if (transitorio) {
+      if (gestionado) {
+        const base = this.configuracion.reintentos().retardoBaseSegundos;
+        // RF-97: la vigencia individual, no un límite técnico de cuatro intentos, gobierna la cola.
+        const retardo = Math.min(
+          Math.max(base, 900),
+          base * 2 ** Math.min(intentos - 1, 20),
+        );
+        return {
+          estado: 'PENDIENTE',
+          intentos,
+          causa: null,
+          ultimoError: transitorio.detalle.slice(0, 500),
+          entregadoEn: null,
+          proximoIntentoEn: new Date(
+            Math.min(envio.expiraEn.getTime(), Date.now() + retardo * 1000),
+          ),
+        };
+      }
       const decision = decidirReintento(
         intentos,
         segundosRestantes,
