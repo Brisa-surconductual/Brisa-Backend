@@ -160,6 +160,7 @@ model usuarios {
   preferencias_usuario                                                              preferencias_usuario?
   registros_completados_recibidos                                                   registros_completados_recibidos?
   suscripciones_push                                                                suscripciones_push[]
+  usuarios_silenciados                                                              usuarios_silenciados?
   actividad_entrada_chat                                                            actividad_entrada_chat?
   adherencia_global                                                                 adherencia_global[]
   adherencia_sesiones                                                               adherencia_sesiones[]
@@ -2584,6 +2585,18 @@ model motor_reclamos {
 model vigencias_mensaje {
   tipo  tipo_mensaje_enum @id
   horas Int
+
+  @@schema("notificaciones")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model usuarios_silenciados {
+  id_usuario           String   @id @db.Uuid
+  id_evento_graduacion String   @unique @db.Uuid
+  fecha_graduacion     DateTime @db.Timestamptz(6)
+  registrado_en        DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  canceladas           Int?
+  usuarios             usuarios @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("notificaciones")
 }
