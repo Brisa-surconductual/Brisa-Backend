@@ -1,6 +1,6 @@
 import { ExcepcionInfraestructura } from '../../../../shared/domain/exceptions';
 
-/** Fallo técnico de la persistencia de M-06 (modo degradado, RF-118). */
+/** Fallo técnico de M-06 o de lo que necesita (modo degradado, RF-118). */
 export class GamificacionNoDisponibleException extends ExcepcionInfraestructura {
   readonly tipo = 'NO_DISPONIBLE';
 
