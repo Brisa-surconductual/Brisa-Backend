@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { RolesGuard } from '../../shared/presentation/guards/role-guard';
 import { UsuariosModule } from '../usuarios/usuarios.module';
+import { SosLecturaModule } from '../chat/sos-lectura.module';
 import { NotificacionesApplicationProviders } from './application/notificaciones.providers';
 import { EnviarNotificacionPushUseCase } from './application/use-cases/enviar-notificacion-push.use-case';
 import { ActualizarEstadoNotificacionUseCase } from './application/use-cases/actualizar-estado-notificacion.use-case';
@@ -20,6 +21,7 @@ import { NotificacionesPresentationProviders } from './presentation/notificacion
     PrismaModule,
     forwardRef(() => UsuariosModule),
     ParametrosNotificacionModule,
+    SosLecturaModule,
   ],
   controllers: [...NotificacionesPresentationProviders],
   providers: [

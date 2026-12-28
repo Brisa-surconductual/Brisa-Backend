@@ -31,7 +31,6 @@ export interface EstadoDestinatarioMotor {
   activo: boolean;
   esEstudiante: boolean;
   graduado: boolean;
-  sosActivo: boolean;
 }
 
 export interface ResumenCupoMotor {
