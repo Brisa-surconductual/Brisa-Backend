@@ -18,6 +18,17 @@ export const EVENTOS_NOTIFICACION = {
     destinatario: 'EQUIPO_PSICOLOGIA',
   },
   INACTIVIDAD_DIARIA: { tipo: 'RECORDATORIO_USO', destinatario: 'ESTUDIANTE' },
+  LOGRO_CONDUCTUAL: { tipo: 'MOTIVACIONAL', destinatario: 'ESTUDIANTE' },
+  INICIO_UNIDAD_TEMPORAL: {
+    tipo: 'ACOMPANAMIENTO_EMOCIONAL',
+    destinatario: 'ESTUDIANTE',
+  },
+  CRAVING_ELEVADO: { tipo: 'PREVENCION_RECAIDA', destinatario: 'ESTUDIANTE' },
+  RACHA_EN_PAUSA: { tipo: 'RACHA_EN_PAUSA', destinatario: 'ESTUDIANTE' },
+  CELEBRACION_NARRATIVA: {
+    tipo: 'CELEBRACION_LOGRO',
+    destinatario: 'ESTUDIANTE',
+  },
 } as const satisfies Record<string, DefinicionEvento>;
 
 export type EventoNotificacion = keyof typeof EVENTOS_NOTIFICACION;
