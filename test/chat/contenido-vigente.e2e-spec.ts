@@ -312,7 +312,7 @@ describe('Contenido vigente - sesiones PWA de estudiante y administrativo (e2e)'
       await solicitudAdministrativa()
         .expect(200)
         .expect('Cache-Control', 'no-store')
-        .expect([contenidoHttp()]);
+        .expect([contenidoAdministrativoHttp()]);
       expect(consultar).toHaveBeenCalledWith(idUsuarioA, expect.any(Date));
       expect(consultar).toHaveBeenCalledTimes(1);
       const fechaConsulta = consultar.mock.calls[0][1];
@@ -327,10 +327,10 @@ describe('Contenido vigente - sesiones PWA de estudiante y administrativo (e2e)'
       );
       await solicitudAdministrativa(idUsuarioA)
         .expect(200)
-        .expect([contenidoHttp(idUsuarioA)]);
+        .expect([contenidoAdministrativoHttp(idUsuarioA)]);
       await solicitudAdministrativa(idUsuarioB)
         .expect(200)
-        .expect([contenidoHttp(idUsuarioB)]);
+        .expect([contenidoAdministrativoHttp(idUsuarioB)]);
       expect(consultar.mock.calls.map(([id]) => id)).toEqual([
         idUsuarioA,
         idUsuarioB,
@@ -569,5 +569,12 @@ describe('Contenido vigente - sesiones PWA de estudiante y administrativo (e2e)'
       fecha_inicio_disponibilidad: '2026-10-01T00:00:00.000Z',
       fecha_fin_disponibilidad: '2026-10-15T00:00:00.000Z',
     };
+  }
+
+  /** El listado administrativo agrega la marca de historia de la unidad. */
+  function contenidoAdministrativoHttp(
+    idContenido?: string,
+  ): Record<string, unknown> {
+    return { ...contenidoHttp(idContenido), tiene_historia: true };
   }
 });
