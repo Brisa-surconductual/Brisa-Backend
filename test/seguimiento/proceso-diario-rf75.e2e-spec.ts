@@ -60,11 +60,12 @@ conPostgres('RF-75: proceso programado diario (HU #473)', () => {
       .compile();
 
     const comienzo = new Date(`${inicio}T00:00:00-05:00`);
+    // Solo puede haber un consentimiento vigente: ambos usuarios aceptan el mismo.
+    const consentimiento = randomUUID();
+    await propietario.$executeRaw`
+      INSERT INTO usuario.consentimientos (id_consentimiento, version_consentimiento, url_contenido, titulo)
+      VALUES (${consentimiento}::uuid, ${'rf75-' + consentimiento.slice(0, 8)}, 'https://example.invalid/c', 'Consentimiento de prueba')`;
     for (const id of [estudiante, sinCronograma]) {
-      const consentimiento = randomUUID();
-      await propietario.$executeRaw`
-        INSERT INTO usuario.consentimientos (id_consentimiento, version_consentimiento, url_contenido, titulo)
-        VALUES (${consentimiento}::uuid, ${'rf75-' + consentimiento.slice(0, 8)}, 'https://example.invalid/c', 'Consentimiento de prueba')`;
       await propietario.$executeRaw`
         INSERT INTO usuario.usuarios (id_usuario, correo_electronico, contrasena_hash, rol, estado_registro,
           consentimiento_aceptado, registro_consumo_aceptado, id_consentimiento)
@@ -95,14 +96,28 @@ conPostgres('RF-75: proceso programado diario (HU #473)', () => {
     SELECT estado::text, usuarios_omitidos, usuarios_fallidos, unidades_cerradas
     FROM seguimiento.ejecuciones_programadas ORDER BY fecha_inicio DESC LIMIT 1`;
   const cierres = () => propietario.$queryRaw<object[]>`
-    SELECT id_unidad_temporal, racha_al_cierre FROM seguimiento.cierres_unidad
-    WHERE id_usuario = ${estudiante}::uuid`;
+    SELECT id_unidad_temporal, racha_al_cierre, sin_participacion
+    FROM seguimiento.cierres_unidad WHERE id_usuario = ${estudiante}::uuid`;
+  // RF-75: sin chat ni diario entre sus fechas, la unidad se cierra marcada.
+  const cierreSinParticipacion = {
+    id_unidad_temporal: cerrada,
+    racha_al_cierre: 0,
+    sin_participacion: true,
+  };
 
-  // El cierre guarda la racha y es inmutable: espera a que exista el RF-59.
-  it('deja definitiva la unidad terminada de quien nunca usó la app, sin registrar su cierre', async () => {
+  it('cierra como sin participación la unidad terminada de quien nunca usó la app', async () => {
     await ejecutar();
 
-    await expect(cierres()).resolves.toEqual([]);
+    await expect(cierres()).resolves.toEqual([cierreSinParticipacion]);
+    // RF-69: el puntaje se calcula igual y queda observado; RF-70 lo clasifica.
+    await expect(
+      propietario.$queryRaw`
+        SELECT p.puntaje::float AS puntaje, n.nivel::text AS nivel,
+          p.observacion_calculo::text LIKE '%UNIDAD_SIN_PARTICIPACION%' AS observado
+        FROM seguimiento.puntajes_progreso p
+        JOIN seguimiento.niveles_progreso n USING (id_usuario, id_unidad_temporal)
+        WHERE id_usuario = ${estudiante}::uuid AND id_unidad_temporal = ${cerrada}::uuid`,
+    ).resolves.toEqual([{ puntaje: 0, nivel: 'INICIAL', observado: true }]);
     await expect(
       propietario.$queryRaw`
         SELECT a.tipo_valor::text AS adherencia, t.tipo_valor::text AS tendencia
@@ -111,7 +126,7 @@ conPostgres('RF-75: proceso programado diario (HU #473)', () => {
         WHERE id_usuario = ${estudiante}::uuid AND id_unidad_temporal = ${cerrada}::uuid`,
     ).resolves.toEqual([{ adherencia: 'DEFINITIVO', tendencia: 'DEFINITIVO' }]);
     await expect(ultima()).resolves.toMatchObject([
-      { estado: 'COMPLETADA', usuarios_fallidos: 0, unidades_cerradas: 0 },
+      { estado: 'COMPLETADA', usuarios_fallidos: 0, unidades_cerradas: 1 },
     ]);
     await expect(
       propietario.$queryRaw`
@@ -127,10 +142,10 @@ conPostgres('RF-75: proceso programado diario (HU #473)', () => {
     ).resolves.toEqual([{ total: 1 }]);
   }, 60_000);
 
-  it('repetirlo el mismo día omite al estudiante', async () => {
+  it('repetirlo el mismo día omite al estudiante y conserva el cierre', async () => {
     await ejecutar();
 
-    await expect(cierres()).resolves.toEqual([]);
+    await expect(cierres()).resolves.toEqual([cierreSinParticipacion]);
     await expect(ultima()).resolves.toMatchObject([
       { estado: 'COMPLETADA', unidades_cerradas: 0 },
     ]);
