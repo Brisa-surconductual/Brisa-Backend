@@ -14,6 +14,8 @@ import {
 } from '../../domain/repositories/capitulo.repository';
 import { PrismaGamificacionRepository } from './prisma-gamificacion.repository';
 
+import { comprobarSecuencia } from './secuencia-capitulos';
+
 const SELECCION = {
   id_capitulo: true,
   id_fase: true,
@@ -92,14 +94,19 @@ export class PrismaCapituloRepository
     { fase, ordenCapitulo }: Partial<PosicionCapitulo>,
   ): Promise<CapituloConUso> {
     return this.escribir(async () => {
-      const fila = await this.prisma.capitulo.update({
-        where: { id_capitulo: idCapitulo },
-        data: {
-          id_fase: fase,
-          orden_capitulo: ordenCapitulo,
-          fecha_actualizacion: new Date(),
-        },
-        select: SELECCION,
+      const fila = await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gamificacion.capitulo'))`;
+        const cambio = await tx.capitulo.update({
+          where: { id_capitulo: idCapitulo },
+          data: {
+            id_fase: fase,
+            orden_capitulo: ordenCapitulo,
+            fecha_actualizacion: new Date(),
+          },
+          select: SELECCION,
+        });
+        await comprobarSecuencia(tx, [idCapitulo]);
+        return cambio;
       });
       return (await this.conUso([fila]))[0];
     });
@@ -128,6 +135,10 @@ export class PrismaCapituloRepository
             },
           });
         }
+        await comprobarSecuencia(
+          tx,
+          cambios.map((c) => c.idCapitulo),
+        );
       }),
     );
   }

@@ -220,6 +220,32 @@ const formal =
 const cercano =
   /\b(?:hola|contigo|conmigo|juntos|juntas|tu|tus|te|ti|yo|me|mi|aqui|estoy|estare|sigo|seguimos|acompaño|acompañarte|puedes|quieras|quieres|tienes|has|vas|eres|recorriste|lograste|hiciste|mira|respira|gracias|bienvenid[oa]|que bueno|verte|volver|vamos|paso a paso|a tu ritmo)\b/u;
 
+function lenguajeProhibido(palabras: string): boolean {
+  return Boolean(
+    detectarTerminos(palabras, prohibidos).length ||
+    comparacion.test(palabras) ||
+    chantaje.test(palabras) ||
+    /\b(?:vape\w*|nicotin\w*|cigarr\w*|diagnostic\w*|adicci\w*|dependen\w*|reproche|reg[aá]ño)\b/u.test(
+      palabras,
+    ),
+  );
+}
+
+/** RF-167 para narración en la app. Admite párrafos y títulos. */
+export function lenguajeNarrativoValido(texto: string): boolean {
+  const palabras = normalizarTexto(texto)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return (
+    Boolean(palabras) &&
+    !lenguajeProhibido(palabras) &&
+    !formal.test(palabras) &&
+    !/[{}<>]|https?:\/\/|\bwww\.|\p{Cc}|\p{Bidi_Control}/u.test(
+      texto.replace(/[\r\n\t]/g, ' '),
+    )
+  );
+}
+
 export function validarVoz(
   frase: FraseBrisa,
   terminos: string[] = [],
@@ -242,15 +268,7 @@ export function validarVoz(
   )
     return Resultado.RECHAZADO_PRIVACIDAD;
 
-  if (
-    detectarTerminos(palabras, prohibidos).length ||
-    comparacion.test(palabras) ||
-    chantaje.test(palabras) ||
-    /\b(?:vape\w*|nicotin\w*|cigarr\w*|diagnostic\w*|adicci\w*|dependen\w*|reproche|reg[aá]ño)\b/u.test(
-      palabras,
-    )
-  )
-    return Resultado.RECHAZADO_TERMINO_PROHIBIDO;
+  if (lenguajeProhibido(palabras)) return Resultado.RECHAZADO_TERMINO_PROHIBIDO;
 
   const sensible =
     frase.situacion === Situacion.SOS || frase.situacion === Situacion.RECAIDA;

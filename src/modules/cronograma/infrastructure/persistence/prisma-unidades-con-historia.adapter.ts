@@ -8,6 +8,19 @@ export class PrismaUnidadesConHistoriaAdapter extends UnidadesConHistoriaPort {
     super();
   }
 
+  listarUnidadesHistoria() {
+    return this.prisma.unidades_temporales.findMany({
+      where: { tiene_historia: true },
+      select: {
+        id_unidad_temporal: true,
+        nombre_unidad: true,
+        id_cronograma: true,
+        orden_unidad: true,
+      },
+      orderBy: [{ id_cronograma: 'asc' }, { orden_unidad: 'asc' }],
+    });
+  }
+
   async existeUnidadConHistoria(): Promise<boolean> {
     const unidad = await this.prisma.unidades_temporales.findFirst({
       where: { tiene_historia: true },

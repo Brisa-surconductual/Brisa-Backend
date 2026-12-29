@@ -1,3 +1,5 @@
+import { PrismaContenidoCapituloRepository } from './persistence/prisma-contenido-capitulo.repository';
+import { ContenidoCapituloRepository } from '../domain/repositories/contenido-capitulo.repository';
 import type { Provider } from '@nestjs/common';
 import { TerminosNotificacionPort } from '../application/ports/terminos-notificacion.port';
 import { TextosBrisaRepository } from '../domain/repositories/textos-brisa.repository';
@@ -24,6 +26,10 @@ import { CapituloRepository } from '../domain/repositories/capitulo.repository';
 import { PrismaCapituloRepository } from './persistence/prisma-capitulo.repository';
 
 export const GamificacionInfrastructureProviders: Provider[] = [
+  {
+    provide: ContenidoCapituloRepository,
+    useClass: PrismaContenidoCapituloRepository,
+  },
   {
     provide: TerminosNotificacionPort,
     useClass: M07TerminosNotificacionAdapter,

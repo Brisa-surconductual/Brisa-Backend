@@ -26,6 +26,7 @@ describe('PrismaCapituloRepository (RF-105)', () => {
     },
     semana_vivida: { findMany: jest.fn() },
     $executeRaw: jest.fn(),
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   const repo = new PrismaCapituloRepository(prisma as unknown as PrismaService);
@@ -81,6 +82,10 @@ describe('PrismaCapituloRepository (RF-105)', () => {
       (tarea: (tx: typeof prisma) => Promise<unknown>) => tarea(prisma),
     );
 
+    prisma.$queryRaw.mockResolvedValue([
+      { id: 'a', fase: 1, orden: 2, etapa: null, unidad: null },
+      { id: 'b', fase: 1, orden: 1, etapa: null, unidad: null },
+    ]);
     await repo.reordenar(FaseNarrativa.INICIO, [
       { idCapitulo: 'b', ordenCapitulo: 1 },
       { idCapitulo: 'a', ordenCapitulo: 2 },

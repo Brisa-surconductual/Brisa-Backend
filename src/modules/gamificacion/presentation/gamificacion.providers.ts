@@ -1,3 +1,4 @@
+import { ContenidoCapituloController } from './controllers/contenido-capitulo.controller';
 import type { Provider, Type } from '@nestjs/common';
 import {
   TextosBrisaController,
@@ -16,6 +17,7 @@ import { GestionNarrativaRolesGuard } from './guards/gestion-narrativa-roles.gua
 
 /** Controladores de M-06. */
 export const GamificacionPresentationProviders: Type[] = [
+  ContenidoCapituloController,
   TextosBrisaController,
   VozBrisaController,
   CapitulosController,

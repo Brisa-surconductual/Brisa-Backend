@@ -21,19 +21,34 @@ export interface ContenidoCapituloProps {
   readonly fechaActualizacion: Date;
 }
 
+export function contenidoCompleto(
+  datos: Pick<
+    ContenidoCapituloProps,
+    | 'titulo'
+    | 'textoHistoria'
+    | 'mensajeTerapeutico'
+    | 'etapa'
+    | 'expresion'
+    | 'idVersionEscenario'
+  >,
+): boolean {
+  return (
+    tieneTexto(datos.titulo) &&
+    tieneTexto(datos.textoHistoria) &&
+    tieneTexto(datos.mensajeTerapeutico) &&
+    datos.etapa !== null &&
+    datos.expresion !== null &&
+    datos.idVersionEscenario !== null
+  );
+}
+
 /** RF-114: una versión de la semana de la historia. */
 export class ContenidoCapitulo {
   constructor(readonly datos: ContenidoCapituloProps) {
     exigirVersion(datos.version);
     exigir(
       datos.estado !== EstadoCapitulo.PUBLICADO ||
-        (tieneTexto(datos.titulo) &&
-          tieneTexto(datos.textoHistoria) &&
-          tieneTexto(datos.mensajeTerapeutico) &&
-          datos.etapa !== null &&
-          datos.expresion !== null &&
-          datos.idVersionEscenario !== null &&
-          datos.fechaPublicacion !== null),
+        (contenidoCompleto(datos) && datos.fechaPublicacion !== null),
       'CONTENIDO_INCOMPLETO',
       'No se puede publicar un capítulo con contenido incompleto.',
     );
