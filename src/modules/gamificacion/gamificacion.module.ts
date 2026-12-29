@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BancoMensajesModule } from '../notificaciones/banco-mensajes.module';
+import { ConsultaLogrosNarrativosPort } from './application/ports/consulta-logros-narrativos.port';
 import { ConsultaMapeoNarrativoPort } from './application/ports/consulta-mapeo-narrativo.port';
 import { ConsultaVozBrisaPort } from './application/ports/consulta-voz-brisa.port';
 import { NotificacionesModule } from '../notificaciones/notificaciones.module';
@@ -43,6 +44,7 @@ import {
     ConsultaBitacoraNarrativaPort,
     ConsultaVozBrisaPort,
     ConsultaMapeoNarrativoPort,
+    ConsultaLogrosNarrativosPort,
   ],
 })
 export class GamificacionModule {}

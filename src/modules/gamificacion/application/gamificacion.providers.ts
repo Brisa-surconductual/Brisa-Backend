@@ -1,3 +1,5 @@
+import { ConsultaLogrosNarrativosPort } from './ports/consulta-logros-narrativos.port';
+import { GestionarCatalogoLogrosUseCase } from './use-cases/logros/gestionar-catalogo-logros.use-case';
 import { GestionarMapeoNarrativoUseCase } from './use-cases/mapeo/gestionar-mapeo-narrativo.use-case';
 import { GestionarContenidoCapituloUseCase } from './use-cases/capitulo/gestionar-contenido-capitulo.use-case';
 import type { Provider } from '@nestjs/common';
@@ -18,6 +20,11 @@ import { EliminarCapituloUseCase } from './use-cases/capitulo/eliminar-capitulo.
 import { ReordenarFaseUseCase } from './use-cases/capitulo/reordenar-fase.use-case';
 
 export const GamificacionApplicationProviders: Provider[] = [
+  GestionarCatalogoLogrosUseCase,
+  {
+    provide: ConsultaLogrosNarrativosPort,
+    useExisting: GestionarCatalogoLogrosUseCase,
+  },
   GestionarMapeoNarrativoUseCase,
 
   GestionarContenidoCapituloUseCase,

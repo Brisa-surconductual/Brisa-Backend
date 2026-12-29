@@ -1,5 +1,9 @@
+import { CatalogoLogrosController } from './controllers/catalogo-logros.controller';
 import { MapeoNarrativoController } from './controllers/mapeo-narrativo.controller';
-import { GestionMapeoGuard } from './guards/gestion-mapeo.guard';
+import {
+  GestionMapeoGuard,
+  GestionLogrosGuard,
+} from './guards/gestion-administrativa.guard';
 import { ContenidoCapituloController } from './controllers/contenido-capitulo.controller';
 import type { Provider, Type } from '@nestjs/common';
 import {
@@ -19,6 +23,7 @@ import { GestionNarrativaRolesGuard } from './guards/gestion-narrativa-roles.gua
 
 /** Controladores de M-06. */
 export const GamificacionPresentationProviders: Type[] = [
+  CatalogoLogrosController,
   MapeoNarrativoController,
 
   ContenidoCapituloController,
@@ -31,6 +36,7 @@ export const GamificacionPresentationProviders: Type[] = [
 
 export const GamificacionGuardProviders: Provider[] = [
   GestionMapeoGuard,
+  GestionLogrosGuard,
   DisenoBrisaGuard,
   CsrfEnEscriturasGuard,
   GestionNarrativaRolesGuard,

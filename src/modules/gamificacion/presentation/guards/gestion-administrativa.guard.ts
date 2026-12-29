@@ -11,8 +11,10 @@ import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation
 import { actorBrisa } from './diseno-brisa.guard';
 
 @Injectable()
-export class GestionMapeoGuard implements CanActivate {
-  private readonly logger = new Logger(GestionMapeoGuard.name);
+abstract class GestionAdministrativaGuard implements CanActivate {
+  protected abstract readonly recurso: string;
+  protected abstract readonly mensaje: string;
+  private readonly logger = new Logger(this.constructor.name);
   constructor(
     private readonly roles: RolesGuard,
     private readonly auditoria: AuditoriaAdministrativaPort,
@@ -35,7 +37,7 @@ export class GestionMapeoGuard implements CanActivate {
       await this.auditoria.registrar({
         actor: actorBrisa(req),
         accion: 'INTENTO_ACCESO_NO_AUTORIZADO',
-        recursoAfectado: 'MAPEO_NARRATIVO',
+        recursoAfectado: this.recurso,
         idRecurso: null,
         idParticipante: null,
         estado: 'DENEGADA',
@@ -43,11 +45,23 @@ export class GestionMapeoGuard implements CanActivate {
       });
     } catch {
       this.logger.error(
-        'No fue posible auditar el acceso denegado al mapeo narrativo.',
+        'No fue posible auditar el acceso denegado a ' + this.recurso,
       );
     }
-    throw new ForbiddenException(
-      'No cuenta con los permisos necesarios para modificar la configuración del mapeo narrativo.',
-    );
+    throw new ForbiddenException(this.mensaje);
   }
+}
+
+@Injectable()
+export class GestionMapeoGuard extends GestionAdministrativaGuard {
+  protected readonly recurso = 'MAPEO_NARRATIVO';
+  protected readonly mensaje =
+    'No cuenta con los permisos necesarios para modificar la configuración del mapeo narrativo.';
+}
+
+@Injectable()
+export class GestionLogrosGuard extends GestionAdministrativaGuard {
+  protected readonly recurso = 'LOGRO_NARRATIVO';
+  protected readonly mensaje =
+    'No tiene permisos para gestionar logros narrativos.';
 }

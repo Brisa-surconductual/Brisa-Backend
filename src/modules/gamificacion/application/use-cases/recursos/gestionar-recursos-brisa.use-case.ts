@@ -1,3 +1,4 @@
+import { validarVersionRecurso } from '../../services/validar-version-recurso';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { ActorAuditoria } from '../../../../../shared/application/ports/auditoria-administrativa.port';
@@ -6,7 +7,6 @@ import type { EtapaBrisa } from '../../../domain/enums/etapa-brisa.enum';
 import {
   ErrorRecurso,
   errorGuardar,
-  comprobarPublicacion,
   validarPieza,
   type Archivos,
   type Objetos,
@@ -94,7 +94,12 @@ export class GestionarRecursosBrisaUseCase {
       );
       if (!candidata?.version)
         throw new ErrorRecurso(404, 'No existe la versión solicitada.');
-      await this.validarVersion(candidata);
+      await validarVersionRecurso(
+        this.archivos,
+        this.validar,
+        candidata.tipo,
+        candidata.version,
+      );
       // Fijar el número validado si otra carga llega antes de la transacción.
       version = candidata.version.numero;
     }
@@ -104,35 +109,6 @@ export class GestionarRecursosBrisaUseCase {
       estado_recurso: recurso.estado,
       version_recurso: recurso.version ? String(recurso.version.numero) : null,
     };
-  }
-
-  private async validarVersion(recurso: RecursoBrisa) {
-    const v = recurso.version!;
-    comprobarPublicacion(recurso.tipo, v.texto, v.pesoKb, v.variantes);
-    try {
-      const archivos: Archivos =
-        recurso.tipo === Tipo.IMAGEN_FIJA_NOTIFICACION
-          ? {
-              icono_192: await this.archivos.leer(v.variantes.icono_192),
-              icono_512: await this.archivos.leer(v.variantes.icono_512),
-              badge: await this.archivos.leer(v.variantes.badge),
-            }
-          : { archivo: await this.archivos.leer(v.clave) };
-      const resultado = await this.validar.validar(recurso.tipo, archivos);
-      if (
-        resultado.pesoKb !== v.pesoKb ||
-        resultado.lienzo !== v.variantes.viewBox ||
-        resultado.principal.mimetype !== v.variantes.formato ||
-        (archivos.icono_192 && v.clave !== v.variantes.icono_192)
-      )
-        throw new ErrorRecurso(
-          422,
-          'El archivo almacenado no coincide con la versión registrada.',
-        );
-    } catch (error) {
-      if (error instanceof ErrorRecurso) throw error;
-      throw errorGuardar();
-    }
   }
 
   async listar(tipo: Tipo | undefined, diseno: boolean) {

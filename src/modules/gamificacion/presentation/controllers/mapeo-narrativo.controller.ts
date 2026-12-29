@@ -12,24 +12,15 @@ import {
   Query,
   Req,
   UseFilters,
-  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { Roles } from '../../../../shared/presentation/decorators/roles.decorator';
-import { SinAuditoriaGeneral } from '../../../../shared/presentation/decorators/sin-auditoria-general.decorator';
 import { HTTP_POR_TIPO } from '../../../../shared/presentation/filters/estado-error-http';
-import { AlcanceSesion } from '../../../usuarios/domain/enums/alcance-sesion.enum';
-import { Rol } from '../../../usuarios/domain/enums/rol.enum';
-import { AlcancesSesion } from '../../../usuarios/presentation/decorators/alcances-sesion.decorator';
-import { PermitirDisenoBrisa } from '../../../usuarios/presentation/decorators/permitir-diseno-brisa.decorator';
-import { SessionAuthGuard } from '../../../usuarios/presentation/guards/session-auth.guard';
-import { SessionScopeGuard } from '../../../usuarios/presentation/guards/session-scope.guard';
+import { AccesoGestionAdministrativa } from '../decorators/acceso-gestion-administrativa.decorator';
 import type { AuthenticatedSessionRequest } from '../../../usuarios/presentation/http/authenticated-session-request';
 import { GestionarMapeoNarrativoUseCase } from '../../application/use-cases/mapeo/gestionar-mapeo-narrativo.use-case';
 import { ErrorMapeo } from '../../domain/policies/mapeo-narrativo.policy';
-import { CsrfEnEscriturasGuard } from '../guards/csrf-en-escrituras.guard';
 import { actorBrisa } from '../guards/diseno-brisa.guard';
-import { GestionMapeoGuard } from '../guards/gestion-mapeo.guard';
+import { GestionMapeoGuard } from '../guards/gestion-administrativa.guard';
 import {
   ConsultaMapeoDto,
   MapeoNarrativoDto,
@@ -48,17 +39,7 @@ class MapeoFilter implements ExceptionFilter {
 }
 
 @Controller(['m06/admin/mapeo', 'api/v1/m06/admin/mapeo'])
-@SinAuditoriaGeneral()
-@AlcancesSesion(AlcanceSesion.COMPLETA)
-@Roles(Rol.ADMINISTRATIVO, Rol.COORDINADOR_PSI)
-// Permite identificar la sesión de Diseño para auditar su denegación en GestionMapeoGuard.
-@PermitirDisenoBrisa()
-@UseGuards(
-  SessionAuthGuard,
-  SessionScopeGuard,
-  GestionMapeoGuard,
-  CsrfEnEscriturasGuard,
-)
+@AccesoGestionAdministrativa(GestionMapeoGuard)
 @UseFilters(MapeoFilter)
 export class MapeoNarrativoController {
   constructor(private readonly mapeo: GestionarMapeoNarrativoUseCase) {}

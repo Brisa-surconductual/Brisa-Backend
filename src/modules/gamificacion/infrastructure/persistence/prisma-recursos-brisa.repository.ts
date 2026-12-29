@@ -253,6 +253,20 @@ export class PrismaRecursosBrisaRepository implements RecursosBrisaRepository {
   }
 
   private async comprobarUso(tx: Tx, r: RecursoBrisa) {
+    const [logro] = await tx.$queryRaw<{ ocupado: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM gamificacion.logro_version v
+        JOIN gamificacion.recurso_version imagen ON imagen.id_version = v.id_version_recurso
+        JOIN gamificacion.logro l ON l.id_logro = v.id_logro
+        WHERE imagen.id_recurso = ${r.id}::uuid
+          AND ((l.estado = 'ACTIVO' AND l.id_version_vigente = v.id_version)
+             OR EXISTS (SELECT 1 FROM gamificacion.logro_usuario u WHERE u.id_version_logro = v.id_version))
+      ) AS ocupado`;
+    if (logro.ocupado)
+      throw new ErrorRecurso(
+        409,
+        'El recurso está asociado a un logro activo o desbloqueado.',
+      );
     if (r.tipo !== Tipo.ACCESORIO && r.tipo !== Tipo.ESCENARIO) return;
     const [uso] = await tx.$queryRaw<{ ocupado: boolean }[]>`
       SELECT EXISTS (

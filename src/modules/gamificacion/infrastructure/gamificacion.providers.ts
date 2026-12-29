@@ -1,3 +1,5 @@
+import { CatalogoLogrosRepository } from '../domain/repositories/catalogo-logros.repository';
+import { PrismaCatalogoLogrosRepository } from './persistence/prisma-catalogo-logros.repository';
 import { ConsultaMapeoNarrativoPort } from '../application/ports/consulta-mapeo-narrativo.port';
 import { MapeoNarrativoRepository } from '../domain/repositories/mapeo-narrativo.repository';
 import { PrismaMapeoNarrativoRepository } from './persistence/prisma-mapeo-narrativo.repository';
@@ -30,6 +32,10 @@ import { CapituloRepository } from '../domain/repositories/capitulo.repository';
 import { PrismaCapituloRepository } from './persistence/prisma-capitulo.repository';
 
 export const GamificacionInfrastructureProviders: Provider[] = [
+  {
+    provide: CatalogoLogrosRepository,
+    useClass: PrismaCatalogoLogrosRepository,
+  },
   ConsultaMapeoNarrativoAdapter,
   {
     provide: ConsultaMapeoNarrativoPort,
