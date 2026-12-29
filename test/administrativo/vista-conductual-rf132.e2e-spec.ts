@@ -22,6 +22,7 @@ const DATOS = {
   tasa_adherencia_promedio: 0.7342184,
   alertas_inactividad_pendientes: 0,
   alertas_craving_pendientes: 1,
+  total_sin_participacion: 1,
   fecha_actualizacion: '2026-11-23T06:10:00-05:00',
 };
 const FECHA_UTC = '2026-11-23T11:10:00.000Z';
@@ -430,6 +431,8 @@ conPostgres('Vistas agregadas con PostgreSQL y fuentes simuladas', () => {
         motivo_sin_datos: null,
         mensaje: null,
         datos: narrativa,
+        filtros_aplicados: {},
+        filtros_omitidos: [],
       });
       expect(obtenerNarrativa).toHaveBeenCalledWith(id);
       expect(obtenerNotificaciones).not.toHaveBeenCalled();
@@ -485,6 +488,8 @@ conPostgres('Vistas agregadas con PostgreSQL y fuentes simuladas', () => {
         mensaje:
           'La cohorte activa no cuenta todavía con métricas de efectividad de notificaciones consolidadas.',
         datos: null,
+        filtros_aplicados: {},
+        filtros_omitidos: [],
       });
     });
 
