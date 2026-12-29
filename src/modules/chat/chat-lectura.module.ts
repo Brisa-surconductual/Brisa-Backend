@@ -34,7 +34,6 @@ import { PrismaVariablesEtiquetadasRepository } from './infrastructure/persisten
   exports: [
     ActividadChatPort,
     VariablesEtiquetadasPort,
-    VariablesEtiquetadasRepository,
     PerfilClinicoVigentePort,
   ],
 })
