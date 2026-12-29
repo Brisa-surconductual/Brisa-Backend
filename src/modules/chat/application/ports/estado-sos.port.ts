@@ -8,18 +8,13 @@ import type {
 export abstract class EstadoSosPort {
   abstract consultar(entrada: ConsultaEstadoSos): Promise<EstadoSos>;
 
-  /** La misma lectura, sobre la conexión de la transacción recibida. */
-  abstract consultarEnTransaccion(
+  /**
+   * Lee el estado sobre `tx` e impide que comience una activación de SOS
+   * mientras dure su candado. Devuelve null, sin esperar, si ya hay una
+   * activación en curso: en ese caso no se debe entregar.
+   */
+  abstract consultarExcluyendoActivacion(
     entrada: ConsultaEstadoSos,
     tx: ContextoTransaccional,
-  ): Promise<EstadoSos>;
-
-  /**
-   * Impide que comience una activación de SOS mientras dure el candado en `tx`.
-   * Devuelve false, sin esperar, si ya hay una activación en curso.
-   */
-  abstract intentarExcluirActivacion(
-    idUsuario: string,
-    tx: ContextoTransaccional,
-  ): Promise<boolean>;
+  ): Promise<EstadoSos | null>;
 }

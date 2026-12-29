@@ -19,22 +19,17 @@ export class PrismaEstadoSosAdapter extends EstadoSosPort {
     return this.leer(this.prisma, entrada);
   }
 
-  consultarEnTransaccion(
+  async consultarExcluyendoActivacion(
     entrada: ConsultaEstadoSos,
     tx: ContextoTransaccional,
-  ): Promise<EstadoSos> {
-    return this.leer(tx as Prisma.TransactionClient, entrada);
-  }
-
-  async intentarExcluirActivacion(
-    idUsuario: string,
-    tx: ContextoTransaccional,
-  ): Promise<boolean> {
+  ): Promise<EstadoSos | null> {
+    const conexion = tx as Prisma.TransactionClient;
     // Comparte el candado de activación de M03.
-    const [gate] = await (tx as Prisma.TransactionClient).$queryRaw<
+    const [gate] = await conexion.$queryRaw<
       { adquirido: boolean }[]
-    >`SELECT pg_try_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${idUsuario}::uuid::text, 0)) AS adquirido`;
-    return gate.adquirido;
+    >`SELECT pg_try_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${entrada.id_usuario}::uuid::text, 0)) AS adquirido`;
+    if (!gate.adquirido) return null;
+    return this.leer(conexion, entrada);
   }
 
   private async leer(
