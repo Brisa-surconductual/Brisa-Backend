@@ -255,8 +255,7 @@ export class MotorEnvioNotificacionUseCase {
         s.expiraEn,
         parametros.FRANJAS_HORARIAS,
       );
-      if (!siguiente && !envio)
-        return this.terminar(s, 'NO_ENVIADA', 'INTERVALO_MINIMO');
+      if (!siguiente) return this.terminar(s, 'NO_ENVIADA', 'INTERVALO_MINIMO');
       return this.motor.aplazar(
         id,
         siguiente?.fecha ?? s.expiraEn,
