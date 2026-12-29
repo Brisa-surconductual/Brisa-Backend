@@ -9,14 +9,13 @@ import { VariablesEtiquetadasRepository } from './domain/repositories/variables-
 import { PrismaPerfilClinicoVigenteAdapter } from './infrastructure/persistence/prisma-perfil-clinico-vigente.adapter';
 import { PrismaActividadChatAdapter } from './infrastructure/persistence/prisma-actividad-chat.adapter';
 import { PrismaVariablesEtiquetadasRepository } from './infrastructure/persistence/prisma-variables-etiquetadas.repository';
-import { SosLecturaModule } from './sos-lectura.module';
 
 /*
  * Lecturas del chat para otros módulos. Vive aparte de ChatModule porque este
  * importa AdministrativoModule, que a su vez importa SeguimientoModule.
  */
 @Module({
-  imports: [PrismaModule, CronogramaModule, SosLecturaModule],
+  imports: [PrismaModule, CronogramaModule],
   providers: [
     { provide: ActividadChatPort, useClass: PrismaActividadChatAdapter },
     {
@@ -33,7 +32,6 @@ import { SosLecturaModule } from './sos-lectura.module';
     },
   ],
   exports: [
-    SosLecturaModule,
     ActividadChatPort,
     VariablesEtiquetadasPort,
     VariablesEtiquetadasRepository,
