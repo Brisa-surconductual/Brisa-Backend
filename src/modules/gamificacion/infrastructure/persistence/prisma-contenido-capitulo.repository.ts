@@ -19,6 +19,7 @@ import {
   type VersionSemana,
 } from '../../domain/repositories/contenido-capitulo.repository';
 import { recursosDeVersiones, versionesElegidas } from './piezas-capitulo';
+import { ConsultaMapeoNarrativoAdapter } from './consulta-mapeo-narrativo.adapter';
 import { comprobarSecuencia } from './secuencia-capitulos';
 
 type Tx = Prisma.TransactionClient;
@@ -47,6 +48,7 @@ export class PrismaContenidoCapituloRepository implements ContenidoCapituloRepos
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditoria: PrismaAuditoriaAdministrativaAdapter,
+    private readonly consulta: ConsultaMapeoNarrativoAdapter,
   ) {}
 
   async consultar(id: string) {
@@ -283,12 +285,14 @@ export class PrismaContenidoCapituloRepository implements ContenidoCapituloRepos
 
   private async escribir(operacion: (tx: Tx) => Promise<VersionSemana>) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const resultado = await this.prisma.$transaction(async (tx) => {
         // Comparte los bloqueos de reordenamiento y archivo de piezas.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gamificacion.capitulo'))`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gamificacion.recursos_brisa'))`;
         return operacion(tx);
       });
+      this.consulta.invalidar();
+      return resultado;
     } catch (error: unknown) {
       if (error instanceof ExcepcionDominio) throw error;
       this.logger.error(

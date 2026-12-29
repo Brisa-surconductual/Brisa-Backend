@@ -1,3 +1,5 @@
+import { MapeoNarrativoController } from './controllers/mapeo-narrativo.controller';
+import { GestionMapeoGuard } from './guards/gestion-mapeo.guard';
 import { ContenidoCapituloController } from './controllers/contenido-capitulo.controller';
 import type { Provider, Type } from '@nestjs/common';
 import {
@@ -17,6 +19,8 @@ import { GestionNarrativaRolesGuard } from './guards/gestion-narrativa-roles.gua
 
 /** Controladores de M-06. */
 export const GamificacionPresentationProviders: Type[] = [
+  MapeoNarrativoController,
+
   ContenidoCapituloController,
   TextosBrisaController,
   VozBrisaController,
@@ -26,6 +30,7 @@ export const GamificacionPresentationProviders: Type[] = [
 ];
 
 export const GamificacionGuardProviders: Provider[] = [
+  GestionMapeoGuard,
   DisenoBrisaGuard,
   CsrfEnEscriturasGuard,
   GestionNarrativaRolesGuard,

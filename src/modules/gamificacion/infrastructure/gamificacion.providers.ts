@@ -1,3 +1,7 @@
+import { ConsultaMapeoNarrativoPort } from '../application/ports/consulta-mapeo-narrativo.port';
+import { MapeoNarrativoRepository } from '../domain/repositories/mapeo-narrativo.repository';
+import { PrismaMapeoNarrativoRepository } from './persistence/prisma-mapeo-narrativo.repository';
+import { ConsultaMapeoNarrativoAdapter } from './persistence/consulta-mapeo-narrativo.adapter';
 import { PrismaContenidoCapituloRepository } from './persistence/prisma-contenido-capitulo.repository';
 import { ContenidoCapituloRepository } from '../domain/repositories/contenido-capitulo.repository';
 import type { Provider } from '@nestjs/common';
@@ -26,6 +30,16 @@ import { CapituloRepository } from '../domain/repositories/capitulo.repository';
 import { PrismaCapituloRepository } from './persistence/prisma-capitulo.repository';
 
 export const GamificacionInfrastructureProviders: Provider[] = [
+  ConsultaMapeoNarrativoAdapter,
+  {
+    provide: ConsultaMapeoNarrativoPort,
+    useExisting: ConsultaMapeoNarrativoAdapter,
+  },
+  {
+    provide: MapeoNarrativoRepository,
+    useClass: PrismaMapeoNarrativoRepository,
+  },
+
   {
     provide: ContenidoCapituloRepository,
     useClass: PrismaContenidoCapituloRepository,
