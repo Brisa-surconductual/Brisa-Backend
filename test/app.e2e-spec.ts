@@ -16,11 +16,15 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
+  it('/health (GET) responde sin sesión y sin caché', () => {
     return request(app.getHttpServer())
-      .get('/')
+      .get('/health')
       .expect(200)
-      .expect('Hello World!');
+      .expect('Cache-Control', 'no-store')
+      .expect({
+        status: 'ok',
+        revision: process.env.RENDER_GIT_COMMIT ?? 'local',
+      });
   });
 
   afterEach(async () => {

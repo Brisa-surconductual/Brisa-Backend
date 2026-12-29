@@ -47,12 +47,18 @@ import { CorreoElectronico } from '../../src/modules/usuarios/domain/value-objec
 import {
   arbolDominio,
   arbolGrupalPublicable,
+  arbolPublicable,
   fecha,
   ids,
   valorEsperado,
 } from './fixtures/arbol-hu03.fixture';
 
 jest.setTimeout(30_000);
+
+// Jest declara sus comparadores asimétricos como `any`: aquí quedan tipados.
+const cualquiera = (tipo: unknown): unknown => expect.any(tipo);
+const objetoCon = (parcial: object): unknown =>
+  expect.objectContaining(parcial);
 
 describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
   const hash = (valor: string) =>
@@ -62,10 +68,13 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     obtenerFlujo: jest.fn(),
     obtenerArbol: jest.fn(),
     buscarNodo: jest.fn(),
+    buscarNodosPorIds: jest.fn(),
     buscarTransicion: jest.fn(),
     buscarTipoNodo: jest.fn(),
     listarFlujos: jest.fn(),
     listarFlujosPersonalizados: jest.fn(),
+    buscarPublicadoUnico: jest.fn(),
+    obtenerUltimaVersionSinPerfil: jest.fn(),
     buscarPublicadoDeUnidad: jest.fn(),
     buscarBorradorDeUnidad: jest.fn(),
     obtenerUltimaVersionDeUnidad: jest.fn(),
@@ -75,12 +84,14 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     listarTiposNodo: jest.fn(),
     listarTiposEntrada: jest.fn(),
     listarContenidosCronograma: jest.fn(),
-    existeContenidoCronograma: jest.fn(),
+    existeContenido: jest.fn(),
+    listarContenidosConProgramaciones: jest.fn(),
     guardarFlujo: jest.fn(),
     guardarFlujos: jest.fn(),
     guardarArbolClonado: jest.fn(),
     guardarNodo: jest.fn(),
     guardarTransicion: jest.fn(),
+    guardarTransiciones: jest.fn(),
   } satisfies jest.Mocked<ArbolConversacionalRepository>;
   const arbolPublicado = () =>
     new ArbolConversacional(
@@ -89,7 +100,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       arbol.transiciones,
     );
   // Los flujos grupales nuevos pertenecen siempre a una unidad temporal.
-  const idUnidad = '00000000-0000-4000-8000-0000000000aa';
+  const idUnidad = ids.unidad;
   const arbolPublicadoDeUnidad = () =>
     new ArbolConversacional(
       new FlujoConversacional(
@@ -124,7 +135,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     id_nodo_origen: ids.origen,
     id_nodo_destino: ids.destino,
     regla_validacion: reglaTransicion,
-    orden_evaluacion: 1,
+    orden_evaluacion: 2,
   };
   const base = '/chat/admin';
   const rutas: Array<{
@@ -270,6 +281,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       new TipoNodoConversacional(ids.tipo, 'MENSAJE'),
     ]);
     repo.listarContenidosCronograma.mockResolvedValue([]);
+    repo.listarContenidosConProgramaciones.mockResolvedValue([]);
     repo.listarTiposEntrada.mockResolvedValue([
       new TipoEntradaConversacional(ids.entrada, 'TEXTO_LIBRE'),
     ]);
@@ -336,7 +348,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       .expect(201);
     expect(respuesta.body).toMatchObject({
       data: {
-        id_flujo: expect.any(String),
+        id_flujo: cualquiera(String),
         estado: 'BORRADOR',
         version: 1,
         creado_por: ids.actor,
@@ -434,13 +446,13 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     });
   });
 
-  it('03-C usa false para nodo inicial y null para opcionales omitidos', async () => {
+  it('03-C usa false para nodo inicial, el orden de creación y null para opcionales omitidos', async () => {
     const respuesta = await admin('post', `/flujos/${ids.flujo}/nodos`)
       .send(bodyNodo)
       .expect(201);
     expect(respuesta.body).toMatchObject({
       data: {
-        id_nodo: expect.any(String),
+        id_nodo: cualquiera(String),
         id_flujo: ids.flujo,
         id_tipo_nodo: ids.tipo,
         es_nodo_inicial: false,
@@ -449,8 +461,10 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     expect(repo.guardarNodo).toHaveBeenCalledWith(
       expect.objectContaining({
         esNodoInicial: false,
-        orden: null,
-        idContenidoCronograma: null,
+        // RF-25: el orden inicial es el de creación (máximo actual + 1).
+        orden: 2,
+        idContenido: null,
+        diaUnidad: null,
         creadoPor: ids.actor,
       }),
       ids.actor,
@@ -468,22 +482,20 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
   );
 
   it('03-D permite limpiar campos anulables y resuelve el flujo desde el nodo', async () => {
-    const respuesta = await admin('patch', `/nodos/${ids.origen}`)
-      .send({ orden: null, id_contenido_cronograma: null })
+    const respuesta = await admin('patch', `/nodos/${ids.destino}`)
+      .send({ orden: null, id_contenido: null })
       .expect(200);
     expect(respuesta.body).toHaveProperty('data.fecha_actualizacion');
     expect(repo.guardarNodo).toHaveBeenCalledWith(
       expect.objectContaining({
         idFlujo: ids.flujo,
-        idNodo: ids.origen,
+        idNodo: ids.destino,
         orden: null,
-        idContenidoCronograma: null,
-        contenido: {
-          texto: 'Mensaje',
-          entrada: { tipo: 'NUMERICO', min: 0, max: 10 },
-        },
+        idContenido: null,
+        contenido: { texto: 'Mensaje' },
       }),
       ids.actor,
+      [],
     );
   });
 
@@ -497,10 +509,10 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       .expect(201);
     expect(respuesta.body).toMatchObject({
       data: {
-        id_regla: expect.any(String),
+        id_regla: cualquiera(String),
         id_flujo: ids.flujo,
         regla_validacion: {
-          id_regla_validacion: expect.any(String),
+          id_regla_validacion: cualquiera(String),
           operador_condicion: 'IGUALDAD',
           valor_esperado: valorEsperado,
           tipo_dato: 'NUMERICO',
@@ -510,15 +522,18 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     });
     expect(respuesta.body).not.toHaveProperty('data.id_transicion');
     expect(respuesta.body).not.toHaveProperty('data.valor_condicion');
-    expect(repo.guardarTransicion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idFlujo: ids.flujo,
-        reglaValidacion: expect.objectContaining({
-          operadorCondicion: OperadorCondicion.IGUALDAD,
-          valorEsperado,
-          tipoDato: TipoDatoValidacion.NUMERICO,
+    expect(repo.guardarTransiciones).toHaveBeenCalledWith(
+      [
+        objetoCon({
+          idFlujo: ids.flujo,
+          ordenEvaluacion: 2,
+          reglaValidacion: objetoCon({
+            operadorCondicion: OperadorCondicion.IGUALDAD,
+            valorEsperado,
+            tipoDato: TipoDatoValidacion.NUMERICO,
+          }),
         }),
-      }),
+      ],
       ids.actor,
     );
   });
@@ -527,7 +542,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     await admin('post', `/flujos/${ids.flujo}/transiciones`)
       .send({ ...bodyTransicion, id_regla_validacion: ids.validacion })
       .expect(400);
-    expect(repo.guardarTransicion).not.toHaveBeenCalled();
+    expect(repo.guardarTransiciones).not.toHaveBeenCalled();
   });
 
   it('03-E rechaza un valor esperado que el nodo origen no define', async () => {
@@ -537,16 +552,38 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         regla_validacion: { ...reglaTransicion, valor_esperado: { valor: 11 } },
       })
       .expect(400);
-    expect(repo.guardarTransicion).not.toHaveBeenCalled();
+    expect(repo.guardarTransiciones).not.toHaveBeenCalled();
   });
 
-  it.each(Object.keys(bodyTransicion))('03-E requiere %s', async (campo) => {
-    const cuerpo: Record<string, unknown> = { ...bodyTransicion };
-    delete cuerpo[campo];
+  it.each(['id_nodo_origen', 'id_nodo_destino', 'regla_validacion'])(
+    '03-E requiere %s',
+    async (campo) => {
+      const cuerpo: Record<string, unknown> = { ...bodyTransicion };
+      delete cuerpo[campo];
+      await admin('post', `/flujos/${ids.flujo}/transiciones`)
+        .send(cuerpo)
+        .expect(400);
+      expect(repo.guardarTransiciones).not.toHaveBeenCalled();
+    },
+  );
+
+  it('03-E sin orden_evaluacion asigna el siguiente al máximo del origen', async () => {
+    repo.obtenerArbol.mockResolvedValueOnce(
+      new ArbolConversacional(arbol.flujo, arbol.nodos, [
+        arbol.transiciones[0].actualizar({ ordenEvaluacion: 4 }),
+      ]),
+    );
+    const respuesta = await admin('post', `/flujos/${ids.flujo}/transiciones`)
+      .send({ ...bodyTransicion, orden_evaluacion: undefined })
+      .expect(201);
+    expect(respuesta.body).toHaveProperty('data.orden_evaluacion', 5);
+  });
+
+  it('03-E responde 409 si el origen ya usa ese orden de evaluación', async () => {
     await admin('post', `/flujos/${ids.flujo}/transiciones`)
-      .send(cuerpo)
-      .expect(400);
-    expect(repo.guardarTransicion).not.toHaveBeenCalled();
+      .send({ ...bodyTransicion, orden_evaluacion: 1 })
+      .expect(409);
+    expect(repo.guardarTransiciones).not.toHaveBeenCalled();
   });
 
   it('03-E conserva 422 y NODO_FUERA_DE_FLUJO', async () => {
@@ -564,16 +601,18 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       .send({ orden_evaluacion: 2 })
       .expect(200);
     expect(respuesta.body).toHaveProperty('data.id_regla', ids.transicion);
-    expect(repo.guardarTransicion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        idTransicion: ids.transicion,
-        idFlujo: ids.flujo,
-        ordenEvaluacion: 2,
-        idNodoDestino: ids.destino,
-        reglaValidacion: expect.objectContaining({
-          idReglaValidacion: ids.validacion,
+    expect(repo.guardarTransiciones).toHaveBeenCalledWith(
+      [
+        objetoCon({
+          idTransicion: ids.transicion,
+          idFlujo: ids.flujo,
+          ordenEvaluacion: 2,
+          idNodoDestino: ids.destino,
+          reglaValidacion: objetoCon({
+            idReglaValidacion: ids.validacion,
+          }),
         }),
-      }),
+      ],
       ids.actor,
     );
   });
@@ -584,7 +623,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       await admin('patch', `/transiciones/${ids.transicion}`)
         .send({ [campo]: null })
         .expect(400);
-      expect(repo.guardarTransicion).not.toHaveBeenCalled();
+      expect(repo.guardarTransiciones).not.toHaveBeenCalled();
     },
   );
 
@@ -606,7 +645,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
           regla_validacion: { ...reglaTransicion, valor_esperado: valor },
         })
         .expect(400);
-      expect(repo.guardarTransicion).not.toHaveBeenCalled();
+      expect(repo.guardarTransiciones).not.toHaveBeenCalled();
     },
   );
 
@@ -620,13 +659,15 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         },
       })
       .expect(200);
-    expect(repo.guardarTransicion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reglaValidacion: expect.objectContaining({
-          operadorCondicion: OperadorCondicion.RANGO,
-          valorEsperado: { min: 2, max: 8 },
+    expect(repo.guardarTransiciones).toHaveBeenCalledWith(
+      [
+        objetoCon({
+          reglaValidacion: objetoCon({
+            operadorCondicion: OperadorCondicion.RANGO,
+            valorEsperado: { min: 2, max: 8 },
+          }),
         }),
-      }),
+      ],
       ids.actor,
     );
   });
@@ -641,7 +682,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         },
       })
       .expect(400);
-    expect(repo.guardarTransicion).not.toHaveBeenCalled();
+    expect(repo.guardarTransiciones).not.toHaveBeenCalled();
   });
 
   it('03-H entrega catálogos persistidos y enums coincidentes con el cliente Prisma', async () => {
@@ -656,7 +697,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
           modalidad: Object.values(modalidad_enum),
           tipo_dependencia: Object.values(tipo_dependencia_enum),
           tipo_craving: Object.values(tipo_craving_enum),
-          operador_condicion: ['IGUALDAD', 'RANGO'],
+          // RF-25: SIEMPRE es la regla de "cualquier otra respuesta".
+          operador_condicion: ['IGUALDAD', 'RANGO', 'SIEMPRE'],
           tipo_dato: ['TEXTO', 'NUMERICO', 'FECHA', 'SELECCION'],
           estado_flujo: Object.values(estado_flujo_enum),
         },
@@ -885,9 +927,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         version: 1,
       });
 
-      repo.obtenerArbol.mockResolvedValueOnce(
-        new ArbolConversacional(personalizado, arbol.nodos, arbol.transiciones),
-      );
+      repo.obtenerArbol.mockResolvedValueOnce(arbolPublicable(personalizado));
       const publicado = await historico(
         'post',
         `${base}/${ids.flujo}/publicar`,
@@ -913,7 +953,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         `${base}/${ids.flujo}/nueva-version`,
       ).expect(201);
       expect(nueva.body).toMatchObject({ estado: 'BORRADOR', version: 1 });
-      expect(nueva.body.id_flujo).not.toBe(ids.flujo);
+      expect((nueva.body as { id_flujo: string }).id_flujo).not.toBe(ids.flujo);
     });
   });
 
@@ -1015,7 +1055,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         .expect(201);
       expect(respuesta.body).toEqual({
         data: {
-          id_flujo: expect.any(String),
+          id_flujo: cualquiera(String),
           id_flujo_origen: ids.flujo,
           version: 2,
           estado: 'BORRADOR',
@@ -1023,7 +1063,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
           transiciones_copiadas: 1,
         },
       });
-      expect(respuesta.body.data.id_flujo).not.toBe(ids.flujo);
+      const { data } = respuesta.body as { data: { id_flujo: string } };
+      expect(data.id_flujo).not.toBe(ids.flujo);
       expect(repo.guardarArbolClonado).toHaveBeenCalledWith(
         expect.any(ArbolConversacional),
         ids.flujo,
@@ -1042,14 +1083,16 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
           id_flujo: ids.flujo,
           estado: 'PUBLICADO',
           version: 1,
-          fecha_publicacion: expect.any(String),
+          fecha_publicacion: cualquiera(String),
         },
       });
-      expect(repo.guardarFlujo).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idFlujo: ids.flujo,
-          estado: EstadoFlujoConversacional.PUBLICADO,
-        }),
+      expect(repo.guardarFlujos).toHaveBeenCalledWith(
+        [
+          objetoCon({
+            idFlujo: ids.flujo,
+            estado: EstadoFlujoConversacional.PUBLICADO,
+          }),
+        ],
         ids.actor,
       );
     });
@@ -1068,11 +1111,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         TipoCravingClinico.NEGATIVO,
       );
       repo.obtenerArbol.mockResolvedValueOnce(
-        new ArbolConversacional(
-          borradorPersonalizado,
-          arbol.nodos,
-          arbol.transiciones,
-        ),
+        arbolPublicable(borradorPersonalizado),
       );
       repo.buscarPublicadoPersonalizado.mockResolvedValueOnce(
         new FlujoConversacional(
@@ -1095,7 +1134,10 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       expect(respuesta.body).toMatchObject({
         data: { id_flujo: ids.flujo, estado: 'PUBLICADO' },
       });
-      const [guardados, actor] = repo.guardarFlujos.mock.calls[0];
+      const [guardados, actor] = repo.guardarFlujos.mock.calls[0] as [
+        FlujoConversacional[],
+        string,
+      ];
       expect(guardados.map((f) => [f.idFlujo, f.estado])).toEqual([
         [ids.otroFlujo, EstadoFlujoConversacional.ARCHIVADO],
         [ids.flujo, EstadoFlujoConversacional.PUBLICADO],
@@ -1104,10 +1146,13 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
     });
 
     it('05-C conserva los detalles estructurados del grafo inválido', async () => {
+      // Nodo huérfano: RF-25 v1.2 dice 400 y el código responde 422.
       const detalles = {
-        nodos_huerfanos: [ids.destino],
+        nodos_huerfanos: [{ id_nodo: ids.destino, orden: 1, texto: 'Mensaje' }],
         ciclos: [],
         sin_nodo_inicial: false,
+        sin_nodo_final: true,
+        nodos_sin_salida: [],
       };
       repo.obtenerArbol.mockResolvedValueOnce(
         new ArbolConversacional(arbol.flujo, arbol.nodos, []),
@@ -1131,7 +1176,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
         data: {
           id_flujo: ids.flujo,
           estado: 'ARCHIVADO',
-          fecha_archivado: expect.any(String),
+          fecha_archivado: cualquiera(String),
         },
       });
       expect(repo.guardarFlujo).toHaveBeenCalledWith(
@@ -1154,7 +1199,7 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
       },
       publicar: {
         leer: () => repo.obtenerArbol,
-        persistir: () => repo.guardarFlujo,
+        persistir: () => repo.guardarFlujos,
         valido: () => arbolGrupalPublicable(),
         invalido: () => arbolPublicado(),
       },
@@ -1213,6 +1258,8 @@ describe('HU-03 administrativa HTTP con guards y casos de uso reales', () => {
           'post',
           `/flujos/${ids.flujo}/${accion}`,
         ).expect(500);
+        // El 500 debe venir del fallo de persistencia simulado, no de otro.
+        expect(persistir()).toHaveBeenCalled();
         expect(respuesta.text).not.toContain('conexion-privada-simulada');
       },
     );
