@@ -197,19 +197,18 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
     tx: Prisma.TransactionClient,
     idUsuario: string,
   ): Promise<boolean> {
-    // Si una activación ya comenzó, se difiere la entrega sin esperar a que
-    // acabe su transacción.
-    if (!(await this.estadoSos.intentarExcluirActivacion(idUsuario, tx)))
-      return true;
     await tx.$executeRaw`SAVEPOINT consulta_sos`;
     try {
-      const estado = await this.estadoSos.consultarEnTransaccion(
+      // Si una activación ya comenzó, se difiere la entrega sin esperar a que
+      // acabe su transacción.
+      const estado = await this.estadoSos.consultarExcluyendoActivacion(
         { id_usuario: idUsuario },
         tx,
       );
       const bloqueado =
-        estado.en_curso !== false &&
-        bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx));
+        estado === null ||
+        (estado.en_curso !== false &&
+          bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx)));
       await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
       return bloqueado;
     } catch {
