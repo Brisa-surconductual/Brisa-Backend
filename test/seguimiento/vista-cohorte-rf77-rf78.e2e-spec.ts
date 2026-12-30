@@ -535,8 +535,10 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
     const motor = app.get(ProcesarRecalculoUseCase);
     const individual = app.get(SeguimientoIndividualPort);
     const procesar = async () => {
+      // Se vacía toda la cola: con trabajos pendientes de otro estudiante de la cohorte, la
+      // fotografía reciente no se refresca y la comparación dependería del tiempo transcurrido.
       await propietario.$executeRaw`
-        UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${grupal.id}::uuid`;
+        UPDATE seguimiento.cola_recalculo SET disponible_desde = now()`;
       while (await motor.procesarSiguiente());
     };
     const valores = async () => {
