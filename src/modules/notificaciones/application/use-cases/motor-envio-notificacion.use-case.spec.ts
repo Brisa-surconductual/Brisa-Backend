@@ -7,6 +7,7 @@ import type {
 } from '../../domain/motor-envio.types';
 import { PARAMETROS_POR_DEFECTO } from '../../domain/policies/parametros.policy';
 import { MotorEnvioNotificacionUseCase } from './motor-envio-notificacion.use-case';
+import { SolicitudMotorNoPersistidaException } from '../../domain/repositories/motor-envio.repository';
 
 const ID_USUARIO = '00000000-0000-4000-8000-000000000001';
 const ID = '00000000-0000-4000-8000-0000000000aa';
@@ -252,18 +253,28 @@ describe('MotorEnvioNotificacionUseCase (RF-87/88/89/97)', () => {
     it('execute falla si el evento puntual no quedó registrado', async () => {
       const c = crearCaso();
       c.motor.registrar.mockResolvedValue(null);
-      await expect(c.caso.execute(entrada)).rejects.toThrow(
-        'No se registró el evento puntual.',
+      const fallo = c.caso.execute(entrada);
+      await expect(fallo).rejects.toBeInstanceOf(
+        SolicitudMotorNoPersistidaException,
       );
+      await expect(fallo).rejects.toMatchObject({
+        codigo: 'SOLICITUD_MOTOR_NO_PERSISTIDA',
+        cause: new Error('No se registró el evento puntual.'),
+      });
     });
 
     it('falla si no existe el historial de la solicitud registrada', async () => {
       const c = crearCaso();
       c.motor.siguiente.mockResolvedValue(null);
       c.historial.buscarPorId.mockResolvedValue(null);
-      await expect(c.caso.execute(entrada)).rejects.toThrow(
-        'No existe el historial de la solicitud registrada.',
+      const fallo = c.caso.execute(entrada);
+      await expect(fallo).rejects.toBeInstanceOf(
+        SolicitudMotorNoPersistidaException,
       );
+      await expect(fallo).rejects.toMatchObject({
+        codigo: 'SOLICITUD_MOTOR_NO_PERSISTIDA',
+        cause: new Error('No existe el historial de la solicitud registrada.'),
+      });
     });
 
     it.each([
