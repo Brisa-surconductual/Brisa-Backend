@@ -1,5 +1,9 @@
 import type { Provider, Type } from '@nestjs/common';
 import {
+  TextosBrisaController,
+  VozBrisaController,
+} from './controllers/textos-brisa.controller';
+import {
   IdentidadBrisaController,
   RecursosBrisaController,
 } from './controllers/recursos-brisa.controller';
@@ -12,6 +16,8 @@ import { GestionNarrativaRolesGuard } from './guards/gestion-narrativa-roles.gua
 
 /** Controladores de M-06. */
 export const GamificacionPresentationProviders: Type[] = [
+  TextosBrisaController,
+  VozBrisaController,
   CapitulosController,
   RecursosBrisaController,
   IdentidadBrisaController,

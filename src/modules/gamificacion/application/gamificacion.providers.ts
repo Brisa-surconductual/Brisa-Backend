@@ -1,4 +1,6 @@
 import type { Provider } from '@nestjs/common';
+import { ConsultaVozBrisaPort } from './ports/consulta-voz-brisa.port';
+import { GestionarTextosBrisaUseCase } from './use-cases/textos/gestionar-textos-brisa.use-case';
 import { GestionarRecursosBrisaUseCase } from './use-cases/recursos/gestionar-recursos-brisa.use-case';
 import { ConsultaBitacoraNarrativaPort } from './ports/consulta-bitacora-narrativa.port';
 import { RegistroNarrativoPort } from './ports/registro-narrativo.port';
@@ -14,6 +16,8 @@ import { EliminarCapituloUseCase } from './use-cases/capitulo/eliminar-capitulo.
 import { ReordenarFaseUseCase } from './use-cases/capitulo/reordenar-fase.use-case';
 
 export const GamificacionApplicationProviders: Provider[] = [
+  GestionarTextosBrisaUseCase,
+  { provide: ConsultaVozBrisaPort, useExisting: GestionarTextosBrisaUseCase },
   GestionarRecursosBrisaUseCase,
   EstadoEstructuraService,
   CrearCapituloUseCase,
