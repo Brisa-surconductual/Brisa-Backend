@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { consultarEstadoSos } from '../../chat/infrastructure/persistence/prisma-estado-sos.adapter';
+import { EstadoSosPort } from '../../chat/application/ports/estado-sos.port';
 import {
   bloqueadoPorSos,
   proximaRevisionSos,
@@ -62,7 +62,10 @@ export function aEnvio(f: FilaEnvio): EnvioPush {
 
 @Injectable()
 export class PrismaEnviosPushRepository implements EnviosPushRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly estadoSos: EstadoSosPort,
+  ) {}
 
   async crear(
     e: NuevoEnvioPush,
@@ -194,18 +197,18 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
     tx: Prisma.TransactionClient,
     idUsuario: string,
   ): Promise<boolean> {
-    // Comparte el candado de activación de M03. Si una activación ya comenzó,
-    // se difiere la entrega sin esperar a que acabe su transacción.
-    const [gate] = await tx.$queryRaw<
-      { adquirido: boolean }[]
-    >`SELECT pg_try_advisory_xact_lock(hashtextextended('chat.sos.entrega:' || ${idUsuario}::uuid::text, 0)) AS adquirido`;
-    if (!gate.adquirido) return true;
     await tx.$executeRaw`SAVEPOINT consulta_sos`;
     try {
-      const estado = await consultarEstadoSos(tx, { id_usuario: idUsuario });
+      // Si una activación ya comenzó, se difiere la entrega sin esperar a que
+      // acabe su transacción.
+      const estado = await this.estadoSos.consultarExcluyendoActivacion(
+        { id_usuario: idUsuario },
+        tx,
+      );
       const bloqueado =
-        estado.en_curso !== false &&
-        bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx));
+        estado === null ||
+        (estado.en_curso !== false &&
+          bloqueadoPorSos(estado, await leerMaximoBloqueoSos(tx)));
       await tx.$executeRaw`RELEASE SAVEPOINT consulta_sos`;
       return bloqueado;
     } catch {
