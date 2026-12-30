@@ -18,13 +18,11 @@ import {
   type SolicitudMotorPersistida,
 } from '../../domain/motor-envio.types';
 import type { ParametrosNotificacion } from '../../domain/parametros.types';
-import { validarParametro } from '../../domain/policies/parametros.policy';
 import { validarNuevaNotificacion } from '../../domain/policies/historial-notificacion.policy';
 import {
   causaVigencia,
   diaColombia,
-  instanteIntervalo,
-  limiteDia,
+  evaluarReglasEnvio,
   ventanaHabilitada,
   vigenciaEvento,
 } from '../../domain/policies/motor-envio.policy';
@@ -42,6 +40,7 @@ import { SeleccionarMensajeUseCase } from './seleccionar-mensaje.use-case';
 import { SincronizarHistorialEnvioUseCase } from './sincronizar-historial-envio.use-case';
 import { BloqueoSosService } from '../services/bloqueo-sos.service';
 import { proximaRevisionSos } from '../../domain/policies/bloqueo-sos.policy';
+import { UltimaConfiguracionValidaService } from '../services/ultima-configuracion-valida.service';
 
 const REEVALUACION_MS = 15_000;
 const DESTINOS_ESTUDIANTE = ['CHAT', 'DIARIO', 'GAMIFICACION'];
@@ -50,7 +49,6 @@ const DESTINOS_ESTUDIANTE = ['CHAT', 'DIARIO', 'GAMIFICACION'];
 @Injectable()
 export class MotorEnvioNotificacionUseCase {
   private readonly logger = new Logger(MotorEnvioNotificacionUseCase.name);
-  private parametrosValidos: ParametrosNotificacion | null = null;
 
   constructor(
     private readonly motor: MotorEnvioRepository,
@@ -62,6 +60,7 @@ export class MotorEnvioNotificacionUseCase {
     private readonly actualizar: ActualizarEstadoNotificacionUseCase,
     private readonly sincronizar: SincronizarHistorialEnvioUseCase,
     private readonly bloqueoSos: BloqueoSosService,
+    private readonly configuracion: UltimaConfiguracionValidaService,
   ) {}
 
   async execute(entrada: SolicitudMotorEnvio): Promise<ResultadoMotorEnvio> {
@@ -223,30 +222,24 @@ export class MotorEnvioNotificacionUseCase {
         this.revision(s.expiraEn),
         'FRANJA_HORARIA',
       );
-    const ventana = ventanaHabilitada(
+    const reglas = await evaluarReglasEnvio(
       ahora,
       s.expiraEn,
-      parametros.FRANJAS_HORARIAS,
+      parametros,
+      (dia, limite) =>
+        this.motor.resumenCupo(h.idUsuario, dia.inicio, dia.fin, id, limite),
     );
-    if (!ventana || ventana.fecha > ahora)
+    if (reglas.bloqueo === 'FRANJA_HORARIA')
       return this.motor.aplazar(
         id,
-        ventana?.fecha ?? s.expiraEn,
+        reglas.proximaVentana ?? s.expiraEn,
         'FRANJA_HORARIA',
       );
-    const dia = diaColombia(ahora);
-    const cupo = await this.motor.resumenCupo(
-      h.idUsuario,
-      dia.inicio,
-      dia.fin,
-      id,
-      limiteDia(ahora, parametros),
-    );
-    if (cupo.cantidad >= limiteDia(ahora, parametros)) {
+    if (reglas.bloqueo === 'LIMITE_DIARIO') {
       if (!envio && !s.reservadoEn)
         return this.terminar(s, 'NO_ENVIADA', 'LIMITE_DIARIO');
       const siguiente = ventanaHabilitada(
-        dia.fin,
+        reglas.dia.fin,
         s.expiraEn,
         parametros.FRANJAS_HORARIAS,
       );
@@ -256,10 +249,9 @@ export class MotorEnvioNotificacionUseCase {
         'LIMITE_DIARIO',
       );
     }
-    const intervalo = instanteIntervalo(cupo.ultimaEntrega, parametros, ahora);
-    if (intervalo > ahora) {
+    if (reglas.bloqueo === 'INTERVALO_MINIMO') {
       const siguiente = ventanaHabilitada(
-        intervalo,
+        reglas.disponibleEn,
         s.expiraEn,
         parametros.FRANJAS_HORARIAS,
       );
@@ -270,6 +262,7 @@ export class MotorEnvioNotificacionUseCase {
         'INTERVALO_MINIMO',
       );
     }
+    const { dia, ventana } = reglas;
     if (
       envio &&
       envio.estado === 'PENDIENTE' &&
@@ -433,23 +426,12 @@ export class MotorEnvioNotificacionUseCase {
 
   private async obtenerParametros(): Promise<ParametrosNotificacion | null> {
     try {
-      const p = await this.parametros.obtener();
-      this.parametrosValidos = {
-        LIMITE_DIARIO: validarParametro('LIMITE_DIARIO', p.LIMITE_DIARIO),
-        INTERVALO_MINIMO: validarParametro(
-          'INTERVALO_MINIMO',
-          p.INTERVALO_MINIMO,
-        ),
-        FRANJAS_HORARIAS: validarParametro(
-          'FRANJAS_HORARIAS',
-          p.FRANJAS_HORARIAS,
-        ),
-      };
+      this.configuracion.registrar(await this.parametros.obtener());
     } catch {
       this.logger.warn(
         'Configuración de envío no disponible; se consulta la última válida.',
       );
     }
-    return this.parametrosValidos;
+    return this.configuracion.obtener();
   }
 }

@@ -11,6 +11,7 @@ import {
   autorizarEntregaMotor,
   resultadoProteccion,
 } from './persistence/autorizar-entrega-motor';
+import { UltimaConfiguracionValidaService } from '../application/services/ultima-configuracion-valida.service';
 import type {
   CausaEnvioPush,
   EnvioPush,
@@ -65,6 +66,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly estadoSos: EstadoSosPort,
+    private readonly configuracion: UltimaConfiguracionValidaService,
   ) {}
 
   async crear(
@@ -132,6 +134,7 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
           const autorizacion = await autorizarEntregaMotor(
             tx,
             aEnvio(actual),
+            this.configuracion,
             tokenMotor,
           );
           let r = autorizacion.rechazo;

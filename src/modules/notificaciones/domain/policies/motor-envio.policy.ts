@@ -4,6 +4,7 @@ import type {
   SegmentoFranja,
 } from '../parametros.types';
 import type { TipoMensaje } from '../mensajes.types';
+import type { ResumenCupoMotor } from '../motor-envio.types';
 
 const HORA_MS = 3600000;
 const DIA_MS = 24 * HORA_MS;
@@ -97,6 +98,45 @@ export function instanteIntervalo(
         parametros.INTERVALO_MINIMO.horas * HORA_MS,
     ),
   );
+}
+
+export type EvaluacionReglasEnvio =
+  | { bloqueo: 'FRANJA_HORARIA'; proximaVentana: Date | null }
+  | { bloqueo: 'LIMITE_DIARIO'; dia: ReturnType<typeof diaColombia> }
+  | { bloqueo: 'INTERVALO_MINIMO'; disponibleEn: Date }
+  | {
+      bloqueo: null;
+      dia: ReturnType<typeof diaColombia>;
+      ventana: NonNullable<ReturnType<typeof ventanaHabilitada>>;
+    };
+
+/**
+ * Franja (RF-89), límite diario (RF-87) e intervalo mínimo (RF-88), en ese
+ * orden. El cupo solo se consulta si la franja permite enviar.
+ */
+export async function evaluarReglasEnvio(
+  ahora: Date,
+  expira: Date,
+  parametros: ParametrosNotificacion,
+  consultarCupo: (
+    dia: ReturnType<typeof diaColombia>,
+    limite: number,
+  ) => Promise<ResumenCupoMotor>,
+): Promise<EvaluacionReglasEnvio> {
+  const ventana = ventanaHabilitada(ahora, expira, parametros.FRANJAS_HORARIAS);
+  if (!ventana || ventana.fecha > ahora)
+    return {
+      bloqueo: 'FRANJA_HORARIA',
+      proximaVentana: ventana?.fecha ?? null,
+    };
+  const dia = diaColombia(ahora);
+  const limite = limiteDia(ahora, parametros);
+  const cupo = await consultarCupo(dia, limite);
+  if (cupo.cantidad >= limite) return { bloqueo: 'LIMITE_DIARIO', dia };
+  const disponibleEn = instanteIntervalo(cupo.ultimaEntrega, parametros, ahora);
+  if (disponibleEn > ahora)
+    return { bloqueo: 'INTERVALO_MINIMO', disponibleEn };
+  return { bloqueo: null, dia, ventana };
 }
 
 export function causaVigencia(
