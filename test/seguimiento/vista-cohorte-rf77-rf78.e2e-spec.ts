@@ -91,6 +91,13 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
               id_unidad_temporal,
               inicio: moverDia(inicio, 7 * i),
               fin: moverDia(inicio, 7 * i + 6),
+              // RF-75: la unidad inicia y termina por instante; fin exclusivo.
+              inicio_instante: new Date(
+                `${moverDia(inicio, 7 * i)}T00:00:00-05:00`,
+              ),
+              fin_instante: new Date(
+                `${moverDia(inicio, 7 * (i + 1))}T00:00:00-05:00`,
+              ),
               publicada: false,
             })),
             cierresChat: [],
@@ -212,8 +219,8 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
         1, 1, 'RF-62_v1.1', '{}', '{}', now())`;
     await propietario.$executeRaw`
       INSERT INTO seguimiento.episodios_craving (id_alerta, id_usuario, origen, id_registro_origen,
-        nivel, fecha_episodio, id_unidad_temporal, estado_unidad, version_regla, parametros_usados, referencia_datos_fuente)
-      VALUES (${alerta}::uuid, ${grupal.id}::uuid, 'SOS', ${randomUUID()}::uuid, 4, now(),
+        nivel, umbral, fecha_episodio, id_unidad_temporal, estado_unidad, version_regla, parametros_usados, referencia_datos_fuente)
+      VALUES (${alerta}::uuid, ${grupal.id}::uuid, 'SOS', ${randomUUID()}::uuid, 4, 3, now(),
         ${unidades[0]}::uuid, 'ASIGNADA', 'RF-63_v2.1', '{}', '{}')`;
     await propietario.$executeRaw`
       INSERT INTO seguimiento.inactividad (id_usuario, estado_senal, dias_inactivo, fecha_ultima_interaccion,
@@ -528,8 +535,10 @@ conPostgres('RF-77 y RF-78 con los proveedores reales', () => {
     const motor = app.get(ProcesarRecalculoUseCase);
     const individual = app.get(SeguimientoIndividualPort);
     const procesar = async () => {
+      // Se vacía toda la cola: con trabajos pendientes de otro estudiante de la cohorte, la
+      // fotografía reciente no se refresca y la comparación dependería del tiempo transcurrido.
       await propietario.$executeRaw`
-        UPDATE seguimiento.cola_recalculo SET disponible_desde = now() WHERE id_usuario = ${grupal.id}::uuid`;
+        UPDATE seguimiento.cola_recalculo SET disponible_desde = now()`;
       while (await motor.procesarSiguiente());
     };
     const valores = async () => {
