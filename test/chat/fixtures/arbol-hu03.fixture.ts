@@ -5,6 +5,7 @@ import { ReglaValidacion } from '../../../src/modules/chat/domain/entities/regla
 import { TransicionConversacional } from '../../../src/modules/chat/domain/entities/flujo/transicion-conversacional.entity';
 import { EstadoFlujoConversacional } from '../../../src/modules/chat/domain/enums/estado-flujo-conversacional.enum';
 import { ModalidadConversacional } from '../../../src/modules/chat/domain/enums/modalidad-conversacional-enum';
+import { construirReglaPorDefecto } from '../../../src/modules/chat/domain/policies/regla-por-tipo-entrada';
 import { OperadorCondicion } from '../../../src/modules/chat/domain/enums/operador-condicional.enum';
 import { TipoDatoValidacion } from '../../../src/modules/chat/domain/enums/tipo-dato-validacion-enum';
 
@@ -19,6 +20,9 @@ export const ids = {
   otroFlujo: '00000000-0000-4000-8000-000000000008',
   otraValidacion: '00000000-0000-4000-8000-000000000009',
   entrada: '00000000-0000-4000-8000-000000000010',
+  unidad: '00000000-0000-4000-8000-0000000000aa',
+  final: '00000000-0000-4000-8000-000000000013',
+  porDefecto: '00000000-0000-4000-8000-000000000014',
 };
 export const fecha = new Date('2026-10-17T12:00:00.000Z');
 /** RF-25: el origen pide un número de 0 a 10; su transición, igualdad con 5. */
@@ -93,10 +97,71 @@ export function arbolDominio(): ArbolConversacional {
   );
 }
 
+/** La transición "cualquier otra respuesta" que sale del nodo inicial. */
+function salidaPorDefecto(
+  destino: string,
+  idTransicion = ids.transicion,
+  orden = 1,
+): TransicionConversacional {
+  const base = arbolDominio();
+  return new TransicionConversacional(
+    idTransicion,
+    ids.flujo,
+    ids.origen,
+    destino,
+    orden,
+    construirReglaPorDefecto(base.nodos[0].contenido),
+    fecha,
+  );
+}
+
+/** Copia del nodo en la posición y el día indicados, opcionalmente como final. */
+function ubicar(
+  nodo: NodoConversacional,
+  orden: number,
+  diaUnidad: number | null,
+  esNodoFinal = false,
+): NodoConversacional {
+  return nodo.actualizar({ orden, diaUnidad, esNodoFinal });
+}
+
+// Nodo final: migración 20261121180000_chat_nodo_final_usabilidad (uno por flujo,
+// nunca también inicial). Publicar exige exactamente uno, sin respuesta ni salidas.
+
 /**
- * RF-25: árbol grupal que cumple todo lo que exige publicar: el de
- * `arbolDominio` más los dos nodos de captura clínica, cada uno con una
- * transición por cada valor de su dominio.
+ * RF-25: árbol publicable para un flujo sin unidad temporal. El nodo inicial
+ * conserva su transición de igualdad y lleva "cualquier otra respuesta" a otro
+ * destino, el nodo final; el intermedio avanza solo hasta él por orden.
+ */
+export function arbolPublicable(
+  flujo: FlujoConversacional,
+): ArbolConversacional {
+  const base = arbolDominio();
+  const final = new NodoConversacional(
+    ids.final,
+    ids.flujo,
+    ids.tipo,
+    'MENSAJE',
+    { texto: 'Cierre' },
+    false,
+    3,
+    null,
+    ids.actor,
+    fecha,
+    fecha,
+    true,
+  );
+  return new ArbolConversacional(
+    flujo,
+    [base.nodos[0], ubicar(base.nodos[1], 2, null), final],
+    [base.transiciones[0], salidaPorDefecto(ids.final, ids.porDefecto, 2)],
+  );
+}
+
+/**
+ * RF-25: árbol grupal que cumple todo lo que exige publicar: pertenece a una
+ * unidad temporal, todos sus nodos tienen día, termina en un nodo final y
+ * captura el perfil clínico con una transición por cada valor de su dominio.
  */
 export function arbolGrupalPublicable(): ArbolConversacional {
   const base = arbolDominio();
@@ -149,24 +214,30 @@ export function arbolGrupalPublicable(): ArbolConversacional {
   const craving = ['POSITIVO', 'NEGATIVO'];
   const idDependencia = '00000000-0000-4000-8000-000000000011';
   const idCraving = '00000000-0000-4000-8000-000000000012';
+  const flujo = new FlujoConversacional(
+    ids.flujo,
+    flujoRow.nombre,
+    ModalidadConversacional.GRUPAL,
+    EstadoFlujoConversacional.BORRADOR,
+    1,
+    ids.actor,
+    fecha,
+    null,
+    null,
+    null,
+    null,
+    ids.unidad,
+  );
   return new ArbolConversacional(
-    base.flujo,
+    flujo,
     [
-      base.nodos[0],
-      captura(idDependencia, 'TIPO_DEPENDENCIA', dependencia),
-      captura(idCraving, 'TIPO_CRAVING', craving),
-      base.nodos[1],
+      ubicar(base.nodos[0], 1, 1),
+      ubicar(captura(idDependencia, 'TIPO_DEPENDENCIA', dependencia), 2, 1),
+      ubicar(captura(idCraving, 'TIPO_CRAVING', craving), 3, 1),
+      ubicar(base.nodos[1], 4, 1, true),
     ],
     [
-      new TransicionConversacional(
-        ids.transicion,
-        ids.flujo,
-        ids.origen,
-        idDependencia,
-        1,
-        base.transiciones[0].reglaValidacion,
-        fecha,
-      ),
+      salidaPorDefecto(idDependencia),
       ...salidas(idDependencia, idCraving, dependencia),
       ...salidas(idCraving, ids.destino, craving),
     ],

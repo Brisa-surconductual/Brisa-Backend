@@ -245,7 +245,8 @@ conPostgres('RF-04 permisos individuales con PostgreSQL y sesión real', () => {
     await request(servidor())
       .get(`/admin/participantes/${participante.codigo}/perfil-seguimiento`)
       .set('Cookie', sinPermiso.cookie)
-      .expect(200);
+      // RF-128: sin datos de seguimiento responde 204; el acceso pasó igual.
+      .expect(204);
 
     const filas = await prisma.$queryRaw<{ modalidad: string | null }[]>`
       SELECT detalle->>'modalidad' AS modalidad
@@ -283,7 +284,19 @@ conPostgres('RF-04 permisos individuales con PostgreSQL y sesión real', () => {
     };
 
     await cambiarModalidad(coordinador, 'ABIERTA').expect(200);
-    expect(await estados()).toEqual([200, 200, 200, 200, 200, 200, 404]);
+    // Aquí se verifica el permiso: con acceso, ninguna ruta responde 403.
+    // Participante sin datos: perfil (RF-128) y alertas (RF-129) dan 204. El 422
+    // SIN_INDICADORES de la exportación no lo define RF-145: es el comportamiento
+    // actual del código (cubierto en exportacion-individual.controller.http.spec.ts),
+    // pendiente de definición en el RF. M06 y M07 aún son simulados.
+    expect(await estados()).toEqual([204, 204, 200, 200, 422, 200, 404]);
+    await request(servidor())
+      .get(`${individual}/exportacion.csv`)
+      .set('Cookie', sinPermiso.cookie)
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ codigo: 'SIN_INDICADORES' }),
+      );
 
     await cambiarModalidad(coordinador, 'POR_PERMISO').expect(200);
     expect(await estados()).toEqual([403, 403, 403, 403, 403, 403, 403]);
