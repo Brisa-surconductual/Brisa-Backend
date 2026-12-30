@@ -1,0 +1,1 @@
+- [Trampas de fixtures e2e](project_trampas_fixtures_e2e.md) — consentimiento único vigente, instantes de unidad y aserciones vacías

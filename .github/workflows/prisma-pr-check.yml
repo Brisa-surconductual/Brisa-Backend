@@ -58,7 +58,7 @@ jobs:
 
       # Roles que existen en Neon y a los que las migraciones otorgan permisos (GRANT).
       # brisa_app es el rol con el que se conecta el backend: necesita existir antes de
-      # migrar (para recibir los GRANT) y LOGIN con clave para las e2e de notificaciones.
+      # migrar para recibir los GRANT.
       - name: Create database roles expected by migrations
         env:
           PGPASSWORD: postgres
@@ -67,7 +67,7 @@ jobs:
             DO \$\$ BEGIN
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dev_backend') THEN CREATE ROLE dev_backend NOLOGIN; END IF;
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dba') THEN CREATE ROLE dba NOLOGIN; END IF;
-              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'brisa_app') THEN CREATE ROLE brisa_app LOGIN PASSWORD 'brisa_app'; END IF;
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'brisa_app') THEN CREATE ROLE brisa_app NOLOGIN; END IF;
             END \$\$;"
 
       # Las migraciones SQL son la fuente de verdad: se aplican a una DB vacia.
@@ -99,42 +99,75 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Verify notification engine and message selection with PostgreSQL
+  # Todas las e2e, cada una sobre su propia copia de una base migrada desde cero.
+  e2e:
+    name: E2E con PostgreSQL y Redis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
         env:
-          PGPASSWORD: postgres
-          MOTOR_RF97_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/brisa_motor_ci
-          MOTOR_RF97_TEST_APP_DATABASE_URL: postgresql://brisa_app:brisa_app@127.0.0.1:5432/brisa_motor_ci
-          RF90_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/brisa_rf90_ci
-          RF90_TEST_APP_DATABASE_URL: postgresql://brisa_app:brisa_app@127.0.0.1:5432/brisa_rf90_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: prisma_test_db
+          # Contenedor desechable: las specs cambian de rol sin conocer una clave.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        # Algunas specs solo aceptan su propio puerto local.
+        ports:
+          - 6379:6379
+          - 56379:6379
+          - 56394:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/prisma_test_db?schema=public
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.17.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Los roles deben existir antes de migrar para recibir sus GRANT.
+      - name: Create database roles expected by migrations
         run: |
-          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            -c 'CREATE DATABASE brisa_motor_ci TEMPLATE prisma_test_db;' \
-            -c 'CREATE DATABASE brisa_rf90_ci TEMPLATE prisma_test_db;'
-          specs=(
-            test/notificaciones/motor-envio-rf97.e2e-spec.ts
-            test/notificaciones/seleccion-mensaje-rf90.e2e-spec.ts
-          )
-          pnpm test:e2e --runInBand --json --outputFile=/tmp/e2e-notificaciones.json --runTestsByPath "${specs[@]}"
-          # Las specs usan describe.skip si falta su variable y Jest saldria en verde: se exige
-          # que cada spec cargue y pase, y que no quede ningun caso sin ejecutar.
-          node -e '
-            const [archivo, ...specs] = process.argv.slice(1);
-            const r = require(archivo);
-            const resumen = `exito=${r.success} suites=${r.numTotalTestSuites} suitesFallidas=${r.numFailedTestSuites} erroresDeCarga=${r.numRuntimeErrorTestSuites} casos=${r.numTotalTests} aprobados=${r.numPassedTests} omitidos=${r.numPendingTests}`;
-            console.log(resumen);
-            const completo =
-              r.success === true &&
-              r.numFailedTestSuites === 0 &&
-              r.numRuntimeErrorTestSuites === 0 &&
-              r.numTotalTestSuites === specs.length &&
-              r.numPendingTests === 0 &&
-              r.numTotalTests > 0 &&
-              r.numPassedTests === r.numTotalTests &&
-              specs.every((spec) =>
-                r.testResults.some((t) => t.name.replace(/\\/g, "/").endsWith(`/${spec}`) && t.status === "passed"),
-              );
-            if (!completo) {
-              console.log(`::error::E2E de notificaciones incompletas: ${resumen}`);
-              process.exit(1);
-            }
-          ' /tmp/e2e-notificaciones.json "${specs[@]}"
+          psql -h 127.0.0.1 -U postgres -d prisma_test_db -v ON_ERROR_STOP=1 \
+            -c 'CREATE ROLE dev_backend LOGIN' \
+            -c 'CREATE ROLE dba NOLOGIN' \
+            -c 'CREATE ROLE brisa_app LOGIN' \
+            -c 'CREATE ROLE brisa_rw NOLOGIN'
+
+      - name: Apply migrations to ephemeral DB
+        run: pnpm exec prisma migrate deploy --schema prisma/schema.prisma
+
+      - name: Generate Prisma Client
+        run: pnpm exec prisma generate --schema prisma/schema.prisma
+
+      - name: Run all e2e tests
+        run: node scripts/e2e-ci.mjs
