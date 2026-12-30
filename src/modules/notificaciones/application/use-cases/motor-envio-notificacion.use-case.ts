@@ -29,7 +29,10 @@ import {
   vigenciaEvento,
 } from '../../domain/policies/motor-envio.policy';
 import { HistorialNotificacionesRepository } from '../../domain/repositories/historial-notificaciones.repository';
-import { MotorEnvioRepository } from '../../domain/repositories/motor-envio.repository';
+import {
+  MotorEnvioRepository,
+  SolicitudMotorNoPersistidaException,
+} from '../../domain/repositories/motor-envio.repository';
 import { OptOutNotificacionesRepository } from '../../domain/repositories/opt-out-notificaciones.repository';
 import type { EnvioPush } from '../../domain/push.types';
 import { ActualizarEstadoNotificacionUseCase } from './actualizar-estado-notificacion.use-case';
@@ -63,7 +66,10 @@ export class MotorEnvioNotificacionUseCase {
 
   async execute(entrada: SolicitudMotorEnvio): Promise<ResultadoMotorEnvio> {
     const resultado = await this.procesarEntrada(entrada, false);
-    if (!resultado) throw new Error('No se registró el evento puntual.');
+    if (!resultado)
+      throw new SolicitudMotorNoPersistidaException(
+        new Error('No se registró el evento puntual.'),
+      );
     return resultado;
   }
 
@@ -136,7 +142,9 @@ export class MotorEnvioNotificacionUseCase {
     await this.procesarUsuario(entrada.id_usuario);
     const historial = await this.historial.buscarPorId(id);
     if (!historial)
-      throw new Error('No existe el historial de la solicitud registrada.');
+      throw new SolicitudMotorNoPersistidaException(
+        new Error('No existe el historial de la solicitud registrada.'),
+      );
     return {
       id_notificacion: id,
       estado_entrega: historial.estadoEntrega,

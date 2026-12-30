@@ -1,3 +1,4 @@
+import { ExcepcionInfraestructura } from '../../../../shared/domain/exceptions';
 import type { NuevaNotificacionHistorial } from '../entities/notificacion-historial.entity';
 import type { TipoMensaje } from '../mensajes.types';
 import type {
@@ -6,6 +7,19 @@ import type {
   ResumenCupoMotor,
   SolicitudMotorPersistida,
 } from '../motor-envio.types';
+
+/** La solicitud que se acaba de registrar no quedó guardada como promete el puerto. */
+export class SolicitudMotorNoPersistidaException extends ExcepcionInfraestructura {
+  readonly tipo = 'FALLO_INTERNO';
+
+  constructor(cause: unknown) {
+    super(
+      'No fue posible confirmar el registro de la solicitud de notificación.',
+      'SOLICITUD_MOTOR_NO_PERSISTIDA',
+      cause,
+    );
+  }
+}
 
 export abstract class MotorEnvioRepository {
   abstract estadoDestinatario(
