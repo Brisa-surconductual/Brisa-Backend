@@ -7,6 +7,7 @@ import type {
 } from '../../domain/motor-envio.types';
 import { PARAMETROS_POR_DEFECTO } from '../../domain/policies/parametros.policy';
 import { MotorEnvioNotificacionUseCase } from './motor-envio-notificacion.use-case';
+import { UltimaConfiguracionValidaService } from '../services/ultima-configuracion-valida.service';
 import { SolicitudMotorNoPersistidaException } from '../../domain/repositories/motor-envio.repository';
 
 const ID_USUARIO = '00000000-0000-4000-8000-000000000001';
@@ -139,6 +140,7 @@ function crearCaso(pendiente: SolicitudMotorPersistida = solicitud()) {
     actualizar as never,
     sincronizar as never,
     bloqueoSos as never,
+    new UltimaConfiguracionValidaService(),
   );
   return {
     caso,
