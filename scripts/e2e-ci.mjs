@@ -53,9 +53,11 @@ function preparar(spec, indice) {
   ];
   const bases = variables.filter((v) => v.endsWith('_DATABASE_URL'));
   const interruptor = variables.find((v) => v.endsWith('_E2E_REAL_DB'));
-  const prefijo = codigo.match(
-    /brisa_(?:rf\d+b?|motor|traz|seguimiento)_/,
-  )?.[0];
+  const prefijo = codigo.includes('brisa_m06_')
+    ? `brisa_m06_${indice}_`
+    : codigo.match(
+        /brisa_(?:rf\d+b?|motor|traz|seguimiento)_/,
+      )?.[0];
   const base =
     bases.length || interruptor
       ? (BASES[spec] ?? `${prefijo ?? `brisa_e2e_${indice}_`}ci`)
