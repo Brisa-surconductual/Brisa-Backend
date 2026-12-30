@@ -40,6 +40,8 @@ export interface ResumenCupoMotor {
 
 export interface EnvioMotor extends EnvioPush {
   proximoIntentoEn: Date;
+  /** Petición iniciada sin resultado guardado: ya no se puede cancelar. */
+  enCamino: boolean;
 }
 
 export const PRIORIDAD_MENSAJE: Record<TipoMensaje, number> = {

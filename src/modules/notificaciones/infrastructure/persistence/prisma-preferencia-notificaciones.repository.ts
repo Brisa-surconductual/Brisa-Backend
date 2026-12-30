@@ -104,7 +104,8 @@ type Transaccion = Parameters<Parameters<PrismaService['$transaction']>[0]>[0];
 /**
  * Cancela lo generado o pendiente en el historial (RF-95) y lo que sigue en
  * cola (RF-94). Un envío que ya tiene fila en el historial cuenta una sola vez.
- * Lo que está en proceso se detiene al intentar, cuando el envío revisa la preferencia.
+ * Lo que está en camino (EN_PROCESO con despacho iniciado) no se cancela: su
+ * resultado se guarda al responder el proveedor o al darse por abandonado.
  */
 async function cancelarPendientes(
   tx: Transaccion,
@@ -113,17 +114,21 @@ async function cancelarPendientes(
   await tx.$executeRaw`UPDATE notificaciones.historial h SET estado_entrega='ENTREGADA',causa=NULL,entregado_en=e.entregado_en FROM notificaciones.envios_push e WHERE h.id_notificacion=e.id_notificacion AND h.id_usuario=${idUsuario}::uuid AND h.estado_entrega='PENDIENTE' AND e.estado='ENTREGADA'`;
   const filas = await tx.$queryRaw<{ canceladas: bigint }[]>`
     WITH h AS (
-      UPDATE notificaciones.historial
+      UPDATE notificaciones.historial h
          SET estado_entrega = 'CANCELADA'::notificaciones.estado_entrega_enum,
              causa = ${CAUSA_OPT_OUT_ACTIVO}
        WHERE id_usuario = ${idUsuario}::uuid
          AND estado_entrega IN ('GENERADA', 'PENDIENTE')
+         AND NOT EXISTS (SELECT 1 FROM notificaciones.envios_push e
+                          WHERE e.id_notificacion = h.id_notificacion
+                            AND e.estado = 'EN_PROCESO' AND e.despacho_iniciado_en IS NOT NULL)
       RETURNING id_notificacion
     ), e AS (
       UPDATE notificaciones.envios_push
          SET estado = 'CANCELADA'::notificaciones.estado_envio_push_enum,
              causa = ${CAUSA_OPT_OUT_ACTIVO}
-       WHERE id_usuario = ${idUsuario}::uuid AND estado IN ('PENDIENTE','EN_PROCESO')
+       WHERE id_usuario = ${idUsuario}::uuid
+         AND (estado = 'PENDIENTE' OR (estado = 'EN_PROCESO' AND despacho_iniciado_en IS NULL))
       RETURNING id_notificacion
     )
     SELECT (SELECT count(*) FROM h)
