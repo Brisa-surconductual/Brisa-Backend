@@ -31,9 +31,18 @@ type FilaMotor = FilaHistorial & {
   generado_en: Date;
   reservado_en: Date | null;
 };
-type FilaEnvioMotor = FilaEnvio & { proximo_intento_en: Date };
+type FilaEnvioMotor = FilaEnvio & {
+  proximo_intento_en: Date;
+  en_camino: boolean;
+};
+const COLUMNAS_ENVIO_MOTOR = `${COLUMNAS_ENVIO},proximo_intento_en,
+  (estado='EN_PROCESO' AND despacho_iniciado_en IS NOT NULL) AS en_camino`;
 function aEnvioMotor(fila: FilaEnvioMotor): EnvioMotor {
-  return { ...aEnvio(fila), proximoIntentoEn: fila.proximo_intento_en };
+  return {
+    ...aEnvio(fila),
+    proximoIntentoEn: fila.proximo_intento_en,
+    enCamino: fila.en_camino,
+  };
 }
 
 @Injectable()
@@ -201,7 +210,7 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
 
   async envio(id: string): Promise<EnvioMotor | null> {
     const [fila] = await this.prisma.$queryRawUnsafe<FilaEnvioMotor[]>(
-      `SELECT ${COLUMNAS_ENVIO},proximo_intento_en FROM notificaciones.envios_push WHERE id_notificacion=$1::uuid`,
+      `SELECT ${COLUMNAS_ENVIO_MOTOR} FROM notificaciones.envios_push WHERE id_notificacion=$1::uuid`,
       id,
     );
     return fila ? aEnvioMotor(fila) : null;
@@ -214,7 +223,7 @@ export class PrismaMotorEnvioRepository implements MotorEnvioRepository {
        ultimo_error=CASE WHEN despacho_iniciado_en IS NOT NULL THEN 'RESULTADO_ENTREGA_INCIERTO' ELSE ultimo_error END,
        proximo_intento_en=now()
       WHERE id_notificacion=$1::uuid AND ((estado='PENDIENTE' AND proximo_intento_en<=now()) OR
-        (estado='EN_PROCESO' AND proximo_intento_en<=now()-interval '5 minutes')) RETURNING ${COLUMNAS_ENVIO},proximo_intento_en`,
+        (estado='EN_PROCESO' AND proximo_intento_en<=now()-interval '5 minutes')) RETURNING ${COLUMNAS_ENVIO_MOTOR}`,
       id,
     );
     return fila ? aEnvioMotor(fila) : null;

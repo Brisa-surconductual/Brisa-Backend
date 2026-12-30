@@ -41,6 +41,10 @@ import { SincronizarHistorialEnvioUseCase } from './sincronizar-historial-envio.
 import { BloqueoSosService } from '../services/bloqueo-sos.service';
 import { proximaRevisionSos } from '../../domain/policies/bloqueo-sos.policy';
 import { UltimaConfiguracionValidaService } from '../services/ultima-configuracion-valida.service';
+import {
+  ejecutarConTope,
+  ENVIOS_SIMULTANEOS,
+} from '../support/ejecutar-con-tope';
 
 const REEVALUACION_MS = 15_000;
 const DESTINOS_ESTUDIANTE = ['CHAT', 'DIARIO', 'GAMIFICACION'];
@@ -153,8 +157,8 @@ export class MotorEnvioNotificacionUseCase {
 
   async procesarPendientes(limite = 50): Promise<number> {
     const ids = await this.motor.usuariosListos(limite);
-    const resultados = await Promise.allSettled(
-      ids.map((id) => this.procesarUsuario(id)),
+    const resultados = await ejecutarConTope(ids, ENVIOS_SIMULTANEOS, (id) =>
+      this.procesarUsuario(id),
     );
     return resultados.filter((r) => r.status === 'fulfilled' && r.value).length;
   }
@@ -199,6 +203,7 @@ export class MotorEnvioNotificacionUseCase {
       await this.sincronizar.execute(envio);
       return;
     }
+    if (envio?.enCamino) return this.resolverEnCamino(s);
     const ahora = new Date();
     const estado = await this.motor.estadoDestinatario(h.idUsuario);
     if (estado?.graduado) return this.motor.cancelarPorGraduacion(h.idUsuario);
@@ -349,6 +354,24 @@ export class MotorEnvioNotificacionUseCase {
       });
       await this.procesarResultado(s, resultado);
     }
+  }
+
+  /**
+   * Una petición iniciada sin resultado no se cancela ni se repite. Cuando se
+   * da por abandonada queda FALLIDA (resultado incierto).
+   */
+  private async resolverEnCamino(s: SolicitudMotorPersistida): Promise<void> {
+    const { idNotificacion, idUsuario } = s.historial;
+    const abandonado = await this.motor.reclamarEnvio(idNotificacion);
+    if (abandonado) return this.sincronizar.execute(abandonado);
+    // Las demás solicitudes del graduado sí se cancelan sin esperar a esta.
+    if ((await this.motor.estadoDestinatario(idUsuario))?.graduado)
+      await this.motor.cancelarPorGraduacion(idUsuario);
+    await this.motor.aplazar(
+      idNotificacion,
+      this.revision(s.expiraEn),
+      CAUSA_SERVICIO_PUSH_NO_DISPONIBLE,
+    );
   }
 
   private async procesarResultado(

@@ -76,6 +76,7 @@ const envio = (cambios: Partial<EnvioMotor> = {}): EnvioMotor => ({
   causa: null,
   entregadoEn: null,
   proximoIntentoEn: en(-1000),
+  enCamino: false,
   ...cambios,
 });
 

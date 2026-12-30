@@ -1166,7 +1166,8 @@ conBd(
       expect(mensajes).toHaveLength(0);
     });
 
-    it('RF-171: una entrega ya iniciada termina antes de confirmar la graduación y conserva su resultado', async () => {
+    /** Proveedor lento: la respuesta llega solo cuando la prueba lo decide. */
+    function proveedorLento(final: ResultadoWebPush = { tipo: 'ACEPTADA' }) {
       let liberar!: () => void;
       let comenzado!: () => void;
       const espera = new Promise<void>((resolve) => {
@@ -1175,33 +1176,112 @@ conBd(
       const llamado = new Promise<void>((resolve) => {
         comenzado = resolve;
       });
-      const proveedor = modulo.get(WebPushPort);
       const demora = jest
-        .spyOn(proveedor, 'enviar')
+        .spyOn(modulo.get(WebPushPort), 'enviar')
         .mockImplementationOnce(async (_s, mensaje) => {
           mensajes.push(mensaje);
           comenzado();
           await espera;
-          return { tipo: 'ACEPTADA' };
+          return final;
         });
+      return {
+        llamado,
+        responder() {
+          liberar();
+          demora.mockRestore();
+        },
+      };
+    }
+    /** Indica si la operación terminó sin que el proveedor haya respondido. */
+    const sinEsperar = (operacion: Promise<unknown>) =>
+      Promise.race([
+        operacion.then(() => true),
+        new Promise<boolean>((resolve) =>
+          setTimeout(() => resolve(false), 3000),
+        ),
+      ]);
+    const transaccionesAbiertas = async () =>
+      (
+        await db.query<{ total: number }>(
+          `SELECT count(*)::int total FROM pg_stat_activity
+           WHERE datname=current_database() AND pid<>pg_backend_pid() AND xact_start IS NOT NULL`,
+        )
+      ).rows[0].total;
+    const idDe = async () =>
+      (
+        await db.query<{ id_notificacion: string }>(
+          'SELECT id_notificacion FROM notificaciones.historial WHERE id_usuario=$1 ORDER BY creado_en DESC LIMIT 1',
+          [usuario],
+        )
+      ).rows[0].id_notificacion;
+    const preferencias = () =>
+      modulo.get(ActualizarPreferenciaNotificacionesUseCase);
+    const graduar = () => graduacion.emitir(graduacion.crear(usuario));
+
+    it('no mantiene ninguna transacción abierta mientras espera al proveedor', async () => {
+      const proveedor = proveedorLento();
       const envio = motor.execute(evento());
-      let marca: ReturnType<SimuladorEventoGraduacion['emitir']> | undefined;
+      let abiertas = -1;
       try {
-        await llamado;
-        marca = graduacion.emitir(graduacion.crear(usuario));
-        expect(
-          await Promise.race([
-            marca.then(() => true),
-            new Promise<boolean>((resolve) =>
-              setTimeout(() => resolve(false), 50),
-            ),
-          ]),
-        ).toBe(false);
+        await proveedor.llamado;
+        // La transacción corta que lanza la petición se confirma justo después.
+        for (let i = 0; i < 20 && abiertas !== 0; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          abiertas = await transaccionesAbiertas();
+        }
       } finally {
-        liberar();
-        demora.mockRestore();
+        proveedor.responder();
+      }
+      expect(await envio).toMatchObject({ estado_entrega: 'ENTREGADA' });
+      expect(abiertas).toBe(0);
+    });
+
+    it('RF-96: desactivar durante el envío no espera al push y, si llega, queda ENTREGADA', async () => {
+      const proveedor = proveedorLento();
+      const envio = motor.execute(evento());
+      let cambio: Promise<{ canceladas: number }> | undefined;
+      let inmediato = false;
+      try {
+        await proveedor.llamado;
+        cambio = preferencias().execute(usuario, false);
+        inmediato = await sinEsperar(cambio);
+        if (inmediato) {
+          expect(await historial(await idDe())).toMatchObject({
+            estado_entrega: 'PENDIENTE',
+          });
+          expect(await repo.envio(await idDe())).toMatchObject({
+            estado: 'EN_PROCESO',
+          });
+        }
+      } finally {
+        proveedor.responder();
       }
       const resultado = await envio;
+      expect(inmediato).toBe(true);
+      expect((await cambio).canceladas).toBe(0);
+      expect(resultado).toMatchObject({
+        estado_entrega: 'ENTREGADA',
+        causa: null,
+      });
+      expect(await repo.envio(resultado.id_notificacion)).toMatchObject({
+        estado: 'ENTREGADA',
+      });
+    });
+
+    it('RF-171: la graduación no espera una entrega ya iniciada y esta conserva su resultado', async () => {
+      const proveedor = proveedorLento();
+      const envio = motor.execute(evento());
+      let marca: ReturnType<typeof graduar> | undefined;
+      let inmediata = false;
+      try {
+        await proveedor.llamado;
+        marca = graduar();
+        inmediata = await sinEsperar(marca);
+      } finally {
+        proveedor.responder();
+      }
+      const resultado = await envio;
+      expect(inmediata).toBe(true);
       expect(await marca).toEqual({ silenciado: true, canceladas: 0 });
       expect(await historial(resultado.id_notificacion)).toMatchObject({
         estado_entrega: 'ENTREGADA',
@@ -1209,6 +1289,140 @@ conBd(
       expect(await motor.executeProgramado(evento())).toBeNull();
       expect(mensajes).toHaveLength(1);
     });
+
+    it.each([
+      [
+        'desactiva',
+        'OPT_OUT_ACTIVO',
+        async () => {
+          await preferencias().execute(usuario, false);
+        },
+      ],
+      [
+        'desactiva y vuelve a activar',
+        'OPT_OUT_ACTIVO',
+        async () => {
+          await preferencias().execute(usuario, false);
+          await preferencias().execute(usuario, true);
+        },
+      ],
+      [
+        'gradúa',
+        'GRADUACION_SIMBOLICA',
+        async () => {
+          await graduar();
+        },
+      ],
+    ])(
+      'un fallo transitorio cuando el usuario se %s durante el envío termina CANCELADA sin reintento',
+      async (_, causa, cambiar) => {
+        const proveedor = proveedorLento({
+          tipo: 'TRANSITORIO',
+          detalle: 'HTTP_503',
+        });
+        const envio = motor.execute(evento());
+        let cambio: Promise<void> | undefined;
+        let inmediato = false;
+        try {
+          await proveedor.llamado;
+          cambio = cambiar();
+          inmediato = await sinEsperar(cambio);
+        } finally {
+          proveedor.responder();
+        }
+        const resultado = await envio;
+        await cambio;
+        expect(inmediato).toBe(true);
+        expect(resultado).toMatchObject({ estado_entrega: 'CANCELADA', causa });
+        expect(await repo.envio(resultado.id_notificacion)).toMatchObject({
+          estado: 'CANCELADA',
+          causa,
+          intentos: 1,
+        });
+        await lista(resultado.id_notificacion);
+        await motor.procesarPendientes();
+        expect(mensajes).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ['se gradúa', async () => void (await graduar())],
+      [
+        'desactiva las notificaciones',
+        async () => void (await preferencias().execute(usuario, false)),
+      ],
+    ])(
+      'un envío de resultado incierto por caída termina FALLIDA sin reenvío aunque el usuario %s',
+      async (_, cambiar) => {
+        await db.query(
+          `CREATE FUNCTION notificaciones.fn_auditoria_fallo_entrega() RETURNS trigger LANGUAGE plpgsql AS $auditoria$ BEGIN RAISE EXCEPTION 'Fallo simulado al persistir el resultado'; END $auditoria$`,
+        );
+        await db.query(
+          `CREATE TRIGGER tr_auditoria_fallo_entrega BEFORE UPDATE ON notificaciones.envios_push FOR EACH ROW WHEN (NEW.id_usuario='${usuario}'::uuid AND NEW.estado='ENTREGADA') EXECUTE FUNCTION notificaciones.fn_auditoria_fallo_entrega()`,
+        );
+        let id: string;
+        try {
+          id = (await motor.execute(evento())).id_notificacion;
+        } finally {
+          await db.query(
+            'DROP TRIGGER tr_auditoria_fallo_entrega ON notificaciones.envios_push',
+          );
+          await db.query(
+            'DROP FUNCTION notificaciones.fn_auditoria_fallo_entrega()',
+          );
+        }
+        await cambiar();
+        await lista(id);
+        await motor.procesarPendientes();
+        // Aún dentro del plazo de abandono: no se cancela ni se reenvía.
+        expect(await historial(id)).toMatchObject({
+          estado_entrega: 'PENDIENTE',
+        });
+        expect(await repo.envio(id)).toMatchObject({ estado: 'EN_PROCESO' });
+        await db.query(
+          "UPDATE notificaciones.envios_push SET proximo_intento_en=now()-interval '6 minutes' WHERE id_notificacion=$1",
+          [id],
+        );
+        await lista(id);
+        await motor.procesarPendientes();
+        expect(await historial(id)).toMatchObject({
+          estado_entrega: 'FALLIDA',
+        });
+        expect(await repo.envio(id)).toMatchObject({ estado: 'FALLIDA' });
+        expect(mensajes).toHaveLength(1);
+      },
+    );
+
+    it('RF-171: repetir el evento cierra lo que quedó en camino al graduarse sin cambiar el total registrado', async () => {
+      const proveedor = proveedorLento();
+      const envio = motor.execute(evento());
+      const e = graduacion.crear(usuario);
+      let primera: ReturnType<typeof graduar> | undefined;
+      try {
+        await proveedor.llamado;
+        primera = graduacion.emitir(e);
+        expect(await sinEsperar(primera)).toBe(true);
+        // Emula que el proceso cayó: la petición ya no tiene quien la guarde.
+        await db.query(
+          "UPDATE notificaciones.envios_push SET despacho_iniciado_en=NULL,estado='PENDIENTE' WHERE id_usuario=$1",
+          [usuario],
+        );
+      } finally {
+        proveedor.responder();
+      }
+      await envio;
+      const id = await idDe();
+      expect(await historial(id)).toMatchObject({
+        estado_entrega: 'PENDIENTE',
+      });
+      expect(await graduacion.emitir(e)).toEqual(await primera);
+      expect(await historial(id)).toMatchObject({
+        estado_entrega: 'CANCELADA',
+        causa: 'GRADUACION_SIMBOLICA',
+      });
+      expect(await repo.envio(id)).toMatchObject({ estado: 'CANCELADA' });
+    });
+
     it('Regresión: RF-96 protege si la preferencia cambia durante la preparación de la entrega', async () => {
       const suscripciones = modulo.get(SuscripcionesPushRepository);
       const dispositivos = await suscripciones.listarDeUsuario(usuario);

@@ -6,6 +6,10 @@ import {
   bloqueadoPorSos,
   proximaRevisionSos,
 } from '../domain/policies/bloqueo-sos.policy';
+import {
+  CAUSA_GRADUACION_SIMBOLICA,
+  CAUSA_OPT_OUT_ACTIVO,
+} from '../domain/enums/causa-notificacion.enum';
 import { leerMaximoBloqueoSos } from './prisma-parametros-notificacion.repository';
 import {
   autorizarEntregaMotor,
@@ -61,6 +65,24 @@ export function aEnvio(f: FilaEnvio): EnvioPush {
   };
 }
 
+const OPCIONES_TRANSACCION = { timeout: 30000, maxWait: 15000 };
+
+/** Resultado ya decidido, o petición en curso que se espera sin transacción. */
+type SalidaDespacho =
+  | { resultado: ResultadoIntentoEnvio }
+  | { enCurso: Promise<ResultadoIntentoEnvio> };
+
+function resultadoGuardado(f: FilaEnvio): ResultadoIntentoEnvio {
+  return {
+    estado: f.estado,
+    intentos: f.intentos,
+    causa: f.causa,
+    entregadoEn: f.entregado_en,
+    proximoIntentoEn: null,
+    ultimoError: null,
+  };
+}
+
 @Injectable()
 export class PrismaEnviosPushRepository implements EnviosPushRepository {
   constructor(
@@ -99,55 +121,138 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
     return { creado: false, envio: aEnvio(existentes[0]) };
   }
 
+  /**
+   * Dos transacciones cortas: la primera autoriza y lanza el push; la segunda
+   * guarda la respuesta. Ninguna espera al proveedor.
+   */
   async intentarProtegido(
     envio: EnvioPush,
     ejecutar: (gestionado: boolean) => Promise<ResultadoIntentoEnvio>,
     tokenMotor?: string,
   ): Promise<ResultadoIntentoEnvio> {
-    const marcadas = await this.prisma
-      .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=clock_timestamp() WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO' AND despacho_iniciado_en IS NULL`;
+    // Se confirma antes de enviar: si el proceso cae, el resultado queda incierto.
+    const [marcada] = await this.prisma.$queryRaw<
+      { marca: string }[]
+    >`UPDATE notificaciones.envios_push SET despacho_iniciado_en=clock_timestamp() WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO' AND despacho_iniciado_en IS NULL RETURNING despacho_iniciado_en::text AS marca`;
+    const marca = marcada?.marca;
     let invocado = false;
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${envio.idUsuario}::uuid)`;
-          const [silencio] = await tx.$queryRaw<
-            { silenciado: boolean; es_estudiante: boolean }[]
-          >`SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${envio.idUsuario}::uuid)`;
-          if (!silencio)
-            throw new Error('El destinatario del envío ya no existe.');
+      const salida = await this.prisma.$transaction(
+        async (tx): Promise<SalidaDespacho> => {
+          const silencio = await this.bloquearDestinatario(tx, envio.idUsuario);
           if (silencio.silenciado)
             await tx.$queryRaw`SELECT notificaciones.fn_cancelar_notificaciones_graduacion(${envio.idUsuario}::uuid)`;
-          const [actual] = await tx.$queryRaw<
-            FilaEnvio[]
-          >`SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
-          if (!actual) throw new Error('El envío reclamado ya no existe.');
-          if (!marcadas || actual.estado !== 'EN_PROCESO')
-            return {
-              estado: actual.estado,
-              intentos: actual.intentos,
-              causa: actual.causa,
-              entregadoEn: actual.entregado_en,
-              proximoIntentoEn: null,
-              ultimoError: null,
-            };
+          const actual = await this.bloquearEnvio(tx, envio);
+          if (!marca || actual.estado !== 'EN_PROCESO')
+            return { resultado: resultadoGuardado(actual) };
           const autorizacion = await autorizarEntregaMotor(
             tx,
             aEnvio(actual),
             this.configuracion,
             tokenMotor,
           );
-          let r = autorizacion.rechazo;
-          if (!r) {
-            const lanzar = () => {
+          let salida: SalidaDespacho;
+          if (autorizacion.rechazo) {
+            salida = { resultado: autorizacion.rechazo };
+          } else {
+            const lanzar = (): SalidaDespacho => {
               invocado = true;
-              return ejecutar(autorizacion.gestionado);
+              const enCurso = ejecutar(autorizacion.gestionado);
+              // Se espera fuera de la transacción; aquí solo se evita un rechazo sin manejar.
+              void enCurso.catch(() => undefined);
+              // Envuelta: una promesa devuelta sin envolver se esperaría aquí.
+              return { enCurso };
             };
-            r = silencio.es_estudiante
+            salida = silencio.es_estudiante
               ? await this.entregarSiSosPermite(tx, aEnvio(actual), lanzar)
-              : await lanzar();
+              : lanzar();
           }
-          await tx.$executeRaw`
+          if ('resultado' in salida)
+            await this.guardarResultado(tx, envio.idEnvio, salida.resultado);
+          return salida;
+        },
+        OPCIONES_TRANSACCION,
+      );
+      if ('resultado' in salida) return salida.resultado;
+      return await this.registrarRespuesta(envio, marca, await salida.enCurso);
+    } catch (error) {
+      if (marca && !invocado)
+        await this.prisma
+          .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=NULL,estado='PENDIENTE',proximo_intento_en=clock_timestamp()+interval '15 seconds' WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO'`;
+      throw error;
+    }
+  }
+
+  /** Guarda la respuesta del proveedor solo si el envío sigue siendo de este intento. */
+  private registrarRespuesta(
+    envio: EnvioPush,
+    marca: string,
+    respuesta: ResultadoIntentoEnvio,
+  ): Promise<ResultadoIntentoEnvio> {
+    return this.prisma.$transaction(async (tx) => {
+      const { silenciado } = await this.bloquearDestinatario(
+        tx,
+        envio.idUsuario,
+      );
+      const actual = await this.bloquearEnvio(tx, envio, marca);
+      if (actual.estado !== 'EN_PROCESO' || !actual.propio)
+        return resultadoGuardado(actual);
+      let resultado = respuesta;
+      // RF-96/RF-171: lo que cambió durante el envío impide el reintento.
+      if (resultado.estado === 'PENDIENTE') {
+        // Un cambio posterior a la marca implica que estuvo desactivada.
+        const [preferencia] = await tx.$queryRaw<
+          { desactivo: boolean }[]
+        >`SELECT EXISTS(SELECT 1 FROM notificaciones.preferencias_usuario WHERE id_usuario=${envio.idUsuario}::uuid AND (activas=false OR actualizado_en>=${marca}::timestamptz)) AS desactivo`;
+        const causa = silenciado
+          ? CAUSA_GRADUACION_SIMBOLICA
+          : preferencia.desactivo
+            ? CAUSA_OPT_OUT_ACTIVO
+            : null;
+        if (causa)
+          resultado = {
+            ...resultado,
+            estado: 'CANCELADA',
+            causa,
+            proximoIntentoEn: null,
+          };
+      }
+      await this.guardarResultado(tx, envio.idEnvio, resultado);
+      return resultado;
+    }, OPCIONES_TRANSACCION);
+  }
+
+  /** Candado compartido con RF-96 y RF-171, hasta el final de la transacción. */
+  private async bloquearDestinatario(
+    tx: Prisma.TransactionClient,
+    idUsuario: string,
+  ): Promise<{ silenciado: boolean; es_estudiante: boolean }> {
+    await tx.$queryRaw`SELECT notificaciones.fn_bloquear_entrega_motor(${idUsuario}::uuid)`;
+    const [silencio] = await tx.$queryRaw<
+      { silenciado: boolean; es_estudiante: boolean }[]
+    >`SELECT graduado AS silenciado, es_estudiante FROM notificaciones.fn_estado_usuario_motor(${idUsuario}::uuid)`;
+    if (!silencio) throw new Error('El destinatario del envío ya no existe.');
+    return silencio;
+  }
+
+  private async bloquearEnvio(
+    tx: Prisma.TransactionClient,
+    envio: EnvioPush,
+    marca: string | null = null,
+  ): Promise<FilaEnvio & { propio: boolean | null }> {
+    const [actual] = await tx.$queryRaw<
+      (FilaEnvio & { propio: boolean | null })[]
+    >`SELECT id_envio,id_notificacion,id_usuario,payload,urgencia,topic,expira_en,estado::text AS estado,intentos,causa,entregado_en,despacho_iniciado_en=${marca}::timestamptz AS propio FROM notificaciones.envios_push WHERE id_envio=${envio.idEnvio}::uuid AND id_usuario=${envio.idUsuario}::uuid FOR UPDATE`;
+    if (!actual) throw new Error('El envío reclamado ya no existe.');
+    return actual;
+  }
+
+  private async guardarResultado(
+    tx: Prisma.TransactionClient,
+    idEnvio: string,
+    r: ResultadoIntentoEnvio,
+  ): Promise<void> {
+    await tx.$executeRaw`
       UPDATE notificaciones.envios_push SET
         estado = ${r.estado}::notificaciones.estado_envio_push_enum,
         intentos = ${r.intentos},
@@ -156,40 +261,30 @@ export class PrismaEnviosPushRepository implements EnviosPushRepository {
         ultimo_error = ${r.ultimoError},
         entregado_en = ${r.entregadoEn}::timestamptz,
         despacho_iniciado_en=NULL
-      WHERE id_envio = ${envio.idEnvio}::uuid
+      WHERE id_envio = ${idEnvio}::uuid
     `;
-          return r;
-        },
-        { timeout: 30000, maxWait: 15000 },
-      );
-    } catch (error) {
-      if (marcadas && !invocado)
-        await this.prisma
-          .$executeRaw`UPDATE notificaciones.envios_push SET despacho_iniciado_en=NULL,estado='PENDIENTE',proximo_intento_en=clock_timestamp()+interval '15 seconds' WHERE id_envio=${envio.idEnvio}::uuid AND estado='EN_PROCESO'`;
-      throw error;
-    }
   }
 
   /** Mantiene la exclusión de M03 hasta iniciar la petición, sin esperar a la red. */
   private async entregarSiSosPermite(
     tx: Prisma.TransactionClient,
     envio: EnvioPush,
-    ejecutar: () => Promise<ResultadoIntentoEnvio>,
-  ): Promise<ResultadoIntentoEnvio> {
+    lanzar: () => SalidaDespacho,
+  ): Promise<SalidaDespacho> {
     await tx.$executeRaw`SAVEPOINT despacho_sos`;
     try {
       if (await this.consultarBloqueoSos(tx, envio.idUsuario))
-        return resultadoProteccion(
-          envio,
-          'PENDIENTE',
-          'SOS_ACTIVO',
-          proximaRevisionSos(envio.expiraEn),
-        );
-      const despacho = ejecutar();
-      // La promesa se devuelve después de liberar el candado de M03.
-      void despacho.catch(() => undefined);
-      return despacho;
+        return {
+          resultado: resultadoProteccion(
+            envio,
+            'PENDIENTE',
+            'SOS_ACTIVO',
+            proximaRevisionSos(envio.expiraEn),
+          ),
+        };
+      return lanzar();
     } finally {
+      // El candado de M03 se libera una vez iniciada la petición.
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT despacho_sos`;
       await tx.$executeRaw`RELEASE SAVEPOINT despacho_sos`;
     }
