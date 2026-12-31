@@ -15,6 +15,7 @@ import { ExcluirSilenciadosUseCase } from './application/use-cases/excluir-silen
 import { ParametrosNotificacionModule } from './parametros-notificacion.module';
 import { NotificacionesInfrastructureProviders } from './infrastructure/notificaciones.providers';
 import { NotificacionesPresentationProviders } from './presentation/notificaciones.providers';
+import { TotalesNotificacionesPort } from './application/ports/totales-notificaciones.port';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { NotificacionesPresentationProviders } from './presentation/notificacion
     MotorEnvioNotificacionUseCase,
     SilenciarPorGraduacionUseCase,
     ExcluirSilenciadosUseCase,
+    TotalesNotificacionesPort,
   ],
 })
 export class NotificacionesModule {}

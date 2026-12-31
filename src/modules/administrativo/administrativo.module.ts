@@ -8,6 +8,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from '../../../prisma/prisma.module';
 import { CronogramaModule } from '../cronograma/cronograma.module';
 import { BancoMensajesModule } from '../notificaciones/banco-mensajes.module';
+import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { ParametrosNotificacionModule } from '../notificaciones/parametros-notificacion.module';
 import { SeguimientoModule } from '../seguimiento/seguimiento.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
@@ -31,6 +32,7 @@ import { SoloLecturaParticipantesMiddleware } from './presentation/middleware/so
     CronogramaModule,
     SeguimientoModule,
     BancoMensajesModule,
+    NotificacionesModule,
     ParametrosNotificacionModule,
     GamificacionModule,
   ],
