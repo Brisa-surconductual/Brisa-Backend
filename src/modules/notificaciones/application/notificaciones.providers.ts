@@ -22,6 +22,7 @@ import { SeleccionarMensajeUseCase } from './use-cases/seleccionar-mensaje.use-c
 import { MotorEnvioNotificacionUseCase } from './use-cases/motor-envio-notificacion.use-case';
 import { SilenciarPorGraduacionUseCase } from './use-cases/silenciar-por-graduacion.use-case';
 import { ExcluirSilenciadosUseCase } from './use-cases/excluir-silenciados.use-case';
+import { ConsultarMetricasNotificacionesUseCase } from './use-cases/consultar-metricas-notificaciones.use-case';
 import { BloqueoSosService } from './services/bloqueo-sos.service';
 import { UltimaConfiguracionValidaService } from './services/ultima-configuracion-valida.service';
 
@@ -48,6 +49,7 @@ export const NotificacionesApplicationProviders = [
   UltimaConfiguracionValidaService,
   SilenciarPorGraduacionUseCase,
   ExcluirSilenciadosUseCase,
+  ConsultarMetricasNotificacionesUseCase,
   {
     provide: OptOutNotificacionesRepository,
     useExisting: PreferenciaNotificacionesRepository,
