@@ -75,6 +75,11 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
 
     if (!usuario) return null;
 
+    if (usuario.rol === 'ADMINISTRATIVO') {
+      const [permiso] = await this.prisma.$queryRaw<{ activo: boolean }[]>`
+        SELECT activo FROM usuario.permiso_diseno_brisa WHERE id_usuario = ${id_usuario}::uuid`;
+      return UsuarioMapper.toDomain({ ...usuario, diseno_brisa: permiso?.activo });
+    }
     return UsuarioMapper.toDomain(usuario);
   }
 

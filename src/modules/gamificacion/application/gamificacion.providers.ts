@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { GestionarRecursosBrisaUseCase } from './use-cases/recursos/gestionar-recursos-brisa.use-case';
 import { ConsultaBitacoraNarrativaPort } from './ports/consulta-bitacora-narrativa.port';
 import { RegistroNarrativoPort } from './ports/registro-narrativo.port';
 import { ConsultarBitacoraNarrativaService } from './services/consultar-bitacora-narrativa.service';
@@ -13,6 +14,7 @@ import { EliminarCapituloUseCase } from './use-cases/capitulo/eliminar-capitulo.
 import { ReordenarFaseUseCase } from './use-cases/capitulo/reordenar-fase.use-case';
 
 export const GamificacionApplicationProviders: Provider[] = [
+  GestionarRecursosBrisaUseCase,
   EstadoEstructuraService,
   CrearCapituloUseCase,
   ListarCapitulosUseCase,

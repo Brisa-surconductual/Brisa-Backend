@@ -53,9 +53,9 @@ function preparar(spec, indice) {
   ];
   const bases = variables.filter((v) => v.endsWith('_DATABASE_URL'));
   const interruptor = variables.find((v) => v.endsWith('_E2E_REAL_DB'));
-  const prefijo = codigo.match(
-    /brisa_(?:rf\d+b?|motor|traz|seguimiento)_/,
-  )?.[0];
+  const prefijo = codigo.includes('brisa_m06_')
+    ? `brisa_m06_${indice}_`
+    : codigo.match(/brisa_(?:rf\d+b?|motor|traz|seguimiento)_/)?.[0];
   const base =
     bases.length || interruptor
       ? (BASES[spec] ?? `${prefijo ?? `brisa_e2e_${indice}_`}ci`)
@@ -83,8 +83,8 @@ function preparar(spec, indice) {
   return { base, env };
 }
 
-async function sql(sentencia) {
-  const cliente = new Client({ connectionString: urlBase('postgres') });
+async function sql(sentencia, base = 'postgres') {
+  const cliente = new Client({ connectionString: urlBase(base) });
   await cliente.connect();
   try {
     await cliente.query(sentencia);
@@ -128,6 +128,16 @@ async function ejecutar(spec, indice) {
   if (base) {
     await sql(`DROP DATABASE IF EXISTS ${base} WITH (FORCE)`);
     await sql(`CREATE DATABASE ${base} TEMPLATE ${plantilla}`);
+    // Las pruebas de M06 abren sesiones reales. Los permisos de M01 se
+    // preparan solo en la copia desechable, antes de conectar como brisa_app.
+    if (base.startsWith('brisa_m06_')) {
+      await sql(
+        `GRANT SELECT ON usuario.usuarios, usuario.sesiones TO brisa_app;
+         GRANT UPDATE (fecha_ultima_interaccion, estado_aplicacion)
+           ON usuario.sesiones TO brisa_app;`,
+        base,
+      );
+    }
   }
   const { codigo, texto } = await jest(spec, env, informe);
   if (base) await sql(`DROP DATABASE IF EXISTS ${base} WITH (FORCE)`);
