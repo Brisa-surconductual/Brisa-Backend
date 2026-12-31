@@ -28,6 +28,8 @@ import { BullMqAuditoriaAdapter } from './messaging/bullmq-auditoria.adapter';
 import { MockNarrativaIndividualAdapter } from './narrativa/mock-narrativa-individual.adapter';
 import { MockNotificacionesIndividualAdapter } from './notificaciones/mock-notificaciones-individual.adapter';
 import { M07ParametrosNotificacionAdapter } from './notificaciones/m07-parametros-notificacion.adapter';
+import { TrazabilidadNotificacionesPort } from '../application/ports/trazabilidad-notificaciones.port';
+import { M07TrazabilidadNotificacionesAdapter } from './notificaciones/m07-trazabilidad-notificaciones.adapter';
 import { PrismaAlertasGestionRepository } from './persistence/prisma-alertas-gestion.repository';
 import { PrismaBitacoraRepository } from './persistence/prisma-bitacora.repository';
 import { PrismaDiarioAdministrativoRepository } from './persistence/prisma-diario-administrativo.repository';
@@ -97,6 +99,11 @@ export const AdministrativoInfrastructureProviders: Provider[] = [
     provide: ParametrosNotificacionPort,
     // M07: límite diario, intervalo y franjas (RF-87 a RF-89).
     useClass: M07ParametrosNotificacionAdapter,
+  },
+  {
+    provide: TrazabilidadNotificacionesPort,
+    // M07: totales del historial de envíos (RF-165).
+    useClass: M07TrazabilidadNotificacionesAdapter,
   },
   {
     provide: VistasAgregadasRepository,

@@ -22,6 +22,8 @@ import { SilencioNotificacionesRepository } from '../domain/repositories/silenci
 import { PrismaSilencioNotificacionesRepository } from './persistence/prisma-silencio-notificaciones.repository';
 import { MetricasNotificacionesRepository } from '../domain/repositories/metricas-notificaciones.repository';
 import { PrismaMetricasNotificacionesRepository } from './persistence/prisma-metricas-notificaciones.repository';
+import { TotalesNotificacionesPort } from '../application/ports/totales-notificaciones.port';
+import { PrismaTotalesNotificacionesAdapter } from './persistence/prisma-totales-notificaciones.adapter';
 
 export const NotificacionesInfrastructureProviders = [
   {
@@ -60,5 +62,9 @@ export const NotificacionesInfrastructureProviders = [
   {
     provide: MetricasNotificacionesRepository,
     useClass: PrismaMetricasNotificacionesRepository,
+  },
+  {
+    provide: TotalesNotificacionesPort,
+    useClass: PrismaTotalesNotificacionesAdapter,
   },
 ];

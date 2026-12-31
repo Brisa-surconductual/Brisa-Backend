@@ -8,13 +8,13 @@ import {
   type ValidatorConstraintInterface,
 } from 'class-validator';
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/u;
+export const FECHA = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** `fecha_fin` no puede ser anterior a `fecha_inicio` (si llegan las dos). */
 @ValidatorConstraint({ name: 'periodoOrdenado', async: false })
-class FechaFinNoAnteriorAInicio implements ValidatorConstraintInterface {
+export class FechaFinNoAnteriorAInicio implements ValidatorConstraintInterface {
   validate(fechaFin: unknown, args: ValidationArguments): boolean {
-    const { fecha_inicio } = args.object as InteraccionNotificacionesDtoRequest;
+    const { fecha_inicio } = args.object as { fecha_inicio?: unknown };
     if (typeof fechaFin !== 'string' || typeof fecha_inicio !== 'string')
       return true;
     // Ambas en formato YYYY-MM-DD: el orden lexicográfico es el cronológico.

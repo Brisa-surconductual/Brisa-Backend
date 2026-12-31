@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { ConsultarTrazabilidadNotificacionesUseCase } from './use-cases/consultar-trazabilidad-notificaciones.use-case';
 import { ConsultarHistorialBrisaUseCase } from './use-cases/seguimiento-individual/consultar-historial-brisa.use-case';
 import { ConsultarHistorialNarrativoUseCase } from './use-cases/seguimiento-individual/consultar-historial-narrativo.use-case';
 import { AuditoriaService } from './services/auditoria.service';
@@ -67,6 +68,7 @@ export const AdministrativoApplicationProviders: Provider[] = [
   ConsultarVistaConductualUseCase,
   ConsultarVistaNarrativaUseCase,
   ConsultarVistaNotificacionesUseCase,
+  ConsultarTrazabilidadNotificacionesUseCase,
   ExportarIndicadoresCohorteUseCase,
   GestionarCohortesUseCase,
   GestionarContenidoNarrativoUseCase,
