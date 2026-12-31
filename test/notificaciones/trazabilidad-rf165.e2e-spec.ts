@@ -12,7 +12,7 @@ import { crearActorConSesion } from '../administrativo/fixtures/actor-con-sesion
 import { instalarFiltroGlobalDeBrisa } from '../support/excepciones-http';
 
 /**
- * RF-165, integración con PostgreSQL local (brisa_rf165_scratch). Solo corre con
+ * RF-165, integración con PostgreSQL local (base brisa_rf165_*). Solo corre con
  * RF165_TEST_DATABASE_URL. Siembra historial en un periodo lejano y compara los
  * totales de la ruta con un conteo directo sobre la tabla.
  */
@@ -67,9 +67,9 @@ conBd('RF-165: trazabilidad frente al historial (PostgreSQL)', () => {
     const destino = new URL(url as string);
     if (
       destino.hostname !== '127.0.0.1' ||
-      destino.pathname !== '/brisa_rf165_scratch'
+      !destino.pathname.startsWith('/brisa_rf165_')
     ) {
-      throw new Error('Esta prueba requiere brisa_rf165_scratch local.');
+      throw new Error('Esta prueba requiere una base brisa_rf165_ local.');
     }
     process.env.DATABASE_URL = url;
     prisma = new PrismaService();
