@@ -6,7 +6,9 @@
  * declaran los que usa hoy el backend.
  */
 export type AccionAuditoriaAdministrativa =
-  'CONSULTA_PARTICIPANTE' | 'INTENTO_ACCESO_NO_AUTORIZADO';
+  | 'CONSULTA_PARTICIPANTE'
+  | 'INTENTO_ACCESO_NO_AUTORIZADO'
+  | 'GESTION_CONTENIDO_NARRATIVO';
 
 export type SeveridadAuditoriaAdministrativa = 'BAJA' | 'MEDIA' | 'ALTA';
 

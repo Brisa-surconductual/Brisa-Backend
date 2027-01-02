@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
   AuditoriaAdministrativaPort,
@@ -21,7 +22,14 @@ export class PrismaAuditoriaAdministrativaAdapter extends AuditoriaAdministrativ
   }
 
   async registrar(evento: EventoAuditoriaAdministrativa): Promise<string> {
-    const filas = await this.prisma.$queryRaw<{ id_auditoria: string }[]>`
+    return this.registrarEn(this.prisma, evento);
+  }
+
+  async registrarEn(
+    tx: Prisma.TransactionClient,
+    evento: EventoAuditoriaAdministrativa,
+  ): Promise<string> {
+    const filas = await tx.$queryRaw<{ id_auditoria: string }[]>`
       SELECT administrativo.fn_registrar_auditoria(
         p_id_admin => ${evento.actor.idUsuario}::uuid,
         p_id_sesion => ${evento.actor.idSesionAutenticacion}::uuid,

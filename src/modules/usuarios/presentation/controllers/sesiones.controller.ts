@@ -27,6 +27,7 @@ import { RegistrarActividadSesionDtoResponse } from '../../application/dto/regis
 import { SesionActualDtoResponse } from '../../application/dto/sesion-actual.dto-response';
 import { SessionCookieConfig } from '../../application/ports/session-cookie-config';
 import { SessionAuthGuard } from '../guards/session-auth.guard';
+import { PermitirDisenoBrisa } from '../decorators/permitir-diseno-brisa.decorator';
 import { CsrfSessionGuard } from '../guards/csrf-session.guard';
 import { SessionScopeGuard } from '../guards/session-scope.guard';
 import { AlcancesSesion } from '../decorators/alcances-sesion.decorator';
@@ -78,6 +79,7 @@ export class SesionesController {
   }
 
   @Post('/cerrar-sesion')
+  @PermitirDisenoBrisa()
   @HttpCode(HttpStatus.OK)
   @AlcancesSesion(AlcanceSesion.LIMITADA, AlcanceSesion.COMPLETA)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, CsrfSessionGuard)
@@ -100,6 +102,7 @@ export class SesionesController {
   // Latido de la sesión: es técnico, no una acción del usuario (RF-123).
   @SinAuditoriaGeneral()
   @Post('/sesion/actividad')
+  @PermitirDisenoBrisa()
   @HttpCode(HttpStatus.OK)
   @AlcancesSesion(AlcanceSesion.LIMITADA, AlcanceSesion.COMPLETA)
   @UseGuards(SessionAuthGuard, SessionScopeGuard, CsrfSessionGuard)
@@ -116,6 +119,7 @@ export class SesionesController {
   }
 
   @Get('/sesion/actual')
+  @PermitirDisenoBrisa()
   @AlcancesSesion(AlcanceSesion.LIMITADA, AlcanceSesion.COMPLETA)
   @UseGuards(SessionAuthGuard, SessionScopeGuard)
   async obtenerSesionActual(
