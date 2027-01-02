@@ -18,6 +18,7 @@ export class Usuario {
         readonly consentimeintoAceptado: boolean,
         readonly registroConsumoAceptado: boolean,
         readonly idConsentimiento: string | null,
+        readonly disenoBrisa: boolean | null = null,
     ) {}
 
     static crearEstudiante(

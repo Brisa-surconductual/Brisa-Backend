@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RegistroBitacora } from '../entities/registro-bitacora.entity';
+import { ResultadoValidacionLenguaje } from '../enums/resultado-validacion-lenguaje.enum';
 import { EstadoPerfil } from '../enums/estado-perfil.enum';
 import { EstadoRecursoBrisa } from '../enums/estado-recurso-brisa.enum';
 import { EtapaBrisa } from '../enums/etapa-brisa.enum';
@@ -41,6 +42,7 @@ const CAMPOS: Record<string, Validador> = {
   desfase_unidades: entero,
   id_logro: uuid,
   estado_recurso: codigo(EstadoRecursoBrisa),
+  resultado_validacion_lenguaje: codigo(ResultadoValidacionLenguaje),
   id_version: uuid,
   version: entero,
 };
@@ -63,6 +65,7 @@ const CAMPOS_POR_TIPO: Record<TipoEventoNarrativo, readonly string[]> = {
   [TipoEventoNarrativo.DESACTIVACION_MODULO]: PERFIL,
   [TipoEventoNarrativo.GESTION_RECURSO_BRISA]: [
     'estado_recurso',
+    'resultado_validacion_lenguaje',
     'id_version',
     'version',
   ],

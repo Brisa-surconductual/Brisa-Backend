@@ -18,6 +18,7 @@ export class UsuarioMapper {
     consentimiento_aceptado: boolean | null;
     registro_consumo_aceptado: boolean | null;
     id_consentimiento: string | null;
+    diseno_brisa?: boolean | null;
   }): Usuario {
 
     return new Usuario(
@@ -32,6 +33,7 @@ export class UsuarioMapper {
       usuario.consentimiento_aceptado ?? false,
       usuario.registro_consumo_aceptado ?? false,
       usuario.id_consentimiento,
+      usuario.diseno_brisa ?? null,
     );
   }
 
